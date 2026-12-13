@@ -9,11 +9,11 @@ resize();window.onresize=resize
 let seed=393
 function rand(){seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}
 const pi=Math.PI, sin=Math.sin,cos=Math.cos
-scene.fog=new T.FogExp2(0xc4e0dd,.012)
-scene.background=new T.Color(0xb8e1ef)
+scene.fog=new T.FogExp2(0x9aaba4,.016)
+scene.background=new T.Color(0x9aaba4)
 const software=/swiftshader|llvmpipe/i.test(renderer.getContext().getParameter(renderer.getContext().getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL||7937))
-const sun=new T.DirectionalLight(0xffe2a4,3.45)
-scene.add(new T.HemisphereLight(0xd2eeff,0x71918c,2.1),sun,sun.target)
+const sun=new T.DirectionalLight(0xe8d3a0,2.7)
+scene.add(new T.HemisphereLight(0xc3d2cc,0x5e6f68,1.8),sun,sun.target)
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFSoftShadowMap
 sun.castShadow=true
@@ -36,13 +36,13 @@ const sky=new T.Mesh(new T.SphereGeometry(380,48,32),new T.ShaderMaterial({
  float h(vec2 p){return fract(sin(dot(p,vec2(34.1,78.2)))*4538.21);}
  float n(vec2 p){vec2 a=floor(p),b=fract(p);b=b*b*(3.-2.*b);return mix(mix(h(a),h(a+vec2(1,0)),b.x),mix(h(a+vec2(0,1)),h(a+1.),b.x),b.y);}
  void main(){vec3 v=normalize(d);vec2 p=v.xz/max(.01,v.y)*3.;float c=n(p)*.55+n(p*2.)*.28+n(p*5.)*.13+n(p*13.)*.07;
- vec3 col=mix(vec3(.77,.93,.96),vec3(.04,.35,.68),smoothstep(0.,.75,v.y));
- col=mix(col,vec3(1.,.99,.91),smoothstep(.51,.76,c)*smoothstep(0.,.18,v.y));col+=vec3(1.,.87,.55)*pow(max(0.,dot(v,normalize(vec3(-37,58,-31)))),42.);gl_FragColor=vec4(col,1.);
+ vec3 col=mix(vec3(.66,.72,.70),vec3(.16,.26,.29),smoothstep(0.,.75,v.y));
+ col=mix(col,vec3(.80,.80,.74),smoothstep(.45,.72,c)*smoothstep(0.,.18,v.y));col+=vec3(1.,.87,.55)*pow(max(0.,dot(v,normalize(vec3(-37,58,-31)))),42.);gl_FragColor=vec4(col,1.);
  #include <colorspace_fragment>
  }`}))
 scene.add(sky)
 const patina=texture(512,512,(c,w)=>{
- c.fillStyle='#eeeae0';c.fillRect(0,0,w,w)
+ c.fillStyle='#c4bdac';c.fillRect(0,0,w,w)
  for(let j=0;j<48000;j++){
  let x=rand()*w,y=rand()*w,r=rand()
  c.fillStyle=j%4?'#192f2920':'#76532830';c.fillRect(x,y,1+r*2,rand()<.02?rand()*52:2)
@@ -77,6 +77,8 @@ function sign(x,y,z,w,h,text,sub,angle=0,bg='#103c58'){
  c.fillStyle=bg;c.fillRect(0,0,W,H);c.fillStyle='#65ced2';c.fillRect(0,H*.94,W,H*.06)
  c.textAlign='center';c.fillStyle='#fffde8';c.font='bold '+H*.44+'px sans-serif';c.fillText(text,512,H*.55,955)
  c.font=H*.21+'px sans-serif';c.fillText(sub,512,H*.84,950)
+ // Weathering: rust-coloured stains and scratches over the faded paint.
+ for(let i=0;i<70;i++){c.fillStyle=i%3?'#4a2d1a26':'#0a14183a';c.fillRect(rand()*W,rand()*H,2+rand()*60,1+rand()*3)}
  })
  const a=new T.Mesh(shapes[2],new T.MeshBasicMaterial({map,side:T.DoubleSide}))
  a.position.set(x,y,z);a.rotation.y=angle;a.scale.set(w,h,1);scene.add(a)
@@ -115,8 +117,11 @@ function roof(cx,cz,w,d,y,h){
  for(let x=cx-w/2;x<cx+w/2;x+=3){
  beam(x,y+h,z,x+1.5,y+h-.85,z,.106,white)
  beam(x+1.5,y+h-.85,z,x+3,y+h,z,.106,white)
- if(rand()<.26)box(x+1.5,y+h+.2,z+3,2.98,.1,5.94,white)
- else if(rand()<.48)box(x+1.5,y+h+.2,z+3,2.94,.06,5.9,white,false,glass)
+ // Roof bays: some are open to the sky, some are intact, some are glazed.
+ const bay=rand()
+ if(bay<.22){}
+ else if(bay<.5)box(x+1.5,y+h+.2,z+3,2.98,.1,5.94,white)
+ else if(bay<.78)box(x+1.5,y+h+.2,z+3,2.94,.06,5.9,white,false,glass)
  if(rand()<.17)foliage(x,y+h-1.6,z,2.3,3.5,true)
  }
  box(cx,y+h-.87,z,w,.1,.12,white)
@@ -146,7 +151,7 @@ const pane=new T.MeshStandardMaterial({color:0x8bc0cb,transparent:true,opacity:.
 for(let z=-77;z<12;z+=2){
  for(let x=-7;x<=15;x+=2){
  if(z<0&&(x===-5||x===5||x===7))continue
- const gap=(z>=-9&&z<=1&&x<=-3)||(z<-10&&rand()<.1)
+ const gap=(z>=-9&&z<=1&&x<=-3)||(z<-10&&rand()<.22)
  if(!gap)box(x,4.58,z,1.99,.12,1.99,enamel)
  else if(rand()<.34)foliage(x,4.28,z,1.7,1.5,true)
  }
@@ -234,7 +239,7 @@ function bench(x,y,z){
 }
 bench(.33,0,-10);bench(.33,0,-35);bench(12.4,0,-16)
 for(let [x,z,h] of [[7,-8,9],[10,-23,10],[-1,-21,8],[7,-47,12],[-7,2,8],[13,6,10],[4,-65,8]])tree(x,0,z,h)
-for(let i=0;i<70;i++){
+for(let i=0;i<120;i++){
  const x=[-3.9,3.97,9,14,0][i%5],z=-rand()*76
  foliage(x,.21,z,.55+rand()*1.5,.45+rand()*.8)
 }
@@ -587,6 +592,8 @@ for(let i=0;i<24;i++){
  let x=-50+rand()*100
  box(x,1,-110,6,rand()*13,5,steel)
 }
+// Fallen debris slabs from the collapsed forecourt canopy, half-sunk in the shallows.
+for(let i=0;i<6;i++)box(-30+i*11+rand()*4,-.4+rand()*.5,-100-rand()*8,5,.5,3,steel)
 for(let i=0;i<16;i++)foliage(-7.6+rand()*2.6,.05,-2-rand()*22,1,.74)
 for(const {k,mat,items} of batches.values()){
  const mesh=new T.InstancedMesh(shapes[k],mat,items.length)
@@ -602,6 +609,6 @@ const normal=texture(256,256,(c,w)=>{
  }
 })
 normal.colorSpace=T.NoColorSpace;normal.wrapS=normal.wrapT=T.RepeatWrapping
-const water=new T.Water(new T.PlaneGeometry(740,740),{textureWidth:software?288:768,textureHeight:software?288:768,waterNormals:normal,sunDirection:sun.position.clone().normalize(),waterColor:0x086768,distortionScale:1.2,fog:true})
-water.material.fragmentShader=water.material.fragmentShader.replace('vec3( 0.1 ) + reflectionSample * 0.9','vec3( 0.005,0.05,0.05 ) + reflectionSample * vec3(0.34,0.68,0.69)')
+const water=new T.Water(new T.PlaneGeometry(740,740),{textureWidth:software?288:768,textureHeight:software?288:768,waterNormals:normal,sunDirection:sun.position.clone().normalize(),waterColor:0x1f3b3a,distortionScale:1.6,fog:true})
+water.material.fragmentShader=water.material.fragmentShader.replace('vec3( 0.1 ) + reflectionSample * 0.9','vec3( 0.02,0.04,0.04 ) + reflectionSample * vec3(0.24,0.42,0.40)')
 water.rotation.x=-pi/2;water.position.set(-90,-.18,0);scene.add(water)
