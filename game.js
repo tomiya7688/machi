@@ -119,7 +119,7 @@ function floor(X,Z){
 }
 function move(X,Z){
  const doorDistance=Math.abs((Z+4.75)-18*Math.round((Z+4.75)/18))
- if(Z<0 && X < -3.55 && X>-4.12 && doorDistance>.52)return
+ if(Z<0 && X < -3.55 && X>-4.12 && doorDistance>.95)return
  if(Z<0 && X>3.55 && X<9.45)return
  let Y=floor(X,Z)
  // While airborne the 0.25 step limit is skipped; walls still block using the ground height under the target, so a jump cannot pass through them
