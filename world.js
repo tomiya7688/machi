@@ -657,8 +657,14 @@ function vine(x,y,z,len,ax=0,az=0,sag=.22){
   foliage(x+ax*o,y-i*len/n,z+az*o,.5,.55,true,1)
  }
 }
+// Track bed: ballast, two rails and sleepers. Plants and rubble keep clear of the rails.
+const RAILS=[5.6,7.8], TRACK=[3.9,9.1]
+const onTrack=x=>x>TRACK[0]&&x<TRACK[1]
+box(6.5,-.22,-38,5.4,.44,78,0x2e3432)
+for(let z=-76;z<=0;z+=.6)box(6.7,.02,z,3.4,.1,.26,0x4a3a2c)
+for(const rx of RAILS)box(rx,.1,-38,.07,.16,78,steel,true)
 function overgrow(x0,x1,z0,z1,y,n,s=1){
- for(let i=0;i<n*G;i++)foliage(x0+rand()*(x1-x0),y,z0+rand()*(z1-z0),s*(.6+rand()*1.2),s*(.5+rand()*.9),false,2)
+ for(let i=0;i<n*G;i++){ const x=x0+rand()*(x1-x0); if(onTrack(x)&&rand()<.97)continue; foliage(x,y,z0+rand()*(z1-z0),s*(.6+rand()*1.2),s*(.5+rand()*.9),false,2) }
 }
 overgrow(-70,-40,-4,60,.3,600)   // concourse floor, ground level
 overgrow(-16,16,14,42,.3,300)    // access plaza floor
@@ -681,6 +687,7 @@ const rubbleGreys=[0x9b978c,0x8a877e,0xa7a295]
 function rubble(x0,x1,z0,z1,n){
  for(let i=0;i<n*G;i++){
   const x=x0+rand()*(x1-x0),z=z0+rand()*(z1-z0),s=.25+rand()*.6
+  if(onTrack(x)&&rand()<.97)continue
   box(x,.1+rand()*.12,z,s,.18+rand()*.22,s*(.7+rand()*.6),rubbleGreys[i%3])
   if(rand()<.08)beam(x,.2,z,x+(rand()-.5)*.6,.9+rand()*.8,z+(rand()-.5)*.6,.03,0x6b4a33)
  }
