@@ -506,6 +506,11 @@ for(let i=0;i<16;i++){
  box(-54,4.41,z,33,.11,.27,aluminium)
  for(let x of [-59,-49,-39])box(x,4.33,z,2.4,.05,.32,white)
 }
+// Arrival hall canopy: a white steel lattice and a glazed skylight band, as in the reference photo (Commons, CC BY 3.0).
+for(let z=-6;z<64;z+=4)box(-54,12.6,z,30,.22,.22,white)
+for(let x=-68;x<=-40;x+=4)for(let z=-6;z<64;z+=8)beam(x,12.6,z,x+2,11.2,z+4,.1,white)
+for(let x=-68;x<=-40;x+=4)box(x,12.4,28,.12,.12,72,white)
+box(-54,13.2,28,6,.08,68,white,false,glass)
 // Check-in islands, luggage scales and queue rails.
 for(let side of [-1,1]){
  for(let j=0;j<4;j++){
