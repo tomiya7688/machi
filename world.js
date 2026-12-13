@@ -690,16 +690,21 @@ tree(-64,5,22,6)
 const restBoxes=[]
 function restPlace(zone,w,d,h,yaw,tries=8){
  const c=Math.abs(Math.cos(yaw)),s=Math.abs(Math.sin(yaw))
- const hx=(c*w+s*d)/2,hz=(s*w+c*d)/2  // axis-aligned bound of the rotated footprint
+ const hx=(c*w+s*d)/2,hz=(s*w+c*d)/2  // axis-aligned bound of the rotated footprint (for the rest-box test)
+ const cy=Math.cos(yaw),sy=Math.sin(yaw)
  for(let t=0;t<tries;t++){
   const x=zone[0]+rand()*(zone[1]-zone[0]),z=zone[2]+rand()*(zone[3]-zone[2])
   const x0=x-hx,x1=x+hx,z0=z-hz,z1=z+hz
   if(x1>TRACK[0]&&x0<TRACK[1])continue
-  const under=o=>o.x0<x1&&o.x1>x0&&o.z0<z1&&o.z1>z0
-  let base=0
-  for(const o of solids)if(under(o)&&o.y1<=1.2)base=Math.max(base,o.y1)
+  // Support is sampled on the real rotated footprint, not its bound: a piece must sit on a surface under all of it.
+  const pts=[]
+  for(let i=0;i<6;i++)for(let j=0;j<4;j++){const u=(i+.5)/6*w-w/2,v=(j+.5)/4*d-d/2;pts.push([x+u*cy+v*sy,z-u*sy+v*cy])}
+  const inside=(o,p)=>p[0]>o.x0&&p[0]<o.x1&&p[1]>o.z0&&p[1]<o.z1
+  const sups=pts.map(p=>{let m=0;for(const o of solids)if(o.y1<=1.2&&inside(o,p))m=Math.max(m,o.y1);return m})
+  const base=Math.max(...sups)
+  if(sups.some(v=>v<base-.01))continue
   const top=base+h
-  if(solids.some(o=>under(o)&&o.y1>1.2&&o.y0<top))continue
+  if(solids.some(o=>o.y1>1.2&&o.y0<top&&pts.some(p=>inside(o,p))))continue
   if(restBoxes.some(o=>o.x0<x1&&o.x1>x0&&o.z0<z1&&o.z1>z0&&o.y0<top&&o.y1>base))continue
   restBoxes.push({x0,x1,y0:base,y1:top,z0,z1})
   return {x,y:base+h/2,z}
