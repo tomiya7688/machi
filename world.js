@@ -511,6 +511,11 @@ for(let z=-6;z<64;z+=4)box(-54,12.6,z,30,.22,.22,white)
 for(let x=-68;x<=-40;x+=4)for(let z=-6;z<64;z+=8)beam(x,12.6,z,x+2,11.2,z+4,.1,white)
 for(let x=-68;x<=-40;x+=4)box(x,12.4,28,.12,.12,72,white)
 box(-54,13.2,28,6,.08,68,white,false,glass)
+// Kiosk counters along the east glazing, after the reference photo's shop rows.
+for(const z of [-2,2,52,60]){
+ box(-40,5.6,z,2,1.2,2.4,white,true)
+ box(-40,6.25,z,2.1,.1,2.5,0xb19777)
+}
 // Check-in islands, luggage scales and queue rails.
 for(let side of [-1,1]){
  for(let j=0;j<4;j++){
