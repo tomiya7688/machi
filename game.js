@@ -8,7 +8,7 @@ const notes=[
 [52,29,'出発案内板','消えた案内板の下に、手書きの矢印がある。\n「船着き場へ。手荷物は置いて、両手をあけてください」\n矢印の先は、今は静かな入江だ。'],
 [48,65,'海に向いた手すり','錆びた手すりに、背丈を刻んだ傷が三つ。\nいちばん上の線には「こんどは、お母さんもいっしょに」。沖で白い鳥が一羽、滑走路に沿って飛び立った。']]
 function show(k,title,body,action='閉じる',fn=()=>modal.close()){
- modal.innerHTML='<small>'+k+'</small><h2>'+title+'</h2>'+body+'<button>'+action+'　→</button>'
+ modal.innerHTML='<small>'+k+'</small><h2>'+title+'</h2>'+body+'<button>'+action+'</button>'
  modal.querySelector('button').onclick=fn
  if(!modal.open)modal.showModal()
  modal.scrollTop=0
