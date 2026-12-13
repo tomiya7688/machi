@@ -121,7 +121,7 @@ function roof(cx,cz,w,d,y,h){
  }
  box(cx,y+h-.87,z,w,.1,.12,white)
  for(let x of [cx-w/2,cx+w/2]){
- if(cx===-54&&z>=16&&z<=40||cx===-80&&z>=19&&z<=37||cx===0&&x<0&&z>=18&&z<=38)continue
+ if(cx===-54&&x===-72||cx===-54&&z>=16&&z<=40||cx===-80&&z>=19&&z<=37||cx===0&&x<0&&z>=18&&z<=38)continue
  box(x,y+h/2,z,.34,h,.34,steel,true)
  box(x,y+h*.45,z+3,.05,h*.89,5.9,white,false,glass)
  }
@@ -224,11 +224,6 @@ for(let [l,r] of [[-7,-3.84],[3.84,9.17]]){
  }
  if(i<4&&(l>0||i===0))box(X+(r-l)/8,1.7,-.2,(r-l)/4,3,.03,white,false,pane)
  }
-}
-for(let z of [-9,-33,-57]){
- sign(0,3.46,z,3.6,.84,'中 部 国 際 空 港','TA24    CHUBU CENTRAIR INTERNATIONAL AIRPORT')
- for(let x of [-1.46,1.46])beam(x,3.8,z,x,4.56,z,.04,dark)
- sign(0,3.46,z-.05,3.6,.84,'↑　改札口　 空港','Exit   /   Terminal 1',pi)
 }
 function bench(x,y,z){
  for(let i=0;i<6;i++){
@@ -362,16 +357,11 @@ for(let x=-7;x<=14;x+=1.65){
  box(x,.59,11,.49,.24,.16,blue)
  box(x,1.036,11.4,.27,.038,.39,0x6acfd7)
 }
-sign(2,3.4,11,6,1.1,'↑　出口　 アクセスプラザ','Access Plaza     /     Terminal 1  →')
-sign(2,3.4,13,6,1.1,'名鉄　中部国際空港駅','MEITETSU    /    Train Entrance',pi)
 box(0,.012,19,.36,.024,14,yellow)
 box(-8,.012,26,16,.024,.36,yellow)
 for(let z of [19,37])tree(12,0,z,12)
 for(let z of [18,38])bench(5,0,z)
 box(7,.56,28,3,1.12,5,white,true)
-sign(5.47,2.4,28,4,.85,'案内センター','INFORMATION',-pi/2)
-sign(-12,4.45,28,9,1.36,'第１ターミナル　↑','3F  出発　Departures     /     2F  到着　Arrivals',pi/2)
-sign(0,3.4,40,7,1.2,'第２ターミナル　 通路冠水','Terminal 2    /    CLOSED')
 for(let i=0;i<24;i++)foliage(rand()*23-11,1,41,3,3)
 // Twin departure inclines flank the level arrivals link.
 function incline(start,z,y,len,w){
@@ -389,39 +379,181 @@ function incline(start,z,y,len,w){
 tiles(-27,0,28,20,6)
 for(let z of [22,34]){
  incline(-17,z,0,20,5)
- sign(-16,2.87,z,4,.8,'3F　出発ロビー','Departures',pi/2)
 }
-sign(-16,2.87,28,4,.8,'2F　到着ロビー','Arrivals',pi/2)
 tiles(-54,0,28,34,74)
 tiles(-54,5,28,34,74)
 roof(-54,28,36,72,0,15)
-for(let z of [3,53]){
- sign(-62,2.9,z,6,1,z===3?'国内線　到着':'国際線　到着','Arrivals',pi/2)
- box(-65,1.6,z,2,3.2,17,steel,true)
- for(let j=-6;j<=6;j+=6)box(-63.95,1.3,z+j,.1,2.6,4,dark)
- tree(-44,5,z,10)
-}
-for(let i=0;i<8;i++){
- let z=i<4?-4+i*6:42+(i-4)*6
- sign(-47,8.5,z,4,1.25,'ABCDEFGH'[i]+'　 '+(i<4?'国内線':'国際線'),'CHECK-IN',pi/2)
- for(let j=-1;j<=1;j++){
- box(-51,5.55,z+j*1.52,2,1.1,1.44,white,true)
- box(-50,5.7,z+j*1.52,.12,.45,1.44,blue)
- box(-51,6.45,z+j*1.52,.15,.69,.87,dark)
+// Terminal 1, with arrival and departure halls stacked above one another.
+const timber=0x865436,aluminium=0xa3b4b8
+function seats(x,y,z,count){
+ for(let j=0;j<count;j++){
+ const Z=z+j*.78
+ box(x,y+.43,Z,.56,.105,.73,0x416274,true)
+ box(x-.27,y+.82,Z,.1,.76,.73,0x385465)
+ box(x,y+.23,Z,.08,.46,.075,steel)
+ box(x,y+.65,Z+.37,.52,.05,.045,aluminium)
  }
- bench(-61,5,z)
+ box(x,y+.31,z+(count-1)*.39,.13,.1,count*.78,steel)
+}
+function caseAt(x,y,z,col){
+ box(x,y+.32,z,.44,.6,.31,col,true)
+ for(let s of [-1,1]){
+ box(x+s*.142,y+.32,z,.024,.6,.32,dark)
+ box(x+s*.07,y+.72,z,.016,.2,.016,steel)
+ }
+ box(x,y+.82,z,.16,.024,.03,dark)
+}
+function mullions(x,y,z,w,h,d){
+ box(x,y+h/2,z,w,h,d,white,true,pane)
+ box(x,y+.2,z,w+.045,.36,d+.045,steel)
+ box(x,y+h,z,w+.045,.11,d+.045,frame)
+ const n=Math.ceil(Math.max(w,d)/2)
+ for(let i=0;i<=n;i++)box(x+(w>.2?w*(i/n-.5):0),y+h/2,z+(d>.2?d*(i/n-.5):0),.084,h,.084,aluminium)
+}
+// Glazed link above the access road. The centre path stays on 2F.
+for(let z of [19,37])mullions(-27,0,z,20,9,.06)
+for(let x=-36;x<-17;x+=2){
+ box(x,9.1,28,.13,.22,18,frame)
+ box(x,9.22,28,1.94,.055,18,white,false,glass)
+}
+for(let z of [-8.9,64.9])mullions(-54,0,z,34,14,.06)
+for(let z of [5,51])mullions(-37,0,z,.06,14,27)
+for(let z of [-2,10,20,36,46,58]){
+ for(let x of [-42,-63]){
+ piece(1,x,7,z,.71,14,.71,aluminium)
+ walls.push([x-.63,x+.63,z-.63,z+.63,0,14])
+ for(let s of [-1,1])beam(x,10.7,z,x,14.3,z+s*4,.21,white)
+ for(let y of [.15,5.15,10.7])piece(1,x,y,z,.8,.23,.8,frame)
+ }
+}
+// Arrival hall. Exit openings lead into the two baggage halls.
+for(let z=-8;z<65;z+=2){
+ if(Math.abs(z)<3||Math.abs(z-56)<3)continue
+ box(-65,2.25,z,.18,4.5,2,Math.abs(z-28)<16?white:steel,true)
+ box(-64.87,1.58,z,.09,1.49,1.89,0x253943)
+}
+for(let z of [-1,57]){
+ for(let level of [0,5])tiles(-85,level,z,28,14)
+ for(let end of [z-7,z+7])mullions(-85,0,end,28,10,.055)
+ mullions(-99,0,z,.07,10,14)
+ for(let x=-98;x<-71;x+=2){
+ box(x,10.7,z,1.98,.14,14,white)
+ box(x,10.46,z,.15,.33,14,steel)
+ }
+ for(let x of [-81,-92]){
+ box(x,.32,z,3,.64,8,steel,true)
+ box(x,.68,z,3.12,.12,8.15,aluminium)
+ for(let j=-19;j<=19;j++)box(x,.77,z+j*.2,2.96,.06,.186,0x263334)
+ box(x,.84,z,1.35,.14,6.22,steel)
+ caseAt(x+.99,.8,z+1.9,0x9c4d32)
+ caseAt(x-.98,.8,z-2,0x2c5963)
+ }
+ for(let x of [-78,-85,-92])for(let dz of [-5,1.5])seats(x,5,z+dz,5)
+ for(let x of [-96,-75]){
+ box(x,5.51,z-3,1,1.03,2,white,true)
+ box(x,6.29,z-3,.11,.52,.86,dark)
+ }
+ for(let i=0;i<12;i++)foliage(-97+rand(),5.48,z-6+rand()*12,1.55,1.28)
+ for(let dz of [-4.5,4.5]){
+ box(-71,7.5,z+dz,.18,5,5,aluminium,true)
+ box(-71,2.3,z+dz,.18,4.6,5,aluminium,true)
+ }
+}
+for(let z of [6,16,34,44]){
+ seats(-53,0,z,6);seats(-47,0,z,6)
+ box(-58,.52,z,1.5,1.04,3,white,true)
+ box(-58,1.52,z,.21,.77,1.24,dark)
+}
+for(let i=0;i<16;i++){
+ const z=-7+i*4.6
+ box(-54,4.41,z,33,.11,.27,aluminium)
+ for(let x of [-59,-49,-39])box(x,4.33,z,2.4,.05,.32,white)
+}
+// Check-in islands, luggage scales and queue rails.
+for(let side of [-1,1]){
+ for(let j=0;j<4;j++){
+ const z=28+side*(12+j*6.6)
+ for(let k=0;k<5;k++){
+ const x=-50-k*2.32
+ box(x,5.56,z,1.42,1.12,1.12,white,true)
+ box(x,6.14,z,1.54,.09,1.28,0xb19777)
+ box(x,5.7,z-side*.578,1.32,.45,.04,0x28587a)
+ box(x-1.14,5.17,z,.78,.34,1.15,dark,true)
+ for(let r=-4;r<=4;r++)box(x-1.14,5.36,z+r*.122,.75,.025,.09,aluminium)
+ box(x,6.34,z,.1,.42,.08,frame)
+ box(x,6.57,z,.69,.4,.07,dark)
+ box(x,7.92,z,1.51,.87,.12,frame)
+ box(x,7.92,z-side*.07,1.43,.78,.04,0x192c34)
+ for(let dx of [-.5,.5])beam(x+dx,8.35,z,x+dx,8.7,z,.032,steel)
+ }
+ box(-54.6,8.74,z,12.2,.26,1.93,white)
+ for(let x of [-60,-49])box(x,6.88,z,.15,3.76,.15,steel,true)
+ for(let k=0;k<3;k++){
+ let X=-45-k*1.15
+ for(let s of [-1,1]){
+ piece(1,X,5.46,z+s*1.65,.068,.92,.068,aluminium)
+ piece(1,X,5.05,z+s*1.65,.34,.08,.34,dark)
+ }
+ box(X,5.82,z,.034,.085,3.3,0x315675,true)
+ }
+ }
+ tree(-40,5,28+side*19,9)
+ caseAt(-49,5,28+side*14,0x975237)
+}
+// Central flight information screens on a steel support.
+for(let z of [18,38]){
+ for(let d of [-2,2])box(-50.1,7,z+d,.16,4,.16,steel)
+ box(-50.1,8.2,z,.28,2.1,5.2,frame)
+ for(let d=-2;d<=2;d++)box(-49.94,8.2,z+d,.08,1.94,.955,0x11262c)
 }
 incline(-53,28,5,18,6)
-sign(-52,8.67,28,6,1,'4F　スカイタウン','SKY TOWN    /    SKY DECK',pi/2)
-tiles(-80,10,28,18,44);roof(-80,28,18,42,10,7)
-for(let z of [13,43]){
- for(let x of [-75,-81,-87]){
- box(x,11.8,z,5.85,3.6,7,0x845738,true)
- box(x,11.4,z+(z===13?3.52:-3.52),4,2.8,.09,dark)
- }
- tree(-79,10,z===13?18:38,7)
+for(let s of [-1,1]){
+ beam(-53,5,28+s*3,-71,10,28+s*3,.36,aluminium)
+ mullions(-71,5,28+s*12,.065,5,18)
 }
-sign(-88,13,28,6,1,'スカイデッキ','SKY DECK   /   4F',pi/2)
+// Structure beneath the upper retail gallery.
+for(let z of [9,18,38,47]){
+ for(let x of [-73,-87])piece(1,x,4.77,z,.85,9.54,.85,steel)
+ box(-80,9.4,z,18,.45,.75,steel)
+}
+for(let z of [12,44])mullions(-71,0,z,.16,5,12)
+mullions(-71,0,28,.16,5,20)
+for(let z of [9,47]){
+ for(let i=0;i<14;i++)foliage(-66-rand()*4,5.35,z+rand()*5,1.4,1.5)
+}
+for(let x of [-63,-42])for(let z of [10,46]){
+ for(let i=0;i<8;i++)foliage(x+sin(i)*.6,5.35,z+cos(i)*.6,1,.9)
+ foliage(x,12,z,2,4.7,true)
+}
+// Sky Town: two shop streets flank the central deck approach.
+tiles(-80,10,28,18,44);roof(-80,28,18,42,10,7)
+for(let s of [-1,1]){
+ for(let j=0;j<3;j++){
+ let z=28+s*(8+j*5.5)
+ for(let side of [-1,1]){
+ const x=-80+side*6
+ const wood=s===1
+ box(x+side*2.84,11.92,z,.18,3.84,5.5,wood?timber:0x995943,true)
+ for(let e of [-1,1]){
+ box(x,11.9,z+e*2.7,5.76,3.8,.11,wood?timber:0xb07b64,true)
+ box(x-side*2.77,11.86,z+e*1.88,.22,3.72,1.58,wood?timber:enamel,true)
+ box(x-side*2.91,11.41,z+e*1.88,.09,1.92,1.23,dark)
+ for(let q=-2;q<=2;q++)box(x-side*2.99,11.41,z+e*1.88+q*.25,.08,1.94,.043,wood?timber:aluminium)
+ }
+ box(x,13.86,z,6.91,.23,5.48,frame)
+ box(x-side*3.08,13.25,z,.67,.27,5.46,wood?timber:0x557c66)
+ for(let q=-4;q<=4;q++)box(x-side*3.28,12.87,z+q*.59,.08,.51,.55,wood?0x334b5a:q%2?white:0x557c66)
+ box(x+side*1.4,10.53,z,1,1.06,4.1,wood?timber:aluminium,true)
+ for(let q=-2;q<=2;q++)piece(1,x+side*1.4,11.23,z+q*.72,.31,.34,.31,enamel)
+ for(let q of [-1,1]){
+ piece(1,x-.7*side,10.4,z+q*1.46,.12,.8,.12,steel)
+ piece(1,x-.7*side,10.8,z+q*1.46,1,.08,1,timber)
+ walls.push([x-.7*side-.71,x-.7*side+.71,z+q*1.46-.71,z+q*1.46+.71,10,10.84])
+ }
+ }
+ }
+ for(let i=0;i<12;i++)foliage(-82+rand()*4,10.4,28+s*21,1.6,1.4)
+}
 for(let j=0;j<300;j++){
  box(-89.25-j*.5,9.88,28,.48,.24,14,0x996a46)
  if(j%4===0)for(let z of [21,35])box(-89-j*.5,10.59,z,.09,1.18,.09,steel)

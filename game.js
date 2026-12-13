@@ -61,7 +61,7 @@ function read(){
 }
 function journal(){
  if(modal.open)return modal.close()
- show('潮の終着駅　 /　文明崩壊から百年','探索手帳','<p>島の駅で、七つの記憶を探す。矢印は次の目印の方向を示す。</p><p>車内へは１番線の先頭近くにある開いた扉から。ホーム南端の改札を出て右へ。左右の上り通路から３階へ進み、中央の階段を上ると海に出る。</p>'+notes.map((n,i)=>'<details><summary>'+(found.has(i)?'◆ '+n[2]:'◇ '+names[i])+'</summary>'+(found.has(i)?'<img src="'+(i>>1)+'.png"><p>'+n[3]+'</p>':'未調査')+'</details>').join('')+'<p>クリックで視点を固定、Esc で解除。矢印キーでも周囲を見渡せます。タッチ操作は左の円で移動、画面をなぞって視点変更。</p>')
+ show('潮の終着駅　 /　文明崩壊から百年','探索手帳','<p>島の駅で、七つの記憶を探す。２階の両端に手荷物受取所、３階の両端に搭乗待合室がある。矢印は次の目印の方向を示す。</p><p>車内へは１番線の先頭近くにある開いた扉から。ホーム南端の改札を出て右へ。左右の上り通路から３階へ進み、中央の階段を上ると海に出る。</p>'+notes.map((n,i)=>'<details><summary>'+(found.has(i)?'◆ '+n[2]:'◇ '+names[i])+'</summary>'+(found.has(i)?'<img src="'+(i>>1)+'.png"><p>'+n[3]+'</p>':'未調査')+'</details>').join('')+'<p>クリックで視点を固定、Esc で解除。矢印キーでも周囲を見渡せます。タッチ操作は左の円で移動、画面をなぞって視点変更。</p>')
  floorMap()
 }
 $('#book').onclick=journal;$('#action').onclick=read
@@ -112,6 +112,7 @@ function floor(X,Z){
  if(X<-53&&Math.abs(Z-28)<2.75)return 5+(-53-X)*5/18
  return 5
  }
+ if(X<-71&&X>-98.59&&(Math.abs(Z+1)<6.65||Math.abs(Z-57)<6.65))return y<2.5?0:5
  if(X<-71&&X>=-89&&Z>6.4&&Z<49.6||X<-89&&X>-238.6&&Math.abs(Z-28)<6.65)return 10
 }
 function move(X,Z){
@@ -124,6 +125,8 @@ function move(X,Z){
  x=X;z=Z;y=Y
 }
 function locationName(){
+ if(x<-71&&y<7)return (z<28?'国内線':'国際線')+(y<2.5?'・手荷物受取所':'・搭乗待合室')
+ if(x<-71&&y>9&&Math.abs(z-28)>5)return z<28?'レンガ通り':'ちょうちん横丁'
  if(x<-89)return 'スカイデッキ'
  if(y>7)return 'スカイタウン'
  if(x<-37)return y>3?'第１ターミナル・出発':'第１ターミナル・到着'
@@ -136,7 +139,8 @@ function guide(){
  let i=points.findIndex((_,j)=>!found.has(j))
  if(i<0)i=6
  let [a,,b]=points[i],label=names[i]
- if(x<-4&&z<-3&&i!==2&&i!==3){a=-3;b=-4.5;label='降車口'}
+ if(x<-71&&y<7){a=-67;b=z<28?-1:57;label='ロビーへ戻る'}
+ else if(x<-4&&x>-8&&z<-3&&i!==2&&i!==3){a=-3;b=-4.5;label='降車口'}
  else if((i===2||i===3)&&x>=-4){a=-4.5;b=-4.5;label='乗車口'}
  else if(i>=4&&z<11){a=2;b=12;label='改札口'}
  else if(i>=5&&x>-17&&z<19){a=0;b=24;label='アクセスプラザ'}
@@ -187,12 +191,12 @@ function floorMap(){
  c.fillText('第１ターミナル',115,61);c.fillText('４階',70,88)
  c.fillText('デッキ',8,149)
  c.fillStyle='#507478'
- for(let r of [[281,9,14,127],[317,9,11,127],[269,135,62,25],[254,159,81,47],[133,160,123,9],[133,177,123,9],[133,194,123,9],[78,146,60,45],[112,68,72,146],[76,125,32,89],[8,171,70,18]])c.fillRect(...r)
- c.fillStyle='#123941';c.fillRect(184,111,75,19)
+ for(let r of [[281,9,14,127],[317,9,11,127],[269,135,62,25],[254,159,81,47],[133,160,123,9],[133,177,123,9],[133,194,123,9],[78,146,60,45],[112,111,72,114],[76,137,32,80],[8,159,70,22]])c.fillRect(...r)
+ c.fillStyle='#123941';c.fillRect(184,111,75,19);c.fillStyle="#507478";for(let h of [111,211])c.fillRect(70,h,45,19)
  c.fillStyle='#deebe2';c.fillText('3F',209,158);c.fillText('2F',209,182);c.fillText('3F',209,207)
  c.strokeStyle='#c7dab7';c.setLineDash([3,3]);c.beginPath();c.moveTo(268,154);c.lineTo(331,154);c.stroke()
  function pos(a,b){
- return [a>=-17?288+2*a:a>=-37?254+(a+17)*3.5:a>=-71?184+(a+37)*2.1:a>=-89?112+(a+71)*2:76+(a+89)*.45,180+(b-28)*(b<0?1.6:a<-37?1.87:1.85)]
+ return [a>=-17?288+2*a:a>=-37?254+(a+17)*3.5:a>=-71?184+(a+37)*2.1:a>=-89?112+(a+71)*2:76+(a+89)*.45,a<-37?170+(b-28)*1.52:180+(b-28)*(b<0?1.6:1.85)]
  }
  points.forEach(([a,,b],i)=>{if(!found.has(i)){c.fillStyle='#ffe096';c.beginPath();c.arc(...pos(a,b),3,0,7);c.fill()}})
  c.translate(...pos(x,z));c.rotate(-yaw);c.fillStyle='white';c.beginPath();c.moveTo(0,-8);c.lineTo(6,6);c.lineTo(0,3);c.lineTo(-6,6);c.closePath();c.fill()
