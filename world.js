@@ -661,8 +661,9 @@ function vine(x,y,z,len,ax=0,az=0,sag=.22){
 const RAILS=[5.6,7.8], TRACK=[3.9,9.1]
 const onTrack=x=>x>TRACK[0]&&x<TRACK[1]
 box(6.5,-.22,-38,5.4,.44,78,0x2e3432)
-for(let z=-76;z<=0;z+=.6)box(6.7,.02,z,3.4,.1,.26,0x4a3a2c)
-for(const rx of RAILS)box(rx,.1,-38,.07,.16,78,steel,true)
+// Sleepers are solid for roots and stems only (AABB in `solids`), not walls, so the player is not blocked by them.
+for(let z=-76;z<=0;z+=.6){box(6.7,.02,z,3.4,.1,.26,0x4a3a2c);solids.push({x0:5,x1:8.4,y0:-.03,y1:.07,z0:z-.13,z1:z+.13})}
+for(const rx of RAILS)box(rx,.15,-38,.07,.16,78,steel,true)  // rail foot sits on the sleeper top (y=.07)
 function overgrow(x0,x1,z0,z1,y,n,s=1){
  for(let i=0;i<n*G;i++){ const x=x0+rand()*(x1-x0); if(onTrack(x)&&rand()<.97)continue; foliage(x,y,z0+rand()*(z1-z0),s*(.6+rand()*1.2),s*(.5+rand()*.9),false,2) }
 }
