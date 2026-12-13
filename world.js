@@ -122,7 +122,7 @@ function roof(cx,cz,w,d,y,h){
  if(bay<.22){}
  else if(bay<.5)box(x+1.5,y+h+.2,z+3,2.98,.1,5.94,white)
  else if(bay<.78)box(x+1.5,y+h+.2,z+3,2.94,.06,5.9,white,false,glass)
- if(rand()<.17)foliage(x,y+h-1.6,z,2.3,3.5,true)
+ if(rand()<.36)foliage(x,y+h-1.6,z,2.3,3.5,true)
  }
  box(cx,y+h-.87,z,w,.1,.12,white)
  for(let x of [cx-w/2,cx+w/2]){
@@ -239,7 +239,7 @@ function bench(x,y,z){
 }
 bench(.33,0,-10);bench(.33,0,-35);bench(12.4,0,-16)
 for(let [x,z,h] of [[7,-8,9],[10,-23,10],[-1,-21,8],[7,-47,12],[-7,2,8],[13,6,10],[4,-65,8]])tree(x,0,z,h)
-for(let i=0;i<120;i++){
+for(let i=0;i<200;i++){
  const x=[-3.9,3.97,9,14,0][i%5],z=-rand()*76
  foliage(x,.21,z,.55+rand()*1.5,.45+rand()*.8)
 }
@@ -595,6 +595,16 @@ for(let i=0;i<24;i++){
 // Fallen debris slabs from the collapsed forecourt canopy, half-sunk in the shallows.
 for(let i=0;i<6;i++)box(-30+i*11+rand()*4,-1.1+rand()*.4,-100-rand()*8,5,.5,3,steel)
 for(let i=0;i<16;i++)foliage(-7.6+rand()*2.6,.05,-2-rand()*22,1,.74)
+// Plants pushing up through the cracked floors of the concourse and the plaza.
+for(let i=0;i<240;i++){
+ const inConcourse=i%3!==0
+ const x=inConcourse?-70+rand()*30:-15+rand()*30, z=inConcourse?-4+rand()*64:15+rand()*24
+ foliage(x,.35,z,.7+rand()*1.1,.5+rand()*.8,false,2)
+}
+// Ivy along the pillars of the platform roof.
+for(let z=-74;z<0;z+=4){
+ for(const x of [-3.2,3.2]) foliage(x,3.2+rand()*.6,z+rand()*2,1.1,2.2,true,2)
+}
 for(const {k,mat,items} of batches.values()){
  const mesh=new T.InstancedMesh(shapes[k],mat,items.length)
  items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)})
