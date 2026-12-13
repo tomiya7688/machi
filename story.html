@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>潮の終着駅 ｜ 中部国際空港駅</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#051617;color:ivory;font:16px "Yu Mincho","Hiragino Mincho ProN","Noto Serif CJK JP",serif;letter-spacing:.13em}
+main{position:absolute;inset:0;overflow:hidden;background-position:center;background-size:cover}
+main:before{content:"";position:absolute;inset:0;background:linear-gradient(#031718cc,transparent 26%,transparent 68%,#011214e8),linear-gradient(135deg,#01191a66,transparent 40%)}
+header,footer,nav,.tools,.row{display:flex;align-items:center;gap:14px}
+header,footer{position:absolute;left:4%;right:4%;justify-content:space-between;text-shadow:0 2px 6px #001719}
+header{top:5%}footer{bottom:5%}
+h1{font-weight:500;font-size:clamp(21px,2.35vw,40px);margin:0 0 6px;letter-spacing:.17em}
+small{font:12px system-ui;letter-spacing:.16em}
+#code{font:600 12px system-ui;border:1px solid;border-radius:4px;padding:2px 5px;margin-right:10px}
+button{color:inherit;font:inherit;letter-spacing:inherit;background:#06202285;border:1px solid #fff8;cursor:pointer;transition:.3s;border-radius:40px;padding:12px 21px;backdrop-filter:blur(9px);display:flex;align-items:center;justify-content:center;gap:10px}
+button:hover,button:focus-visible{background:#faffea33;border-color:ivory;box-shadow:0 0 18px #dcfff34a}
+.tools button{width:46px;height:46px;padding:0}
+svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}
+#task{font-size:18px;margin-top:7px}
+#count{color:#ffedb8}
+.mark{position:absolute;transform:translate(-50%,-50%);width:60px;height:60px;background:none;border:0;backdrop-filter:none;padding:0}
+.mark:before,.mark:after{content:"";position:absolute;border:1px solid #ffffdc;width:23px;height:23px;transform:rotate(45deg);box-shadow:0 0 12px #fffac2,inset 0 0 10px #ffeb99aa;background:#23332f66}
+.mark:after{width:9px;height:9px;background:#ffffd5;animation:shine 2s infinite alternate}
+.mark.done:after{display:none}.mark.done:before{width:14px;height:14px;opacity:.7}
+.mark span{position:absolute;bottom:100%;white-space:nowrap;font-size:14px;background:#071f20cf;padding:6px 12px;opacity:0;transition:.3s}
+.mark:hover span,.mark:focus-visible span{opacity:1}
+@keyframes shine{to{box-shadow:0 0 22px 6px #ffed98}}
+i{position:absolute;background:#fffdbe;border-radius:100%;box-shadow:0 0 7px #fffcb9;animation:float linear infinite;pointer-events:none}
+@keyframes float{0%,100%{opacity:0}45%{opacity:.9}100%{transform:translate(60px,-150px)}}
+dialog{width:min(510px,92%);max-height:86dvh;background:#092527ee;color:ivory;border:1px solid #c5d8bd88;padding:clamp(22px,4vw,46px);box-shadow:0 14px 80px #00171788}
+dialog::backdrop{background:#02141673;backdrop-filter:blur(4px)}
+h2{font-weight:400;margin:.4em 0}
+p{line-height:2.1;letter-spacing:.06em;white-space:pre-line}
+dialog button{margin:10px 0 0 auto;font-size:14px}
+dialog small{color:#fce6ac}
+details{border-bottom:1px solid #fff4;padding:14px 0}summary{cursor:pointer}
+@media(max-width:720px){
+header{top:3%;align-items:start}.tools{gap:6px}.tools button{width:35px;height:35px}svg{width:18px}footer{flex-direction:column;bottom:3%;text-align:center}
+nav{gap:6px;flex-wrap:wrap;justify-content:center}button{padding:10px 12px;font-size:13px}#task{font-size:15px}small{font-size:10px}h1{letter-spacing:.06em;font-size:19px}
+}
+@media(max-height:490px){header{top:3%}footer{bottom:3%;flex-direction:row}#task{font-size:14px}button{font-size:13px;padding:9px}}
+@media(prefers-reduced-motion:reduce){i{display:none}.mark:after{animation:none}}
+</style>
+<main>
+<header><div><h1>中部国際空港駅</h1><span id="code">TA24</span><small id="place"></small></div>
+<div class="tools">
+<button id="sound" title="環境音" aria-label="環境音"><svg viewBox="0 0 24 24"><path d="M3 9H7L12 5V19L7 15H3Z"/><path id="waves" d="M16 10l5 5m0-5-5 5"/></svg></button>
+<button id="book" title="探索手帳" aria-label="探索手帳"><svg viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20"/></svg></button>
+<button id="full" title="全画面" aria-label="全画面"><svg viewBox="0 0 24 24"><path d="M4 9V4H9M15 4H20V9M20 15V20H15M9 20H4V15"/></svg></button>
+</div></header>
+<section></section>
+<footer><div><small>探索記録　 <span id="count"></span></small><div id="task"></div></div><nav></nav></footer>
+</main>
+<dialog></dialog>
+<script>
+const $=s=>document.querySelector(s), main=$('main'), modal=$('dialog')
+const places=['１番線ホーム','ミュースカイ車内','改札口・アクセスプラザ','第１ターミナル・スカイデッキ']
+const notes=[
+[24,52,'眠る先頭車','青い帯の下に「2000」の数字が残っている。名古屋と海の上の空港を結んだ、ミュースカイだ。\n割れた窓から伸びた木の根が、車輪をすっかり抱き込んでいる。'],
+[88,61,'水際の缶','ベンチの下で、茶筒が柱に当たって鳴っていた。中には小さな録音機。\n裏に子どもの字で「お母さんに、島の音を三つ」。電池の蓋が空っぽだ。'],
+[19,70,'小さな旅行鞄','鞄の内ポケットから、乾いた電池が二本出てきた。私のランタンと同じ型だ。古い電池をしまい、代わりにランタンの電池を持っていく。'],
+[81,79,'特別車両券','窓ぎわの座席に、薄い紙が貼りついている。中部国際空港発、名鉄名古屋行き。こども一人。\n裏には青いクレヨンで、飛行機と、それを追いかける電車の絵。'],
+[38,62,'最後の改札','改札の隙間に挟まった駅員の日誌。\n「連絡橋の通行が止まった。最後の子を船に乗せた。忘れ物を取りに戻る、と泣くので、私が預かると約束した」'],
+[52,29,'出発案内板','消えた案内板の下に、手書きの矢印がある。\n「船着き場へ。手荷物は置いて、両手をあけてください」\n矢印の先は、今は静かな入江だ。'],
+[48,65,'海に向いた手すり','錆びた手すりに、背丈を刻んだ傷が三つ。\nいちばん上の線には「こんどは、お母さんもいっしょに」。沖で白い鳥が一羽、滑走路に沿って飛び立った。']]
+let room=0,found=new Set(),ended=false
+const routes=[[1,2],[0],[0,3],[2]], labels=['ホーム','車内','改札口','スカイデッキ']
+function show(k,title,body,action='閉じる',fn=()=>modal.close()){
+ modal.innerHTML='<small>'+k+'</small><h2>'+title+'</h2>'+body+'<button>'+action+'　→</button>'
+ modal.querySelector('button').onclick=fn
+ if(!modal.open)modal.showModal()
+ modal.scrollTop=0
+}
+function journal(){
+ show('潮の終着駅　／　探索手帳','文明崩壊から百年','<p>伊勢湾を渡り、木々に覆われた空港島に着いた。駅の水面で、何かが光っている。\n光を調べ、場所を移動して記録を集めよう。</p>'+notes.map((n,i)=>found.has(i)?'<details><summary>'+n[2]+'</summary><p>'+n[3]+'</p></details>':'<details><summary>未調査</summary><p>'+places[i>>1]+'</p></details>').join('')+(ended?'<p>終章　島の音を三つ</p>':''))
+}
+$('#book').onclick=journal
+$('#full').onclick=()=>document.fullscreenElement?document.exitFullscreen():main.parentElement.requestFullscreen?.()
+function finish(){
+ ended=true;render();if(!ctx)toggle()
+ ;[523,392,440,330,349,392,262].forEach((f,i)=>tone(f,i*.46))
+ show('終章　／　潮の終着駅','島の音を三つ','<p>電池を入れ、再生を押す。<br>一つ目は、電車の扉が閉まる音。<br>二つ目は、飛行機の低いうなり。<br>三つ目は、長い沈黙のあとで……</p>','耳を澄ます',()=>show('終　／　中部国際空港駅','「これ、海の音だよ」','<p>百年前の波と、足もとの波が重なった。<br>私は録音機を鞄にしまった。あの子が渡った対岸まで、明日は私も船を出そう。</p>','探索に戻る'))
+}
+function render(){
+ main.style.backgroundPosition=['37% center','center','center','center'][room]
+ main.style.backgroundImage='url('+room+'.png)'
+ $('#place').textContent=places[room]
+ $('#count').textContent='0'+found.size+'  /  07'
+ $('#task').textContent=ended?'終章　島の音を三つ':found.size===7?'デッキで録音機を再生する':!found.size?'光る場所を調べる':found.size===6?'残りの手がかりを手帳で確認':'島に残された記憶を集める'
+ const area=$('section'),nav=$('nav');area.replaceChildren();nav.replaceChildren()
+ notes.forEach(([x,y,title,story],i)=>{
+ if(i>>1!==room)return
+ const b=document.createElement('button')
+ b.className='mark'+(found.has(i)?' done':'')
+ const w=innerWidth,h=innerHeight,scale=Math.max(w/1672,h/941)
+ b.style.left=Math.max(48,Math.min(w-48,x*16.72*scale+(w-1672*scale)*(room===0?.37:.5)))+'px'
+ b.style.top=Math.max(108,Math.min(h-(w<=720&&h>490?168:96),y*9.41*scale+(h-941*scale)*.5))+'px'
+ b.innerHTML='<span>'+title+'</span>'
+ b.onclick=()=>{found.add(i);tone(440+i*55);render();show(places[room],title,'<p>'+story+'</p>',found.size===7&&room===3?'録音機を再生':'戻る',found.size===7&&room===3?finish:undefined)}
+ area.append(b)
+ })
+ routes[room].forEach(r=>{
+ let b=document.createElement('button')
+ b.textContent=(r<room||room===0&&r===1?'←　'+labels[r]+'へ':labels[r]+'へ　→')
+ b.onclick=()=>{room=r;render();main.animate([{opacity:.25},{opacity:1}],650)}
+ nav.append(b)
+ })
+ if(room===3&&found.size===7){let b=document.createElement('button');b.textContent='▷　再生';b.onclick=finish;nav.append(b)}
+}
+let ctx
+function tone(f,delay=0){
+ if(ctx?.state!=='running')return
+ let o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+delay
+ o.frequency.value=f;g.gain.setValueAtTime(.07,t);g.gain.exponentialRampToValueAtTime(.0001,t+2)
+ o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+2)
+}
+function toggle(){
+ if(!ctx){
+ ctx=new AudioContext()
+ let buf=ctx.createBuffer(1,ctx.sampleRate*6,ctx.sampleRate),data=buf.getChannelData(0)
+ for(let i=0;i<data.length;i++)data[i]=(Math.random()-.5)*(.24+.12*Math.sin(i/data.length*6.283))
+ let sea=ctx.createBufferSource(),filter=ctx.createBiquadFilter()
+ filter.frequency.value=530;sea.buffer=buf;sea.loop=true;sea.connect(filter).connect(ctx.destination);sea.start()
+ }else if(ctx.state==='running')ctx.suspend();else ctx.resume()
+ ctx.onstatechange=()=>$('#waves').setAttribute('d',ctx.state==='running'?'M16 8Q20 12 16 16M19 5Q26 12 19 19':'M16 10l5 5m0-5-5 5')
+ ctx.onstatechange()
+}
+$('#sound').onclick=toggle
+for(let j=0;j<46;j++){let p=document.createElement('i'),s=1+Math.random()*3;p.style.cssText='width:'+s+'px;height:'+s+'px;left:'+Math.random()*100+'%;top:'+Math.random()*110+'%;animation-duration:'+(6+Math.random()*12)+'s;animation-delay:-'+Math.random()*16+'s';main.prepend(p)}
+window.addEventListener('resize',render)
+render()
+for(let j=1;j<4;j++)new Image().src=j+'.png'
+</script>
+</html>

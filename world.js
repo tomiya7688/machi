@@ -1,0 +1,475 @@
+const scene=new T.Scene(),camera=new T.PerspectiveCamera(69,1,.045,480),V=T.Vector3
+const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'})
+document.body.append(renderer.domElement)
+function resize(){
+ renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight)
+ camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
+}
+resize();window.onresize=resize
+let seed=393
+function rand(){seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}
+const pi=Math.PI, sin=Math.sin,cos=Math.cos
+scene.fog=new T.FogExp2(0xc4e0dd,.012)
+scene.background=new T.Color(0xb8e1ef)
+const software=/swiftshader|llvmpipe/i.test(renderer.getContext().getParameter(renderer.getContext().getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL||7937))
+const sun=new T.DirectionalLight(0xffe2a4,3.45)
+scene.add(new T.HemisphereLight(0xd2eeff,0x71918c,2.1),sun,sun.target)
+renderer.shadowMap.enabled=true
+renderer.shadowMap.type=T.PCFSoftShadowMap
+sun.castShadow=true
+sun.shadow.mapSize.set(software?1536:4096,software?1536:4096)
+Object.assign(sun.shadow.camera,{left:-38,right:38,top:38,bottom:-38,near:1,far:160})
+sun.shadow.normalBias=.023;sun.shadow.bias=-.00012
+renderer.shadowMap.autoUpdate=false
+function shadows(x,z){
+ sun.position.set(x-37,58,z-31);sun.target.position.set(x,0,z)
+ renderer.shadowMap.needsUpdate=true
+}
+shadows(0,0)
+function texture(w,h,draw){
+ const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h)
+ const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t
+}
+const sky=new T.Mesh(new T.SphereGeometry(380,48,32),new T.ShaderMaterial({
+ side:T.BackSide,vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:`varying vec3 d;
+ float h(vec2 p){return fract(sin(dot(p,vec2(34.1,78.2)))*4538.21);}
+ float n(vec2 p){vec2 a=floor(p),b=fract(p);b=b*b*(3.-2.*b);return mix(mix(h(a),h(a+vec2(1,0)),b.x),mix(h(a+vec2(0,1)),h(a+1.),b.x),b.y);}
+ void main(){vec3 v=normalize(d);vec2 p=v.xz/max(.01,v.y)*3.;float c=n(p)*.55+n(p*2.)*.28+n(p*5.)*.13+n(p*13.)*.07;
+ vec3 col=mix(vec3(.77,.93,.96),vec3(.04,.35,.68),smoothstep(0.,.75,v.y));
+ col=mix(col,vec3(1.,.99,.91),smoothstep(.51,.76,c)*smoothstep(0.,.18,v.y));col+=vec3(1.,.87,.55)*pow(max(0.,dot(v,normalize(vec3(-37,58,-31)))),42.);gl_FragColor=vec4(col,1.);
+ #include <colorspace_fragment>
+ }`}))
+scene.add(sky)
+const patina=texture(512,512,(c,w)=>{
+ c.fillStyle='#eeeae0';c.fillRect(0,0,w,w)
+ for(let j=0;j<48000;j++){
+ let x=rand()*w,y=rand()*w,r=rand()
+ c.fillStyle=j%4?'#192f2920':'#76532830';c.fillRect(x,y,1+r*2,rand()<.02?rand()*52:2)
+ }
+ for(let j=0;j<340;j++){
+ let x=rand()*w,y=rand()*w,g=c.createRadialGradient(x,y,0,x,y,rand()*54+1)
+ g.addColorStop(0,'#36452329');g.addColorStop(1,'#53341600');c.fillStyle=g;c.fillRect(x-55,y-55,110,110)
+ }
+})
+const metal=new T.MeshStandardMaterial({map:patina,roughness:.74,metalness:.13})
+const glass=new T.MeshStandardMaterial({transparent:true,opacity:.23,color:0x80c7ce,depthWrite:false})
+const shapes=[new T.BoxGeometry(),new T.CylinderGeometry(.5,.5,1,10),new T.PlaneGeometry()]
+const batches=new Map(),dummy=new T.Object3D(),walls=[]
+function piece(k,x,y,z,w,h,d,color,mat=metal,rot=null){
+ const key=mat.id+'-'+k+'-'+Math.floor(x/32)+'-'+Math.floor(z/32)
+ if(!batches.has(key))batches.set(key,{k,mat,items:[]})
+ dummy.position.set(x,y,z);dummy.scale.set(w,h,d);dummy.rotation.set(0,0,0)
+ if(rot)dummy.quaternion.copy(rot)
+ dummy.updateMatrix();batches.get(key).items.push([dummy.matrix.clone(),new T.Color(color)])
+}
+function box(x,y,z,w,h,d,c,solid=false,m=metal){
+ piece(0,x,y,z,w,h,d,c,m)
+ if(solid)walls.push([x-w/2-.29,x+w/2+.29,z-d/2-.29,z+d/2+.29,y-h/2,y+h/2])
+}
+const up=new V(0,1,0)
+function beam(x,y,z,X,Y,Z,r,c,k=1){
+ const v=new V(X-x,Y-y,Z-z),l=v.length()
+ piece(k,(x+X)/2,(y+Y)/2,(z+Z)/2,r,l,r,c,metal,new T.Quaternion().setFromUnitVectors(up,v.normalize()))
+}
+function sign(x,y,z,w,h,text,sub,angle=0,bg='#103c58'){
+ const map=texture(1024,Math.round(1024*h/w),(c,W,H)=>{
+ c.fillStyle=bg;c.fillRect(0,0,W,H);c.fillStyle='#65ced2';c.fillRect(0,H*.94,W,H*.06)
+ c.textAlign='center';c.fillStyle='#fffde8';c.font='bold '+H*.44+'px sans-serif';c.fillText(text,512,H*.55,955)
+ c.font=H*.21+'px sans-serif';c.fillText(sub,512,H*.84,950)
+ })
+ const a=new T.Mesh(shapes[2],new T.MeshBasicMaterial({map,side:T.DoubleSide}))
+ a.position.set(x,y,z);a.rotation.y=angle;a.scale.set(w,h,1);scene.add(a)
+}
+const white=0xd7ddda,steel=0x688085,dark=0x263e45,yellow=0xffc749
+// Branch cards are alpha-tested so individual leaves cast shadows.
+const leaves=new T.MeshStandardMaterial({side:T.DoubleSide,alphaTest:.43,map:texture(512,512,c=>{
+ for(let i=0;i<23;i++){
+ let x=256,y=505,X=34+rand()*444,Y=35+rand()*300
+ c.strokeStyle='#665330';c.lineWidth=3;c.beginPath();c.moveTo(x,y);c.lineTo(X,Y);c.stroke()
+ for(let j=1;j<=18;j++){
+ let u=j/18;c.save();c.translate(x+(X-x)*u,y+(Y-y)*u)
+ c.rotate((j%2?1:-1)*(.5+rand())+(X-x)/300)
+ c.fillStyle=['#83ab43','#426933','#bbd651','#598636','#264e34'][Math.floor(rand()*5)]
+ c.beginPath();c.moveTo(0,0);c.bezierCurveTo(-20,-20,-9,-34,0,-48);c.bezierCurveTo(17,-25,11,-11,0,0);c.fill();c.restore()
+ }
+ }
+})})
+function foliage(x,y,z,s,h=s,hang=false,n=3){
+ for(let i=0;i<n;i++)piece(2,x,y,z,s,h,1,0xffffff,leaves,new T.Quaternion().setFromEuler(new T.Euler(rand()*.9-.45,i*pi/n+rand()*.6,hang?pi:0,'YXZ')))
+}
+function tree(x,y,z,h){
+ box(x,y+.65,z,h*.073,1.3,h*.073,0x574633,true)
+ let a=x+.45,b=z+.22
+ beam(x,y,z,a,y+h*.68,b,h*.088,0x514334)
+ for(let i=0;i<11;i++){
+ let X=a+sin(i*4)*h*.33,Z=b+cos(i*4)*h*.32,Y=y+h*(.56+rand()*.46)
+ beam(a,y+h*.51,b,X,Y,Z,h*.028,0x594736)
+ foliage(X,Y,Z,h*.62,h*.43,false,4)
+ beam(x,y+.58,z,x+sin(i)*1.2,y,z+cos(i)*1.2,.14,0x524132)
+ }
+}
+function roof(cx,cz,w,d,y,h){
+ for(let z=cz-d/2;z<=cz+d/2;z+=6){
+ box(cx,y+h,z,w,.27,.27,steel)
+ for(let x=cx-w/2;x<cx+w/2;x+=3){
+ beam(x,y+h,z,x+1.5,y+h-.85,z,.106,white)
+ beam(x+1.5,y+h-.85,z,x+3,y+h,z,.106,white)
+ if(rand()<.26)box(x+1.5,y+h+.2,z+3,2.98,.1,5.94,white)
+ else if(rand()<.48)box(x+1.5,y+h+.2,z+3,2.94,.06,5.9,white,false,glass)
+ if(rand()<.17)foliage(x,y+h-1.6,z,2.3,3.5,true)
+ }
+ box(cx,y+h-.87,z,w,.1,.12,white)
+ for(let x of [cx-w/2,cx+w/2]){
+ if(cx===-54&&z>=16&&z<=40||cx===-80&&z>=19&&z<=37||cx===0&&x<0&&z>=18&&z<=38)continue
+ box(x,y+h/2,z,.34,h,.34,steel,true)
+ box(x,y+h*.45,z+3,.05,h*.89,5.9,white,false,glass)
+ }
+ }
+ for(let x=cx-w/2;x<=cx+w/2;x+=3)box(x,y+h,cz,.14,.18,d,white)
+}
+function tiles(x,y,z,w,d,col=0xbbc1b7){
+ box(x,y-.45,z,w,.85,d,steel)
+ for(let i=0;i<w;i+=2)for(let j=0;j<d;j+=2)
+ box(x-w/2+i+1,y-.04,z-d/2+j+1,1.986,.08,1.986,rand()<.075?0x909b86:col)
+}
+// Facing north, the airport express is on the west side of the island.
+tiles(0,0,-39,8,78);tiles(12,0,-39,6,78);tiles(4,0,7,22,14)
+roof(3, -33,24,90,0,7)
+for(let x of [-6,6,8]){
+ for(let i of [-.54,.54])box(x+i,-.71,-39,.1,.14,78,0xa3613e)
+ for(let z=-78;z<0;z+=.7)box(x,-.84,z,1.8,.13,.22,0x624938)
+}
+// Enclosed waiting areas and platform screen walls.
+const enamel=0xf7f8ef,frame=0x43535a,cobalt=0x125fb7
+const pane=new T.MeshStandardMaterial({color:0x8bc0cb,transparent:true,opacity:.13,depthWrite:false})
+for(let z=-77;z<12;z+=2){
+ for(let x=-7;x<=15;x+=2){
+ if(z<0&&(x===-5||x===5||x===7))continue
+ const gap=(z>=-9&&z<=1&&x<=-3)||(z<-10&&rand()<.1)
+ if(!gap)box(x,4.58,z,1.99,.12,1.99,enamel)
+ else if(rand()<.34)foliage(x,4.28,z,1.7,1.5,true)
+ }
+ if(z%6===-1){
+ for(let x of [-1.8,1.8,11]){
+ box(x,4.49,z,.35,.08,1.45,frame)
+ box(x,4.44,z,.29,.035,1.4,0xdce8db)
+ }
+ }
+}
+for(let z=-75;z<0;z+=6){
+ for(let x of [0,12]){
+ box(x,2.25,z,.66,4.5,.64,0xbbc2c1,true)
+ box(x,.17,z,.71,.34,.69,frame)
+ box(x,2.68,z,.68,.17,.67,0x476274)
+ if(rand()<.36)foliage(x+.33,1.5,z,1.1,3,true)
+ }
+ for(let j=0;j<5;j++)foliage(rand()*3+5,-.22,z+rand()*5,1+rand(),rand()*2)
+}
+for(const [x,n,tint] of [[-3.84,1,0x069ee1],[3.84,2,0x009752],[9.17,3,0xdf4330]]){
+ const side=n===1||n===3?1:-1
+ const lane=x+side*1.24
+ box(lane,.017,-39,.32,.03,78,yellow)
+ for(let i=-1;i<=1;i++)box(lane+i*.095,.036,-39,.035,.016,78,0xe9b43e)
+ for(let j=0;j<52;j++){
+ const z=j===0?-.6:-.25-1.5*j,door=j%12===3,open=door&&n===1
+ box(x,3.04,z,.16,.39,j?1.5:.8,frame)
+ box(x,3.7,z,.036,.05,j?1.5:.8,frame)
+ box(x,4.44,z,.13,.15,j?1.5:.8,frame)
+ if(!open){
+ box(x,.11,z,.11,.22,j?1.5:.8,frame)
+ box(x,1.52,z,.026,2.6,j?1.49:.8,white,false,pane)
+ if(j%6===1){
+ const a=x+side*.068
+ box(a,1.48,z,.026,.42,.31,enamel)
+ for(let k=0;k<14;k++){
+ const t=k*pi/7,u=t+pi/7
+ beam(a+side*.02,1.53+.111*sin(t),z+.111*cos(t),a+side*.02,1.53+.111*sin(u),z+.111*cos(u),.022,0xb83127)
+ }
+ beam(a+side*.02,1.61,z-.08,a+side*.02,1.45,z+.08,.022,0xb83127)
+ }
+ box(x,1.03,z,.057,.043,j?1.5:.8,tint)
+ }
+ if(j%5!==0)box(x,3.8,z,.03,1.11,1.49,white,false,pane)
+ if(j>0)box(x,2.23,z+.75,.105,4.46,.08,frame)
+ if(!door)continue
+ const X=x+side*.11
+ box(x,2.59,z,.23,.57,2.28,n===1?cobalt:frame)
+ for(let k of [-1,1]){
+ let Z=z+k*(open?1.11:.367)
+ for(let e of [-1,1])box(X,1.16,Z+e*.35,.084,2.32,.068,n===1?cobalt:frame)
+ for(let y of [.13,1.14,2.22])box(X,y,Z,.084,y===1.14?.064:.2,.71,n===1?cobalt:frame)
+ }
+ box(x+side*.56,.022,z,1.2,.028,1.41,yellow)
+ sign(X+side*.035,3.04,z,2.1,.36,n===1?'ミュースカイ　乗車位置':'乗車位置　 '+n+'番線','Boarding Position   /   '+(4-Math.floor(j/12))+'号車',side*pi/2,'#203654')
+ }
+ for(let z of [-2,-26,-50]){
+ const X=x+side*1.72
+ box(X,3.47,z,1.47,.81,.16,frame)
+ sign(X,3.47,z+.09,1.41,.76,''+n,n===1?'μ SKY':'名鉄名古屋方面',0,['','#079ece','#138249','#bf3532'][n])
+ for(let d of [-.49,.49])beam(X+d,3.84,z,X+d,4.56,z,.034,frame)
+ }
+}
+// End-of-track glazing, with lost panels in front of the cab.
+for(let [l,r] of [[-7,-3.84],[3.84,9.17]]){
+ box((l+r)/2,3.31,-.2,r-l,.25,.16,frame)
+ box((l+r)/2,.04,-.2,r-l,.08,.16,frame)
+ box((l+r)/2,-.21,-.2,r-l,.42,.42,steel)
+ for(let i=0;i<=4;i++){
+ let X=l+(r-l)*i/4
+ if(l>0||i===0||i===4)box(X,2.25,-.2,.074,4.5,.08,frame)
+ else{
+ box(X,3.93,-.2,.074,1.29,.08,frame)
+ box(X,.18,-.2,.074,.32,.08,frame)
+ }
+ if(i<4&&(l>0||i===0))box(X+(r-l)/8,1.7,-.2,(r-l)/4,3,.03,white,false,pane)
+ }
+}
+for(let z of [-9,-33,-57]){
+ sign(0,3.46,z,3.6,.84,'中 部 国 際 空 港','TA24    CHUBU CENTRAIR INTERNATIONAL AIRPORT')
+ for(let x of [-1.46,1.46])beam(x,3.8,z,x,4.56,z,.04,dark)
+ sign(0,3.46,z-.05,3.6,.84,'↑　改札口　 空港','Exit   /   Terminal 1',pi)
+}
+function bench(x,y,z){
+ for(let i=0;i<6;i++){
+ box(x+i*.09,y+.46,z,.081,.08,2.7,0x9a673d,true)
+ box(x,y+.58+.09*i,z,.08,.077,2.7,0x98613b)
+ }
+ for(let i of [-1,1])box(x+.22,y+.23,z+i,.43,.46,.07,dark)
+}
+bench(.33,0,-10);bench(.33,0,-35);bench(12.4,0,-16)
+for(let [x,z,h] of [[7,-8,9],[10,-23,10],[-1,-21,8],[7,-47,12],[-7,2,8],[13,6,10],[4,-65,8]])tree(x,0,z,h)
+for(let i=0;i<70;i++){
+ const x=[-3.9,3.97,9,14,0][i%5],z=-rand()*76
+ foliage(x,.21,z,.55+rand()*1.5,.45+rand()*.8)
+}
+// Four cars, open boarding doors, central aisle and paired seats.
+const blue=0x1774bc
+for(let car=0;car<4;car++){
+ let z=-12-car*18
+ box(-5.6,-.23,z,3.12,.46,17.9,blue)
+ box(-5.6,2.72,z,3.18,.22,17.9,white)
+ box(-5.6,2.91,z,2.67,.26,17.7,0xb9c3c5)
+ for(let side of [-1,1]){
+ const x=-5.6+side*1.51
+ for(let j=-8;j<=8;j++){
+ if(side===1&&(j===6||j===7||j===8))continue
+ box(x,.39,z+j,.13,.78,1.01,white,true)
+ box(x,.755,z+j,.15,.05,1.01,0x162833)
+ box(x,2.37,z+j,.13,.55,1.01,white)
+ box(x,2.13,z+j,.15,.08,1.01,0x162833)
+ box(x,1.46,z+j+.46,.13,1.39,.05,dark)
+ box(x,1.45,z+j,.04,1.38,.97,white,false,glass)
+ if(j<5&&j>-7){
+ let X=-5.6+side*.995
+ box(X,.4,z+j,.87,.27,.65,0x284d71,true)
+ box(X,.88,z+j-.32,.88,1,.17,0x314c69)
+ box(X,1.26,z+j-.31,.76,.26,.2,0xd0d6ca)
+ }
+ }
+ box(x-side*.24,2.04,z,.47,.07,17,steel)
+ for(let i=0;i<6;i++)foliage(x,2.52,z-8+rand()*16,.92,1+rand()*1.5,true)
+ for(let k of [-1,1]){
+ let Z=z+7.35+k*1.35
+ box(x,1.22,Z,.19,2.44,.7,cobalt)
+ box(x,1.48,Z,.207,.93,.42,0x19323c)
+ }
+ for(let j=-7;j<6;j+=3)box(x,2.35,z+j,.16,.075,2.99,enamel)
+ }
+ for(let i of [-1,1])box(-5.6,1.27,z+8.89*i,3,2.54,.15,white,true)
+}
+// Shaped end shell. Sections give height, half width and centre projection.
+const sections=[[-.53,1.27,-1.43],[-.21,1.41,-1.27],[-.09,1.48,-1.21],[.04,1.51,-1.17],[.48,1.52,-1.12],[1.1,1.52,-1.11],[1.7,1.5,-1.14],[2.16,1.47,-1.22],[2.47,1.42,-1.32],[2.63,1.36,-1.4],[2.77,1.24,-1.52],[2.86,1.06,-1.7],[2.91,.83,-1.98]]
+function profile(u,y,offset=0){
+ let j=1
+ while(j<sections.length-1&&sections[j][0]<y)j++
+ const [a,b,c]=sections[j-1],[d,e,f]=sections[j],q=(y-a)/(d-a)
+ return new V(-5.6+u*(b+(e-b)*q),y,c+(f-c)*q-.075*u*u-.42*u**10+offset)
+}
+function skin(l,r,low,high,material,offset=0){
+ const geo=new T.PlaneGeometry(1,1,48,36),p=geo.attributes.position,uv=geo.attributes.uv
+ for(let i=0;i<p.count;i++){
+ const u=uv.getX(i),v=uv.getY(i),y=low+(high-low)*v
+ let pos=profile(l+(r-l)*u,y,offset)
+ p.setXYZ(i,pos.x,pos.y,pos.z)
+ }
+ geo.computeVertexNormals()
+ const m=new T.Mesh(geo,material);m.castShadow=m.receiveShadow=true;scene.add(m)
+}
+const paint=(color,roughness=.52,map=patina)=>new T.MeshStandardMaterial({color,map,roughness,metalness:.1,side:T.DoubleSide})
+const ivory=paint(0xffffff),black=paint(0x17212a),trim=paint(0x47535b),skirt=paint(0x1264b3)
+skin(-1,1,-.53,-.09,skirt)
+skin(-1,1,-.09,.065,ivory)
+skin(-1,1,.065,2.91,black)
+const hatch=texture(512,1536,(c,w,h)=>{
+ c.fillStyle='#ebece4';c.fillRect(0,0,w,h)
+ c.fillStyle='#125d9d';c.font='italic bold 101px serif';c.textAlign='center';c.fillText('Centrair',256,526,466)
+ c.fillRect(253,0,6,h);c.fillStyle='#fbfbf2';c.fillRect(260,0,4,h)
+ for(let i=0;i<700;i++){
+ c.fillStyle=i%2?'#64411c15':'#4e642020'
+ c.fillRect(rand()*w,rand()*h,rand()*5,rand()*110)
+ }
+ for(let x of [0,251,508]){c.fillStyle='#553a2360';c.fillRect(x,0,5,h)}
+})
+skin(-.344,.344,.06,2.78,trim,.012)
+skin(-.326,.326,.08,2.75,paint(0xffffff,.54,hatch),.023)
+const wind=texture(512,768,(c,w,h)=>{
+ const g=c.createLinearGradient(0,0,100,h)
+ for(let [v,t] of [[0,'#091a22'],[.45,'#304454'],[.52,'#536f76'],[1,'#101e27']])g.addColorStop(v,t)
+ c.fillStyle=g;c.fillRect(0,0,w,h)
+ for(let i=0;i<700;i++){c.fillStyle='#acc5bb0d';c.fillRect(rand()*w,rand()*h,rand()*4,rand()*130)}
+ for(let i=0;i<4;i++){c.fillStyle='#09162042';c.fillRect(i*160,0,16,h)}
+})
+for(let s of [-1,1]){
+ const strip=(a,b,y,Y,m,d)=>skin(s<0?-b:a,s<0?-a:b,y,Y,m,d)
+ strip(.37,.945,1.016,2.53,trim,.012)
+ strip(.39,.925,1.05,2.49,paint(0xffffff,.18,wind),.024)
+ for(let [a,b,y,Y] of [[.47,.66,.93,1.54],[.48,.71,1.19,1.87]]){
+ const p=profile(a*s,y,.073),q=profile(b*s,Y,.073)
+ beam(...p.toArray(),...q.toArray(),.027,0x182128)
+ }
+ for(let u of [.52,.651,.782]){
+ const p=profile(u*s,.53,.028)
+ for(let [r,c,d] of [[.137,0x111518,0],[.104,0x9b9993,.02],[.072,u===.782?0x944037:0xffeac6,.033]]){
+ beam(p.x,p.y,p.z+d,p.x,p.y,p.z+d+.02,r,c)
+ }
+ }
+ // Rounded shoulders continue around the cab sides.
+ const side=new T.PlaneGeometry(1,1,8,36),p=side.attributes.position,uv=side.attributes.uv
+ for(let i=0;i<p.count;i++){
+ const t=uv.getX(i),y=-.1+3.01*uv.getY(i),v=profile(s,y)
+ p.setXYZ(i,v.x+(.032*s)*t,y,v.z+(-3.22-v.z)*t)
+ }
+ side.computeVertexNormals()
+ const m=new T.Mesh(side,ivory);m.castShadow=m.receiveShadow=true;scene.add(m)
+ box(-5.6+s*1.535,1.62,-2.62,.04,.91,.5,0x172733)
+ box(-5.6+s*1.54,.59,-2.5,.038,.29,.06,steel)
+}
+box(-5.6,1.08,-2.98,2.76,2.74,.27,white,true)
+box(-5.6,-.13,-1.18,1.06,.49,.13,dark)
+box(-5.6,.01,-.98,.38,.27,.38,0x625544)
+for(let x of [-5.74,-5.46])beam(x,.05,-.89,x,.05,-.735,.115,steel)
+for(let j=0;j<8;j++)foliage(-6.81+rand()*.41,2.58,-1.36,.47,.38+rand()*.86,true)
+for(let j=0;j<17;j++){
+ const s=j%2?1:-1
+ foliage(-5.6+s*(1.06+rand()*.4),2.59,-1.92-rand()*.54,.6,.52+rand()*1.22,true)
+}
+// Access Plaza and ticket barriers
+tiles(0,0,28,34,28);roof(0,28,36,30,0,10)
+for(let x=-7;x<=14;x+=1.65){
+ box(x,.48,12,.47,.96,2.05,steel,true)
+ box(x,.96,12,.49,.12,2.1,dark)
+ box(x,.59,11,.49,.24,.16,blue)
+ box(x,1.036,11.4,.27,.038,.39,0x6acfd7)
+}
+sign(2,3.4,11,6,1.1,'↑　出口　 アクセスプラザ','Access Plaza     /     Terminal 1  →')
+sign(2,3.4,13,6,1.1,'名鉄　中部国際空港駅','MEITETSU    /    Train Entrance',pi)
+box(0,.012,19,.36,.024,14,yellow)
+box(-8,.012,26,16,.024,.36,yellow)
+for(let z of [19,37])tree(12,0,z,12)
+for(let z of [18,38])bench(5,0,z)
+box(7,.56,28,3,1.12,5,white,true)
+sign(5.47,2.4,28,4,.85,'案内センター','INFORMATION',-pi/2)
+sign(-12,4.45,28,9,1.36,'第１ターミナル　↑','3F  出発　Departures     /     2F  到着　Arrivals',pi/2)
+sign(0,3.4,40,7,1.2,'第２ターミナル　 通路冠水','Terminal 2    /    CLOSED')
+for(let i=0;i<24;i++)foliage(rand()*23-11,1,41,3,3)
+// Twin departure inclines flank the level arrivals link.
+function incline(start,z,y,len,w){
+ for(let j=0;j<len*3;j++){
+ const h=(j+1)*5/(len*3)
+ box(start-(j+.5)/3,y+h-.13,z,.34,.25,w,0x98a7a6)
+ box(start-j/3,y+h,z,.04,.014,w,yellow)
+ }
+ for(let s of [-1,1]){
+ let Z=z+s*w/2
+ for(let j=0;j<=len;j++)box(start-j,y+5*j/len+.52,Z,.12,1.04,.12,steel)
+ beam(start,y+1.1,Z,start-len,y+6.1,Z,.14,dark)
+ }
+}
+tiles(-27,0,28,20,6)
+for(let z of [22,34]){
+ incline(-17,z,0,20,5)
+ sign(-16,2.87,z,4,.8,'3F　出発ロビー','Departures',pi/2)
+}
+sign(-16,2.87,28,4,.8,'2F　到着ロビー','Arrivals',pi/2)
+tiles(-54,0,28,34,74)
+tiles(-54,5,28,34,74)
+roof(-54,28,36,72,0,15)
+for(let z of [3,53]){
+ sign(-62,2.9,z,6,1,z===3?'国内線　到着':'国際線　到着','Arrivals',pi/2)
+ box(-65,1.6,z,2,3.2,17,steel,true)
+ for(let j=-6;j<=6;j+=6)box(-63.95,1.3,z+j,.1,2.6,4,dark)
+ tree(-44,5,z,10)
+}
+for(let i=0;i<8;i++){
+ let z=i<4?-4+i*6:42+(i-4)*6
+ sign(-47,8.5,z,4,1.25,'ABCDEFGH'[i]+'　 '+(i<4?'国内線':'国際線'),'CHECK-IN',pi/2)
+ for(let j=-1;j<=1;j++){
+ box(-51,5.55,z+j*1.52,2,1.1,1.44,white,true)
+ box(-50,5.7,z+j*1.52,.12,.45,1.44,blue)
+ box(-51,6.45,z+j*1.52,.15,.69,.87,dark)
+ }
+ bench(-61,5,z)
+}
+incline(-53,28,5,18,6)
+sign(-52,8.67,28,6,1,'4F　スカイタウン','SKY TOWN    /    SKY DECK',pi/2)
+tiles(-80,10,28,18,44);roof(-80,28,18,42,10,7)
+for(let z of [13,43]){
+ for(let x of [-75,-81,-87]){
+ box(x,11.8,z,5.85,3.6,7,0x845738,true)
+ box(x,11.4,z+(z===13?3.52:-3.52),4,2.8,.09,dark)
+ }
+ tree(-79,10,z===13?18:38,7)
+}
+sign(-88,13,28,6,1,'スカイデッキ','SKY DECK   /   4F',pi/2)
+for(let j=0;j<300;j++){
+ box(-89.25-j*.5,9.88,28,.48,.24,14,0x996a46)
+ if(j%4===0)for(let z of [21,35])box(-89-j*.5,10.59,z,.09,1.18,.09,steel)
+}
+for(let h of [10.4,10.8,11.2]){
+ for(let z of [21,35])box(-164,h,z,150,.06,.06,steel)
+ box(-239,h,28,.08,.07,14,steel)
+}
+for(let i=0;i<60;i++)foliage(-89-rand()*149,10.4,i%2?21:35,2,2)
+for(let i of [-1,1]){
+ let z=28+i*39
+ piece(1,-136,2,z,5,42,5,white,metal,new T.Quaternion().setFromAxisAngle(new V(0,0,1),pi/2))
+ box(-136,2,z,9,.5,39,white)
+ box(-154,5,z,6,7,.46,blue)
+ for(let j=-14;j<14;j++)box(-136+j,2.6,z-i*2.38,.44,.51,.24,dark)
+}
+piece(1,-106,14,-25,5,30,5,white)
+piece(1,-106,29,-25,10,4,10,dark)
+piece(1,-106,31,-25,11,.4,11,white)
+for(let i=0;i<70;i++)foliage(rand()*32-16,.5,rand()*6+35,1.4,1.6)
+// Weathered seawall, distant silhouettes, overgrown railway approach.
+for(let i=0;i<62;i++){
+ let z=-112+rand()*130
+ for(let x of [-22,24]){
+ box(x,-.76,z,6,1,3,steel)
+ foliage(x,1,z,6,4)
+ if(i%5===0)tree(x,0,z,7+rand()*8)
+ }
+}
+for(let i=0;i<24;i++){
+ let x=-50+rand()*100
+ box(x,1,-110,6,rand()*13,5,steel)
+}
+for(let i=0;i<16;i++)foliage(-7.6+rand()*2.6,.05,-2-rand()*22,1,.74)
+for(const {k,mat,items} of batches.values()){
+ const mesh=new T.InstancedMesh(shapes[k],mat,items.length)
+ items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)})
+ mesh.castShadow=mat!==glass;mesh.receiveShadow=true;scene.add(mesh)
+}
+batches.clear()
+const normal=texture(256,256,(c,w)=>{
+ for(let i=0;i<w;i++)for(let j=0;j<w;j++){
+ const x=i*pi/128,z=j*pi/128
+ c.fillStyle='rgb('+(128+22*sin(8*x+3*sin(4*z))+10*cos(31*x+z))+','+(128+22*sin(14*z+3*cos(5*x))+12*sin(36*z+9*x))+',250)'
+ c.fillRect(i,j,1,1)
+ }
+})
+normal.colorSpace=T.NoColorSpace;normal.wrapS=normal.wrapT=T.RepeatWrapping
+const water=new T.Water(new T.PlaneGeometry(740,740),{textureWidth:software?288:768,textureHeight:software?288:768,waterNormals:normal,sunDirection:sun.position.clone().normalize(),waterColor:0x086768,distortionScale:1.2,fog:true})
+water.material.fragmentShader=water.material.fragmentShader.replace('vec3( 0.1 ) + reflectionSample * 0.9','vec3( 0.005,0.05,0.05 ) + reflectionSample * vec3(0.34,0.68,0.69)')
+water.rotation.x=-pi/2;water.position.set(-90,-.18,0);scene.add(water)
