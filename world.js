@@ -544,7 +544,7 @@ for(let side of [-1,1]){
  box(X,5.82,z,.034,.085,3.3,0x315675,true)
  }
  }
- tree(-40,5,28+side*19,9)
+ tree(-40,5,28+side*19,6)
  caseAt(-49,5,28+side*14,0x975237)
 }
 // Central flight information screens on a steel support.
@@ -660,8 +660,9 @@ overgrow(-40,-17,18,38,.3,160)   // link bridge floor
 for(let z=-2;z<62;z+=1.6){ if(rand()<.3)continue; foliage(-63.5,4+rand()*4,z,1.5,2.8+rand()*1.5,true,2) }
 // Ivy over the platform-side glazing, with gaps.
 for(let z=-6;z<12;z+=1.8){ if(rand()<.35)continue; foliage(-4.2,2+rand()*3,z,1.2,2.4+rand()*1.2,true,2) }
-for(const [x,z,h] of [[-60,9,12],[-46,46,11],[-30,28,9]]) tree(x,0,z,h)
-tree(-64,5,22,9)
+// Hall trees stand on the 2F floor (y=5) and stay below the canopy; the outside tree stands on the ground.
+tree(-60,5,9,6);tree(-46,5,46,6);tree(-30,0,28,9)
+tree(-64,5,22,6)
 // Spalled concrete: rubble at the foot of the pillars, with exposed rebar.
 const rubbleGreys=[0x9b978c,0x8a877e,0xa7a295]
 function rubble(x0,x1,z0,z1,n){
