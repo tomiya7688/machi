@@ -683,19 +683,45 @@ for(let z=-6;z<12;z+=1.8){ if(rand()<.35)continue; foliage(-4.2,2+rand()*3,z,1.2
 tree(-60,5,9,6);tree(-46,5,46,6);tree(-30,0,28,9)
 tree(-64,5,22,6)
 // Spalled concrete: rubble at the foot of the pillars, with exposed rebar.
+// Resting pieces: a loose piece sits on the highest low solid under its footprint (or the ground, y=0).
+// Tall solids the footprint reaches (walls, pillars) reject the spot; overhead solids are ignored.
+// Placed pieces never overlap each other (AABB test) and never enter the track gap.
+const restBoxes=[]
+function restPlace(zone,w,d,h,yaw,tries=8){
+ const c=Math.abs(Math.cos(yaw)),s=Math.abs(Math.sin(yaw))
+ const hx=(c*w+s*d)/2,hz=(s*w+c*d)/2  // axis-aligned bound of the rotated footprint
+ for(let t=0;t<tries;t++){
+  const x=zone[0]+rand()*(zone[1]-zone[0]),z=zone[2]+rand()*(zone[3]-zone[2])
+  const x0=x-hx,x1=x+hx,z0=z-hz,z1=z+hz
+  if(x1>TRACK[0]&&x0<TRACK[1])continue
+  const under=o=>o.x0<x1&&o.x1>x0&&o.z0<z1&&o.z1>z0
+  let base=0
+  for(const o of solids)if(under(o)&&o.y1<=1.2)base=Math.max(base,o.y1)
+  const top=base+h
+  if(solids.some(o=>under(o)&&o.y1>1.2&&o.y0<top))continue
+  if(restBoxes.some(o=>o.x0<x1&&o.x1>x0&&o.z0<z1&&o.z1>z0&&o.y0<top&&o.y1>base))continue
+  restBoxes.push({x0,x1,y0:base,y1:top,z0,z1})
+  return {x,y:base+h/2,z}
+ }
+ return null
+}
 const rubbleGreys=[0x9b978c,0x8a877e,0xa7a295]
 function rubble(x0,x1,z0,z1,n){
  for(let i=0;i<n*G;i++){
-  const x=x0+rand()*(x1-x0),z=z0+rand()*(z1-z0),s=.25+rand()*.6
-  if(onTrack(x)&&rand()<.97)continue
-  box(x,.1+rand()*.12,z,s,.18+rand()*.22,s*(.7+rand()*.6),rubbleGreys[i%3])
-  if(rand()<.08)beam(x,.2,z,x+(rand()-.5)*.6,.9+rand()*.8,z+(rand()-.5)*.6,.03,0x6b4a33)
+  const w=.25+rand()*.6,h=.18+rand()*.22,d=w*(.7+rand()*.6),yaw=rand()*pi
+  const p=restPlace([x0,x1,z0,z1],w,d,h,yaw)
+  if(!p)continue
+  piece(0,p.x,p.y,p.z,w,h,d,rubbleGreys[i%3],metal,new T.Quaternion().setFromAxisAngle(up,yaw))
+  if(rand()<.08)beam(p.x,p.y+h*.3,p.z,p.x+(rand()-.5)*.6,p.y+h/2+.9+rand()*.8,p.z+(rand()-.5)*.6,.03,0x6b4a33)
  }
 }
 rubble(5,14,-76,0,140)      // platform: fallen concrete along the tracks side
 rubble(-70,-40,-4,60,180)   // concourse floor
-// Fallen roof panels lying flat on the concourse floor.
-for(let i=0;i<10;i++)box(-70+rand()*30,.08,-2+rand()*60,2.4,.12,1.4,white)
+// Fallen roof panels lying flat on the concourse floor, each resting on what is beneath it.
+for(let i=0;i<10;i++){
+ const yaw=rand()*pi,p=restPlace([-70,-40,-2,58],2.4,1.4,.12,yaw,12)
+ if(p)piece(0,p.x,p.y,p.z,2.4,.12,1.4,white,metal,new T.Quaternion().setFromAxisAngle(up,yaw))
+}
 // Deck and forecourt plants: grass in the gaps of the sky deck and along the seawall.
 for(let i=0;i<120*G;i++)foliage(-89-rand()*149,10.45,14+rand()*28,.9,.9,false,2)
 for(let z=-112;z<18;z+=2.2){ for(const x of [-22,24]) foliage(x+rand()*4-2,.12,z,1.1,.9,false,2) }
