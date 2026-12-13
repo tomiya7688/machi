@@ -55,7 +55,7 @@ const patina=texture(512,512,(c,w)=>{
 const metal=new T.MeshStandardMaterial({map:patina,roughness:.74,metalness:.13})
 const glass=new T.MeshStandardMaterial({transparent:true,opacity:.23,color:0x80c7ce,depthWrite:false})
 const shapes=[new T.BoxGeometry(),new T.CylinderGeometry(.5,.5,1,10),new T.PlaneGeometry()]
-const batches=new Map(),dummy=new T.Object3D(),walls=[]
+const batches=new Map(),dummy=new T.Object3D(),walls=[],solids=[]  // every solid box, for plant and object physics (full AABB)
 function piece(k,x,y,z,w,h,d,color,mat=metal,rot=null){
  const key=mat.id+'-'+k+'-'+Math.floor(x/32)+'-'+Math.floor(z/32)
  if(!batches.has(key))batches.set(key,{k,mat,items:[]})
@@ -65,7 +65,7 @@ function piece(k,x,y,z,w,h,d,color,mat=metal,rot=null){
 }
 function box(x,y,z,w,h,d,c,solid=false,m=metal){
  piece(0,x,y,z,w,h,d,c,m)
- if(solid)walls.push([x-w/2-.29,x+w/2+.29,z-d/2-.29,z+d/2+.29,y-h/2,y+h/2])
+ if(solid){walls.push([x-w/2-.29,x+w/2+.29,z-d/2-.29,z+d/2+.29,y-h/2,y+h/2]);solids.push({x0:x-w/2,x1:x+w/2,y0:y-h/2,y1:y+h/2,z0:z-d/2,z1:z+d/2})}
 }
 const up=new V(0,1,0)
 function beam(x,y,z,X,Y,Z,r,c,k=1){
