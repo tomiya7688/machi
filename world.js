@@ -9,11 +9,11 @@ resize();window.onresize=resize
 let seed=393
 function rand(){seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}
 const pi=Math.PI, sin=Math.sin,cos=Math.cos
-scene.fog=new T.FogExp2(0x9aaba4,.016)
-scene.background=new T.Color(0x9aaba4)
+scene.fog=new T.FogExp2(0x8a9b97,.018)
+scene.background=new T.Color(0x8a9b97)
 const software=/swiftshader|llvmpipe/i.test(renderer.getContext().getParameter(renderer.getContext().getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL||7937))
-const sun=new T.DirectionalLight(0xe8d3a0,2.7)
-scene.add(new T.HemisphereLight(0xc3d2cc,0x5e6f68,1.8),sun,sun.target)
+const sun=new T.DirectionalLight(0xf0c88c,2.5)
+scene.add(new T.HemisphereLight(0xb4c6c4,0x55665f,1.6),sun,sun.target)
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFSoftShadowMap
 sun.castShadow=true
@@ -36,7 +36,7 @@ const sky=new T.Mesh(new T.SphereGeometry(380,48,32),new T.ShaderMaterial({
  float h(vec2 p){return fract(sin(dot(p,vec2(34.1,78.2)))*4538.21);}
  float n(vec2 p){vec2 a=floor(p),b=fract(p);b=b*b*(3.-2.*b);return mix(mix(h(a),h(a+vec2(1,0)),b.x),mix(h(a+vec2(0,1)),h(a+1.),b.x),b.y);}
  void main(){vec3 v=normalize(d);vec2 p=v.xz/max(.01,v.y)*3.;float c=n(p)*.55+n(p*2.)*.28+n(p*5.)*.13+n(p*13.)*.07;
- vec3 col=mix(vec3(.66,.72,.70),vec3(.16,.26,.29),smoothstep(0.,.75,v.y));
+ vec3 col=mix(vec3(.58,.65,.63),vec3(.15,.24,.27),smoothstep(0.,.75,v.y));
  col=mix(col,vec3(.80,.80,.74),smoothstep(.45,.72,c)*smoothstep(0.,.18,v.y));col+=vec3(1.,.87,.55)*pow(max(0.,dot(v,normalize(vec3(-37,58,-31)))),42.);gl_FragColor=vec4(col,1.);
  #include <colorspace_fragment>
  }`}))
@@ -593,7 +593,7 @@ for(let i=0;i<24;i++){
  box(x,1,-110,6,rand()*13,5,steel)
 }
 // Fallen debris slabs from the collapsed forecourt canopy, half-sunk in the shallows.
-for(let i=0;i<6;i++)box(-30+i*11+rand()*4,-.4+rand()*.5,-100-rand()*8,5,.5,3,steel)
+for(let i=0;i<6;i++)box(-30+i*11+rand()*4,-1.1+rand()*.4,-100-rand()*8,5,.5,3,steel)
 for(let i=0;i<16;i++)foliage(-7.6+rand()*2.6,.05,-2-rand()*22,1,.74)
 for(const {k,mat,items} of batches.values()){
  const mesh=new T.InstancedMesh(shapes[k],mat,items.length)
@@ -611,4 +611,7 @@ const normal=texture(256,256,(c,w)=>{
 normal.colorSpace=T.NoColorSpace;normal.wrapS=normal.wrapT=T.RepeatWrapping
 const water=new T.Water(new T.PlaneGeometry(740,740),{textureWidth:software?288:768,textureHeight:software?288:768,waterNormals:normal,sunDirection:sun.position.clone().normalize(),waterColor:0x1f3b3a,distortionScale:1.6,fog:true})
 water.material.fragmentShader=water.material.fragmentShader.replace('vec3( 0.1 ) + reflectionSample * 0.9','vec3( 0.02,0.04,0.04 ) + reflectionSample * vec3(0.24,0.42,0.40)')
-water.rotation.x=-pi/2;water.position.set(-90,-.18,0);scene.add(water)
+water.rotation.x=-pi/2;water.position.set(-90,-.9,0);scene.add(water)
+// Pale shoreline foam along the quay edge at the water line.
+const foamM=new T.MeshBasicMaterial({color:0xcfd9d0,transparent:true,opacity:.5,depthWrite:false})
+for(const [x,w] of [[-5.5,3],[6.4,5.2]]){const f=new T.Mesh(new T.PlaneGeometry(w,89),foamM);f.rotation.x=-pi/2;f.position.set(x,-.88,-32.5);scene.add(f)}

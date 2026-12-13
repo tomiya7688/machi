@@ -65,7 +65,8 @@ function journal(){
  floorMap()
 }
 $('#book').onclick=journal;$('#action').onclick=read
-let x=-3.23,z=3.35,y=0,yaw=.204,pitch=-.044,walk=0,joyX=0,joyY=0
+let x=-3.23,z=3.35,y=0,eyeY=y,yaw=.204,pitch=-.044,walk=0,joyX=0,joyY=0
+let vx=0,vz=0,vy=0,airborne=false,jumpQ=false // vx/vz: eased ground velocity (m/s); vy: vertical velocity; jumpQ: Space pressed
 const keys=new Set(),canvas=renderer.domElement
 function clear(){keys.clear();joyX=joyY=0;$('#stick').style.transform=''}
 window.onblur=clear
@@ -74,6 +75,7 @@ window.onkeydown=e=>{
  if(e.code==='KeyM')return journal()
  if(modal.open)return
  if(e.code==='KeyE')return read()
+ if(e.code==='Space'){e.preventDefault();jumpQ=true}
  keys.add(e.code)
 }
 window.onkeyup=e=>keys.delete(e.code)
@@ -120,9 +122,10 @@ function move(X,Z){
  if(Z<0 && X < -3.55 && X>-4.12 && doorDistance>.52)return
  if(Z<0 && X>3.55 && X<9.45)return
  let Y=floor(X,Z)
- if(Y===undefined||Math.abs(Y-y)>.25)return
+ // While airborne the 0.25 step limit is skipped; walls still block using the ground height under the target, so a jump cannot pass through them
+ if(Y===undefined||(!airborne&&Math.abs(Y-y)>.25))return
  for(const [a,b,c,d,lo,hi] of walls)if(X>a&&X<b&&Z>c&&Z<d&&Y+1.68>lo&&Y+.15<hi)return
- x=X;z=Z;y=Y
+ x=X;z=Z;if(!airborne)y=Y
 }
 function locationName(){
  if(x<-71&&y<7)return (z<28?'国内線':'国際線')+(y<2.5?'・手荷物受取所':'・搭乗待合室')
@@ -157,22 +160,38 @@ function guide(){
 let last=performance.now()
 function loop(now){
  const dt=Math.min(.1,(now-last)*.001);last=now
- if(modal.open){clear();if(document.pointerLockElement)document.exitPointerLock();requestAnimationFrame(loop);return}
+ if(modal.open){clear();jumpQ=false;vx=vz=0;if(document.pointerLockElement)document.exitPointerLock();requestAnimationFrame(loop);return}
  const key=k=>Number(keys.has(k))
  yaw+=(key('ArrowLeft')-key('ArrowRight'))*dt*1.9
  pitch=Math.min(1.44,Math.max(-1.44,pitch+(key('ArrowUp')-key('ArrowDown'))*dt))
  let f=key('KeyW')-key('KeyS')-joyY,r=key('KeyD')-key('KeyA')+joyX
- let speed=(key('ShiftLeft')||key('ShiftRight')||Math.abs(joyY)>.93?6:3.1)*dt/Math.max(1,Math.hypot(f,r))
- let dx=(r*cos(yaw)-f*sin(yaw))*speed,dz=(-f*cos(yaw)-r*sin(yaw))*speed
+ // Target speed (walk 3.1 / run 6 m/s) in the input direction; the real velocity eases toward it for weighted start and stop
+ let goal=(key('ShiftLeft')||key('ShiftRight')||Math.abs(joyY)>.93?6:3.1)/Math.max(1,Math.hypot(f,r))
+ let ease=Math.min(1,dt*10)
+ vx+=((r*cos(yaw)-f*sin(yaw))*goal-vx)*ease
+ vz+=((-f*cos(yaw)-r*sin(yaw))*goal-vz)*ease
+ // Jump: a Space press starts a jump only when on the ground
+ if(jumpQ&&!airborne){vy=5.2;airborne=true}
+ jumpQ=false
+ let dx=vx*dt,dz=vz*dt
  for(let i=0;i<4;i++){move(x+dx/4,z);move(x,z+dz/4)}
+ // Vertical step: gravity while airborne; land (snap to floor, vy=0) when the next step would reach the floor
+ if(airborne){
+ vy-=18*dt
+ const ny=y+vy*dt,g=floor(x,z)
+ if(g===undefined||(vy<=0&&ny<=g)){y=g??y;vy=0;airborne=false}
+ else y=ny
+ }
+ eyeY+=(y-eyeY)*Math.min(1,dt*8) // camera eye height eases toward the real floor height
  walk+=Math.hypot(dx,dz)*2.8
- camera.position.set(x,y+1.63+sin(walk)*.028,z);camera.rotation.set(pitch,yaw,0,'YXZ')
+ const bob=Math.min(1.4,Math.hypot(vx,vz)/3.1) // head bob amplitude scales with speed (0 when still)
+ camera.position.set(x,eyeY+1.63+sin(walk)*.028*bob,z);camera.rotation.set(pitch,yaw,0,'YXZ')
  if(Math.hypot(x-sun.target.position.x,z-sun.target.position.z)>14)shadows(x,z)
- water.material.uniforms.time.value=now*.00058
+ water.material.uniforms.time.value=now*.00058;atmo.update(now,camera)
  near=-1
  crystals.forEach((a,i)=>{
  a.rotation.y=now*.001;a.position.y=points[i][1]+sin(now*.002+i)*.09
- if(a.visible&&a.position.distanceTo(camera.position)<2.65&&(!(i===2||i===3)||x<-4))near=i
+ if(a.visible&&Math.hypot(a.position.x-x,a.position.y-y-1.63,a.position.z-z)<2.65&&(!(i===2||i===3)||x<-4))near=i
  })
  $('#action').hidden=near<0
  if(near>=0)$('#action').textContent='E　'+(found.size===7?'録音機を再生':notes[near][2])
