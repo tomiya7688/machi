@@ -605,6 +605,19 @@ for(let i=0;i<240;i++){
 for(let z=-74;z<0;z+=4){
  for(const x of [-3.2,3.2]) foliage(x,3.2+rand()*.6,z+rand()*2,1.1,2.2,true,2)
 }
+// A century of overgrowth: ground cover on every floor, vines on walls, trees through the roof.
+const G=software?.5:1
+function overgrow(x0,x1,z0,z1,y,n,s=1){
+ for(let i=0;i<n*G;i++)foliage(x0+rand()*(x1-x0),y,z0+rand()*(z1-z0),s*(.6+rand()*1.2),s*(.5+rand()*.9),false,2)
+}
+overgrow(-70,-40,-4,60,.3,320)   // concourse floor, ground level
+overgrow(-16,16,14,42,.3,160)    // access plaza floor
+overgrow(6,14,-76,0,.25,260)     // platform edge and tracks-side ground
+overgrow(-40,-17,18,38,.3,90)    // link bridge floor
+for(let z=-2;z<62;z+=2.4)foliage(-63.5,6+rand()*3,z,1.5,2.8,true,2) // vines over the arrival-hall glazing
+for(let z=-6;z<12;z+=2.6)foliage(-4.2,2.4+rand()*2,z,1.2,2.6,true,2) // vines on the platform-side glazing
+for(const [x,z,h] of [[-60,9,12],[-46,46,11],[-30,28,9]]) tree(x,0,z,h)
+tree(-64,5,22,9)
 for(const {k,mat,items} of batches.values()){
  const mesh=new T.InstancedMesh(shapes[k],mat,items.length)
  items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)})
