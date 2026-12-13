@@ -299,6 +299,8 @@ for(let car=0;car<4;car++){
  box(x-side*.24,2.04,z,.47,.07,17,steel)
  for(let i=0;i<6;i++)foliage(x,2.52,z-8+rand()*16,.92,1+rand()*1.5,true)
  for(let i=0;i<10;i++)foliage(x+rand()*1.6-.8,.02,z-8+rand()*16,.7,.5,false,2)
+ // Ivy climbing the window frames inside the car.
+ for(let i=0;i<4;i++)foliage(-5.6+side*1.2,1.2+rand()*1.2,z-8+rand()*16,.7,1.3,true,2)
  for(let k of [-1,1]){
  let Z=z+7.35+k*1.35
  box(x,1.22,Z,.19,2.44,.7,cobalt)
@@ -640,12 +642,14 @@ const G=software?.5:1
 function overgrow(x0,x1,z0,z1,y,n,s=1){
  for(let i=0;i<n*G;i++)foliage(x0+rand()*(x1-x0),y,z0+rand()*(z1-z0),s*(.6+rand()*1.2),s*(.5+rand()*.9),false,2)
 }
-overgrow(-70,-40,-4,60,.3,320)   // concourse floor, ground level
-overgrow(-16,16,14,42,.3,160)    // access plaza floor
-overgrow(6,14,-76,0,.25,260)     // platform edge and tracks-side ground
-overgrow(-40,-17,18,38,.3,90)    // link bridge floor
-for(let z=-2;z<62;z+=2.4)foliage(-63.5,6+rand()*3,z,1.5,2.8,true,2) // vines over the arrival-hall glazing
-for(let z=-6;z<12;z+=2.6)foliage(-4.2,2.4+rand()*2,z,1.2,2.6,true,2) // vines on the platform-side glazing
+overgrow(-70,-40,-4,60,.3,600)   // concourse floor, ground level
+overgrow(-16,16,14,42,.3,300)    // access plaza floor
+overgrow(6,14,-76,0,.25,420)     // platform edge and tracks-side ground
+overgrow(-40,-17,18,38,.3,160)   // link bridge floor
+// Ivy over the arrival-hall glazing, broken into sections where the vines have fallen away.
+for(let z=-2;z<62;z+=1.6){ if(rand()<.3)continue; foliage(-63.5,4+rand()*4,z,1.5,2.8+rand()*1.5,true,2) }
+// Ivy over the platform-side glazing, with gaps.
+for(let z=-6;z<12;z+=1.8){ if(rand()<.35)continue; foliage(-4.2,2+rand()*3,z,1.2,2.4+rand()*1.2,true,2) }
 for(const [x,z,h] of [[-60,9,12],[-46,46,11],[-30,28,9]]) tree(x,0,z,h)
 tree(-64,5,22,9)
 for(const {k,mat,items} of batches.values()){
