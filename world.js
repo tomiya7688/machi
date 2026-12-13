@@ -120,7 +120,7 @@ const ivy=new T.MeshStandardMaterial({side:T.DoubleSide,alphaTest:.4,roughness:.
  }
 })})
 // Hanging and climbing plants use ivy; low tufts use grass; everything higher is tree canopy.
-const plantMat=(y,h,hang)=>hang?ivy:(y<1.5&&h<2.6?grass:leaves)
+const plantMat=(y,h,hang)=>hang?ivy:((y<1.5||h<1.6)&&h<2.6?grass:leaves)
 function foliage(x,y,z,s,h=s,hang=false,n=3){
  for(let i=0;i<n;i++)piece(2,x,y,z,s,h,1,0xffffff,plantMat(y,h,hang),new T.Quaternion().setFromEuler(new T.Euler(rand()*.9-.45,i*pi/n+rand()*.6,hang?pi:0,'YXZ')))
 }
@@ -599,7 +599,7 @@ for(let h of [10.4,10.8,11.2]){
  for(let z of [21,35])box(-164,h,z,150,.06,.06,steel)
  box(-239,h,28,.08,.07,14,steel)
 }
-for(let i=0;i<60;i++)foliage(-89-rand()*149,10.4,i%2?21:35,2,2)
+for(let i=0;i<60;i++)foliage(-89-rand()*149,10.4,i%2?21:35,1.3,1.3,false,3)
 for(let i of [-1,1]){
  let z=28+i*39
  piece(1,-136,2,z,5,42,5,white,metal,new T.Quaternion().setFromAxisAngle(new V(0,0,1),pi/2))
@@ -652,6 +652,22 @@ for(let z=-2;z<62;z+=1.6){ if(rand()<.3)continue; foliage(-63.5,4+rand()*4,z,1.5
 for(let z=-6;z<12;z+=1.8){ if(rand()<.35)continue; foliage(-4.2,2+rand()*3,z,1.2,2.4+rand()*1.2,true,2) }
 for(const [x,z,h] of [[-60,9,12],[-46,46,11],[-30,28,9]]) tree(x,0,z,h)
 tree(-64,5,22,9)
+// Spalled concrete: rubble at the foot of the pillars, with exposed rebar.
+const rubbleGreys=[0x9b978c,0x8a877e,0xa7a295]
+function rubble(x0,x1,z0,z1,n){
+ for(let i=0;i<n*G;i++){
+  const x=x0+rand()*(x1-x0),z=z0+rand()*(z1-z0),s=.25+rand()*.6
+  box(x,.1+rand()*.12,z,s,.18+rand()*.22,s*(.7+rand()*.6),rubbleGreys[i%3])
+  if(rand()<.08)beam(x,.2,z,x+(rand()-.5)*.6,.9+rand()*.8,z+(rand()-.5)*.6,.03,0x6b4a33)
+ }
+}
+rubble(5,14,-76,0,140)      // platform: fallen concrete along the tracks side
+rubble(-70,-40,-4,60,180)   // concourse floor
+// Fallen roof panels lying flat on the concourse floor.
+for(let i=0;i<10;i++)box(-70+rand()*30,.08,-2+rand()*60,2.4,.12,1.4,white)
+// Deck and forecourt plants: grass in the gaps of the sky deck and along the seawall.
+for(let i=0;i<120*G;i++)foliage(-89-rand()*149,10.45,14+rand()*28,.9,.9,false,2)
+for(let z=-112;z<18;z+=2.2){ for(const x of [-22,24]) foliage(x+rand()*4-2,.12,z,1.1,.9,false,2) }
 for(const {k,mat,items} of batches.values()){
  const mesh=new T.InstancedMesh(shapes[k],mat,items.length)
  items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)})
