@@ -722,6 +722,45 @@ for(let i=0;i<10;i++){
  const yaw=rand()*pi,p=restPlace([-70,-40,-2,58],2.4,1.4,.12,yaw,12)
  if(p)piece(0,p.x,p.y,p.z,2.4,.12,1.4,white,metal,new T.Quaternion().setFromAxisAngle(up,yaw))
 }
+// Roots and stems follow the solids. A step into a solid grown by the stem radius is refused: the stem
+// first turns about the vertical axis, then bends up or down. Roots pull down (pull<0), stems lean up (pull>0).
+function stemClear(p,r){
+ for(const o of solids)if(p.x>o.x0-r&&p.x<o.x1+r&&p.y>o.y0-r&&p.y<o.y1+r&&p.z>o.z0-r&&p.z<o.z1+r)return false
+ for(const o of restBoxes)if(p.x>o.x0-r&&p.x<o.x1+r&&p.y>o.y0-r&&p.y<o.y1+r&&p.z>o.z0-r&&p.z<o.z1+r)return false
+ return true
+}
+function growStem(start,dir,length,segments,pull=0,r=.012){
+ const p=start.clone(),d=dir.clone().normalize(),step=length/segments,pts=[p.clone()]
+ for(let i=0;i<segments;i++){
+  d.y+=pull;d.x+=(rand()-.5)*.4;d.z+=(rand()-.5)*.4;d.normalize()
+  const cands=[d]
+  for(const a of [.7,-.7,1.4,-1.4,2.1,-2.1])cands.push(d.clone().applyAxisAngle(up,a))
+  cands.push(new V(d.x,.9,d.z).normalize(),new V(d.x,-.9,d.z).normalize())
+  let moved=false
+  for(const c of cands){
+   const q=p.clone().addScaledVector(c,step)
+   if(stemClear(q,r)){p.copy(q);d.copy(c);pts.push(q.clone());moved=true;break}
+  }
+  if(!moved||p.y<-.4||p.y>2.5)break
+ }
+ return pts
+}
+function drawStem(pts,color){
+ for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];beam(a.x,a.y,a.z,b.x,b.y,b.z,.026,color)}
+}
+// Roots under the rails: start in the ballast below the bed top (x = rail), then come out beside the rail foot, never through the steel.
+for(const rx of RAILS)for(const z of [-52,-18]){
+ const pts=growStem(new V(rx,-.05,z),new V((rand()-.5)*.3,.6,1),.9,12,-.1)
+ drawStem(pts,0x8a7550)
+}
+// Stems out of the concourse floor cracks: they angle diagonally around walls and rubble.
+for(let i=0,n=0;n<3&&i<40;i++){
+ const start=new V(-68+rand()*26,0,-2+rand()*58)
+ if(!stemClear(start,.012))continue
+ n++
+ const pts=growStem(start,new V((rand()-.5)*.9,1,(rand()-.5)*.9),1.2,9,.1)
+ drawStem(pts,0x7f9a4a)
+}
 // Deck and forecourt plants: grass in the gaps of the sky deck and along the seawall.
 for(let i=0;i<120*G;i++)foliage(-89-rand()*149,10.45,14+rand()*28,.9,.9,false,2)
 for(let z=-112;z<18;z+=2.2){ for(const x of [-22,24]) foliage(x+rand()*4-2,.12,z,1.1,.9,false,2) }
