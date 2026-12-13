@@ -97,8 +97,32 @@ const leaves=new T.MeshStandardMaterial({side:T.DoubleSide,alphaTest:.43,map:tex
  }
  }
 })})
+// Ground plants: tufts of grass and weeds, rooted at the floor.
+const grass=new T.MeshStandardMaterial({side:T.DoubleSide,alphaTest:.4,roughness:.9,map:texture(256,256,c=>{
+ c.clearRect(0,0,256,256)
+ for(let i=0;i<170;i++){
+  const x=rand()*256,L=70+rand()*160,lean=(rand()-.5)*70,w=2+rand()*4
+  c.fillStyle=['#6f8f3d','#4d6e2e','#9aab55','#b59a4f','#3d5a28'][Math.floor(rand()*5)]
+  c.beginPath();c.moveTo(x-w,256);c.quadraticCurveTo(x+lean*.2,256-L*.5,x+lean,256-L);c.quadraticCurveTo(x+lean*.2+w*.3,256-L*.5,x+w,256);c.fill()
+ }
+})})
+// Ivy: a thin climbing stem with small heart-shaped leaves, for walls and hanging vines.
+const ivy=new T.MeshStandardMaterial({side:T.DoubleSide,alphaTest:.4,roughness:.85,map:texture(256,512,c=>{
+ c.clearRect(0,0,256,512)
+ c.strokeStyle='#4a5f2e';c.lineWidth=3;c.beginPath();c.moveTo(128,512)
+ for(let y=512;y>0;y-=8)c.lineTo(128+sin(y*.05)*18,y)
+ c.stroke()
+ for(let i=0;i<80;i++){
+  const y=rand()*512,side=rand()<.5?-1:1,x=128+sin(y*.05)*18+side*(8+rand()*30),r=7+rand()*9
+  c.save();c.translate(x,y);c.rotate(side*(.4+rand()*.8))
+  c.fillStyle=['#5f7f35','#3f5f2a','#7d9a45','#8f8a3a'][Math.floor(rand()*4)]
+  c.beginPath();c.moveTo(0,0);c.bezierCurveTo(-r,-r*.4,-r,-r*1.3,0,-r*1.2);c.bezierCurveTo(r,-r*1.3,r,-r*.4,0,0);c.fill();c.restore()
+ }
+})})
+// Hanging and climbing plants use ivy; low tufts use grass; everything higher is tree canopy.
+const plantMat=(y,h,hang)=>hang?ivy:(y<1.5&&h<2.6?grass:leaves)
 function foliage(x,y,z,s,h=s,hang=false,n=3){
- for(let i=0;i<n;i++)piece(2,x,y,z,s,h,1,0xffffff,leaves,new T.Quaternion().setFromEuler(new T.Euler(rand()*.9-.45,i*pi/n+rand()*.6,hang?pi:0,'YXZ')))
+ for(let i=0;i<n;i++)piece(2,x,y,z,s,h,1,0xffffff,plantMat(y,h,hang),new T.Quaternion().setFromEuler(new T.Euler(rand()*.9-.45,i*pi/n+rand()*.6,hang?pi:0,'YXZ')))
 }
 function tree(x,y,z,h){
  box(x,y+.65,z,h*.073,1.3,h*.073,0x574633,true)
@@ -136,7 +160,12 @@ function roof(cx,cz,w,d,y,h){
 function tiles(x,y,z,w,d,col=0xbbc1b7){
  box(x,y-.45,z,w,.85,d,steel)
  for(let i=0;i<w;i+=2)for(let j=0;j<d;j+=2)
- box(x-w/2+i+1,y-.04,z-d/2+j+1,1.986,.08,1.986,rand()<.075?0x909b86:col)
+ {
+  const cx=x-w/2+i+1,cz=z-d/2+j+1
+  box(cx,y-.04,cz,1.986,.08,1.986,rand()<.075?0x909b86:rand()<.14?0x66774c:col)
+  // Hairline cracks and moss in the seams of the paving.
+  if(rand()<.06)box(cx+rand()*1.6-.8,y+.005,cz+rand()*1.6-.8,.05+rand()*.2,.012,1+rand()*2,0x2b302d)
+ }
 }
 // Facing north, the airport express is on the west side of the island.
 tiles(0,0,-39,8,78);tiles(12,0,-39,6,78);tiles(4,0,7,22,14)
@@ -269,6 +298,7 @@ for(let car=0;car<4;car++){
  }
  box(x-side*.24,2.04,z,.47,.07,17,steel)
  for(let i=0;i<6;i++)foliage(x,2.52,z-8+rand()*16,.92,1+rand()*1.5,true)
+ for(let i=0;i<10;i++)foliage(x+rand()*1.6-.8,.02,z-8+rand()*16,.7,.5,false,2)
  for(let k of [-1,1]){
  let Z=z+7.35+k*1.35
  box(x,1.22,Z,.19,2.44,.7,cobalt)
