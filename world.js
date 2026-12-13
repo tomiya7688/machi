@@ -658,6 +658,8 @@ overgrow(6,14,-76,0,.25,420)     // platform edge and tracks-side ground
 overgrow(-40,-17,18,38,.3,160)   // link bridge floor
 // Ivy over the arrival-hall glazing, broken into sections where the vines have fallen away.
 for(let z=-2;z<62;z+=1.6){ if(rand()<.3)continue; foliage(-63.5,4+rand()*4,z,1.5,2.8+rand()*1.5,true,2) }
+// Dense plant mass over the arrival-hall glazing: foliage forms the wall, not thin strands.
+for(let z=-6;z<64;z+=3){ if(rand()<.2)continue; for(const y of [2.5,6.5,10]) foliage(-63.3,y+rand()*1.2,z+rand()*1.5,2.6,2.4,false,3) }
 // Ivy over the platform-side glazing, with gaps.
 for(let z=-6;z<12;z+=1.8){ if(rand()<.35)continue; foliage(-4.2,2+rand()*3,z,1.2,2.4+rand()*1.2,true,2) }
 // Hall trees stand on the 2F floor (y=5) and stay below the canopy; the outside tree stands on the ground.
