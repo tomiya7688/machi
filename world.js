@@ -146,7 +146,7 @@ function roof(cx,cz,w,d,y,h){
  if(bay<.22){}
  else if(bay<.5)box(x+1.5,y+h+.2,z+3,2.98,.1,5.94,white)
  else if(bay<.78)box(x+1.5,y+h+.2,z+3,2.94,.06,5.9,white,false,glass)
- if(rand()<.36)foliage(x,y+h-1.6,z,2.3,3.5,true)
+ if(rand()<.36)vine(x,y+h-.9,z,3+rand()*2.5)
  }
  box(cx,y+h-.87,z,w,.1,.12,white)
  for(let x of [cx-w/2,cx+w/2]){
@@ -649,6 +649,14 @@ for(let z=-74;z<0;z+=4){
 }
 // A century of overgrowth: ground cover on every floor, vines on walls, trees through the roof.
 const G=software?.5:1
+// A vine hangs from an anchor on a real edge: it sags under gravity and its tip falls, so it never floats.
+function vine(x,y,z,len,ax=0,az=0,sag=.22){
+ const n=Math.max(2,Math.ceil(len/.5))
+ for(let i=0;i<n;i++){
+  const t=i/n,o=sag*t*t
+  foliage(x+ax*o,y-i*len/n,z+az*o,.5,.55,true,1)
+ }
+}
 function overgrow(x0,x1,z0,z1,y,n,s=1){
  for(let i=0;i<n*G;i++)foliage(x0+rand()*(x1-x0),y,z0+rand()*(z1-z0),s*(.6+rand()*1.2),s*(.5+rand()*.9),false,2)
 }
@@ -657,11 +665,12 @@ overgrow(-16,16,14,42,.3,300)    // access plaza floor
 overgrow(6,14,-76,0,.25,420)     // platform edge and tracks-side ground
 overgrow(-40,-17,18,38,.3,160)   // link bridge floor
 // Ivy over the arrival-hall glazing, broken into sections where the vines have fallen away.
-for(let z=-2;z<62;z+=1.6){ if(rand()<.3)continue; foliage(-63.5,4+rand()*4,z,1.5,2.8+rand()*1.5,true,2) }
+for(let z=-2;z<62;z+=1.6){ if(rand()<.3)continue; vine(-63.6,13.4,z,4+rand()*4) }
 // Vine curtains draping from the platform canopy edges, as on the elevated structures in the references.
-for(let z=-76;z<10;z+=2.5){ if(rand()<.4)continue; foliage(-9.2,4.5+rand()*1.5,z,1.4,3.2+rand()*1,true,2); foliage(15.2,4.5+rand()*1.5,z,1.4,3.2+rand()*1,true,2) }
+for(let z=-76;z<10;z+=2.5){ if(rand()<.4)continue; vine(-9.1,6.1,z,3+rand()*2.5); vine(15.1,6.1,z,3+rand()*2.5) }
 // Dense plant mass over the arrival-hall glazing: foliage forms the wall, not thin strands.
-for(let z=-6;z<64;z+=3){ if(rand()<.2)continue; for(const y of [2.5,6.5,10]) foliage(-63.3,y+rand()*1.2,z+rand()*1.5,2.6,2.4,false,3) }
+// Clumps rise from the 2F floor (y=5.2) and thin out with height, as growth under gravity does.
+for(let z=-6;z<64;z+=3){ if(rand()<.2)continue; for(const [y,p] of [[5.4,1],[7.6,.7],[9.8,.4]]) if(rand()<p) foliage(-63.3,y+rand()*.4,z+rand()*1.5,2.6,2.4,false,3) }
 // Ivy over the platform-side glazing, with gaps.
 for(let z=-6;z<12;z+=1.8){ if(rand()<.35)continue; foliage(-4.2,2+rand()*3,z,1.2,2.4+rand()*1.2,true,2) }
 // Hall trees stand on the 2F floor (y=5) and stay below the canopy; the outside tree stands on the ground.
