@@ -766,7 +766,7 @@ box(6.5,-.22,-38,5.4,.44,78,0x2e3432)
 for(let z=-76;z<=0;z+=.6){box(6.7,.02,z,3.4,.1,.26,0x4a3a2c);solids.push({x0:5,x1:8.4,y0:-.03,y1:.07,z0:z-.13,z1:z+.13})}
 // Rail steel: a cooler, slightly lighter grey-blue than the shared `steel`, with a thin pale strip on the rail head (estimate).
 // The strip is not a solid and sits on the head top (y .23), so the rail's position and solid box are unchanged.
-const railSteel=0x8aa0a8,railHead=0xb7c8ce
+const railSteel=0xa3b8c2,railHead=0xd8e8ee
 for(const rx of RAILS)box(rx,.15,-38,.07,.16,78,railSteel,true)  // rail foot sits on the sleeper top (y=.07)
 for(const rx of RAILS)box(rx,.2325,-38,.03,.005,78,railHead)
 function overgrow(x0,x1,z0,z1,y,n,s=1){
@@ -867,10 +867,17 @@ function drawStem(pts,color,w=.026){
 // Roots are about 10 cm thick (estimate) so they read at 1 m; clearance uses the same radius so they do not clip the steel.
 // The rails are solids (y .07 to .23), so a root starting under a rail cannot rise past its foot. The z=-52 root starts
 // in the sleeper gap (sleeper edges at -52.13 and -52.47), 2 cm below the ballast top (y=0), 12 cm beside the rail centre.
+// The z=-52.3 root is replaced by the wrap path below. growStem still runs for it, so the random sequence of later plants is unchanged.
 for(const rx of RAILS)for(const [z,y0,dx] of [[-52.3,-.02,.12],[-18,-.05,.12]]){
  const pts=growStem(new V(rx+dx,y0,z),new V((rand()-.5)*.3,1.2,1),.9,12,-.03,.05,rx)
+ if(z===-52.3)continue
  drawStem(pts,0x8a8458,.1)
 }
+// Wrap root at z=-52.3: from the ballast on the outer face of each rail, up that face, over the head (centreline y .31, rail top .23),
+// then down the inner side into the ballast. Offsets are from the rail centre, `o` positive on the outer side (estimate from the rail geometry).
+// Every point keeps at least 0.05 m from the rail's solid box (x within .085 of the centre below y .28 is refused).
+const WRAP=[[.13,-.02],[.13,.10],[.12,.20],[.10,.27],[.05,.31],[0,.32],[-.05,.31],[-.10,.27],[-.12,.20],[-.13,.10],[-.13,-.02]]
+for(const rx of RAILS){const s=Math.sign(rx-6.7);drawStem(WRAP.map(([o,y])=>new V(rx+s*o,y,-52.3)),0x8a8458,.1)}
 // Stems out of the concourse floor cracks: they angle diagonally around walls and rubble.
 for(let i=0,n=0;n<3&&i<40;i++){
  const start=new V(-68+rand()*26,0,-2+rand()*58)
