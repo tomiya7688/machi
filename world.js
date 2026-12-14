@@ -877,7 +877,8 @@ for(const rx of RAILS)for(const [z,y0,dx] of [[-52.3,-.02,.12],[-18,-.05,.12]]){
 // then down the inner side into the ballast. Offsets are from the rail centre, `o` positive on the outer side (estimate from the rail geometry).
 // Every point keeps at least 0.05 m from the rail's solid box (x within .085 of the centre below y .28 is refused).
 const WRAP=[[.13,-.02],[.13,.10],[.12,.20],[.10,.27],[.05,.31],[0,.32],[-.05,.31],[-.10,.27],[-.12,.20],[-.13,.10],[-.13,-.02]]
-for(const z of [-52.3,-18])for(const rx of RAILS){const s=Math.sign(rx-6.7);drawStem(WRAP.map(([o,y])=>new V(rx+s*o,y,z)),0x6e6a46,.1)}
+// z values are sleeper-gap centres (sleepers every 0.6 m, 0.26 m wide, so gap centre = -52.3 + 0.6m), except -18, an existing root kept from before. No rand() calls here.
+for(const z of [-70.3,-64.3,-58.3,-52.3,-46.3,-40.3,-34.3,-28.3,-22.3,-18])for(const rx of RAILS){const s=Math.sign(rx-6.7);drawStem(WRAP.map(([o,y])=>new V(rx+s*o,y,z)),0x6e6a46,.1)}
 // Stems out of the concourse floor cracks: they angle diagonally around walls and rubble.
 for(let i=0,n=0;n<3&&i<40;i++){
  const start=new V(-68+rand()*26,0,-2+rand()*58)
