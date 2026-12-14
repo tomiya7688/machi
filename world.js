@@ -735,7 +735,9 @@ function stemClear(p,r){
  for(const o of restBoxes)if(p.x>o.x0-r&&p.x<o.x1+r&&p.y>o.y0-r&&p.y<o.y1+r&&p.z>o.z0-r&&p.z<o.z1+r)return false
  return true
 }
-function growStem(start,dir,length,segments,pull=0,r=.012){
+// `face` (optional) is the x of a rail beside the stem. Inside the rail's z-band, a stem near the rail face takes a
+// sideways step away from the steel (0.03 m per segment, estimate) until it stands 0.3 m off the rail centre, so it wraps the outer face.
+function growStem(start,dir,length,segments,pull=0,r=.012,face){
  const p=start.clone(),d=dir.clone().normalize(),step=length/segments,pts=[p.clone()]
  for(let i=0;i<segments;i++){
   d.y+=pull;d.x+=(rand()-.5)*.4;d.z+=(rand()-.5)*.4;d.normalize()
@@ -745,7 +747,9 @@ function growStem(start,dir,length,segments,pull=0,r=.012){
   let moved=false
   for(const c of cands){
    const q=p.clone().addScaledVector(c,step)
-   if(stemClear(q,r)){p.copy(q);d.copy(c);pts.push(q.clone());moved=true;break}
+   if(face!==undefined&&q.z>-77&&q.z<1){const gap=.3-Math.abs(q.x-face);if(gap>0&&Math.abs(q.x-face)<.3)q.x+=Math.sign(q.x-face||1)*Math.min(.03,gap)}
+   // The midpoint is checked too, so a segment cannot cut a solid's corner between two clear end points.
+   if(stemClear(q,r)&&stemClear(p.clone().lerp(q,.5),r)){p.copy(q);d.copy(c);pts.push(q.clone());moved=true;break}
   }
   if(!moved||p.y<-.4||p.y>2.5)break
  }
@@ -759,7 +763,7 @@ function drawStem(pts,color,w=.026){
 // The rails are solids (y .07 to .23), so a root starting under a rail cannot rise past its foot. The z=-52 root starts
 // in the sleeper gap (sleeper edges at -52.13 and -52.47), 2 cm below the ballast top (y=0), 12 cm beside the rail centre.
 for(const rx of RAILS)for(const [z,y0,dx] of [[-52.3,-.02,.12],[-18,-.05,.12]]){
- const pts=growStem(new V(rx+dx,y0,z),new V((rand()-.5)*.3,1.2,1),.9,12,-.03,.05)
+ const pts=growStem(new V(rx+dx,y0,z),new V((rand()-.5)*.3,1.2,1),.9,12,-.03,.05,rx)
  drawStem(pts,0x8a8458,.1)
 }
 // Stems out of the concourse floor cracks: they angle diagonally around walls and rubble.
