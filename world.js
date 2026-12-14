@@ -871,13 +871,13 @@ function drawStem(pts,color,w=.026){
 for(const rx of RAILS)for(const [z,y0,dx] of [[-52.3,-.02,.12],[-18,-.05,.12]]){
  const pts=growStem(new V(rx+dx,y0,z),new V((rand()-.5)*.3,1.2,1),.9,12,-.03,.05,rx)
  if(z===-52.3||z===-18)continue
- drawStem(pts,0x8a8458,.1)
+ drawStem(pts,0x4d4a36,.1)
 }
 // Wrap roots at z=-52.3 and z=-18: from the ballast on the outer face of each rail, up that face, over the head (centreline y .31, rail top .23),
 // then down the inner side into the ballast. Offsets are from the rail centre, `o` positive on the outer side (estimate from the rail geometry).
 // Every point keeps at least 0.05 m from the rail's solid box (x within .085 of the centre below y .28 is refused).
 const WRAP=[[.13,-.02],[.13,.10],[.12,.20],[.10,.27],[.05,.31],[0,.32],[-.05,.31],[-.10,.27],[-.12,.20],[-.13,.10],[-.13,-.02]]
-for(const z of [-52.3,-18])for(const rx of RAILS){const s=Math.sign(rx-6.7);drawStem(WRAP.map(([o,y])=>new V(rx+s*o,y,z)),0x8a8458,.1)}
+for(const z of [-52.3,-18])for(const rx of RAILS){const s=Math.sign(rx-6.7);drawStem(WRAP.map(([o,y])=>new V(rx+s*o,y,z)),0x4d4a36,.1)}
 // Stems out of the concourse floor cracks: they angle diagonally around walls and rubble.
 for(let i=0,n=0;n<3&&i<40;i++){
  const start=new V(-68+rand()*26,0,-2+rand()*58)
