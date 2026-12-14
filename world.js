@@ -121,7 +121,15 @@ const ivy=new T.MeshStandardMaterial({side:T.DoubleSide,alphaTest:.4,roughness:.
 })})
 // Hanging and climbing plants use ivy; low tufts use grass; everything higher is tree canopy.
 const plantMat=(y,h,hang)=>hang?ivy:((y<1.5||h<1.6)&&h<2.6?grass:leaves)
+// A plant may not overlap a solid that rises above its base: sphere (radius from its size) against each solid box.
+function plantClear(x,y,z,s,h){
+ const r=Math.max(s,h)*.5, cy=y+h*.5
+ return !solids.some(o=>{ if(o.y1<=y+.02||o.y0>y+h+r)return false
+  const dx=Math.max(o.x0-x,0,x-o.x1), dy=Math.max(o.y0-cy,0,cy-o.y1), dz=Math.max(o.z0-z,0,z-o.z1)
+  return dx*dx+dy*dy+dz*dz<r*r })
+}
 function foliage(x,y,z,s,h=s,hang=false,n=3){
+ if(!plantClear(x,y,z,s,h))return
  for(let i=0;i<n;i++)piece(2,x,y,z,s,h,1,0xffffff,plantMat(y,h,hang),new T.Quaternion().setFromEuler(new T.Euler(rand()*.9-.45,i*pi/n+rand()*.6,hang?pi:0,'YXZ')))
 }
 function tree(x,y,z,h){
@@ -867,12 +875,15 @@ function growStem(start,dir,length,segments,pull=0,r=.012,face){
 function drawStem(pts,color,w=.026){
  for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];beam(a.x,a.y,a.z,b.x,b.y,b.z,w,color)}
 }
-// Root: thick where it enters the ballast, tapering toward the tip, with two fine rootlets off the arch (estimates).
+// Root: thick where it enters the ballast, tapering toward the tip, with fine rootlets growing outward and down (estimates).
 // `out` is +1 or -1: the side of the rail the root runs on. Rootlets only grow outward, away from the steel.
 function rootStem(pts,color,out){
  const n=pts.length
- for(let i=1;i<n;i++){const a=pts[i-1],b=pts[i],w=.085-.05*(i/n);beam(a.x,a.y,a.z,b.x,b.y,b.z,w,color)}
- for(const k of [1,2]){const p=pts[k];beam(p.x,p.y,p.z,p.x+out*.05,p.y-.09,p.z+.05,.016,color);beam(p.x,p.y,p.z,p.x+out*.06,p.y-.07,p.z-.04,.013,color)}
+ for(let i=1;i<n;i++){const a=pts[i-1],b=pts[i],w=.13-.08*(i/n);beam(a.x,a.y,a.z,b.x,b.y,b.z,w,color)}
+ for(const k of [1,2,3]){const p=pts[k]
+  beam(p.x,p.y,p.z,p.x+out*.09,p.y-.10,p.z+.06,.03,color)
+  beam(p.x,p.y,p.z,p.x+out*.11,p.y-.06,p.z-.07,.024,color)
+  beam(p.x+out*.09,p.y-.10,p.z+.06,p.x+out*.15,p.y-.16,p.z+.12,.011,color) }
 }
 // Roots under the rails: start in the ballast below the bed top (x = rail), then come out beside the rail foot, never through the steel.
 // Roots are about 10 cm thick (estimate) so they read at 1 m; clearance uses the same radius so they do not clip the steel.
@@ -889,7 +900,15 @@ for(const rx of RAILS)for(const [z,y0,dx] of [[-52.3,-.02,.12],[-18,-.05,.12]]){
 // Every point keeps at least 0.05 m from the rail's solid box (x within .085 of the centre below y .28 is refused).
 const WRAP=[[.13,-.02],[.13,.10],[.12,.20],[.10,.27],[.05,.31],[0,.32],[-.05,.31],[-.10,.27],[-.12,.20],[-.13,.10],[-.13,-.02]]
 // z values are sleeper-gap centres (sleepers every 0.6 m, 0.26 m wide, so gap centre = -52.3 + 0.6m), except -18, an existing root kept from before. No rand() calls here.
-for(const z of [-70.3,-64.3,-58.3,-52.3,-46.3,-40.3,-34.3,-28.3,-22.3,-18])for(const rx of RAILS){const s=Math.sign(rx-6.7);rootStem(WRAP.map(([o,y])=>new V(rx+s*o,y,z)),0x5a4c35,s)}
+for(const z of [-70.3,-64.3,-58.3,-52.3,-46.3,-40.3,-34.3,-28.3,-22.3,-18])for(const rx of RAILS){const s=Math.sign(rx-6.7);rootStem(WRAP.map(([o,y])=>new V(rx+s*o,y,z)),0x6b5b3e,s)}
+// Rail-side plants: grass clumps and shrubs on the ballast outside the track (platform side and the far side). Not on the track itself.
+for(let z=-76;z<0;z+=1.6){
+ if(rand()<.35)continue
+ const x=rand()<.5?9.5+rand()*1.6:2.3+rand()*1.3
+ if(onTrack(x))continue
+ const shrub=rand()<.2
+ foliage(x,.02,z+rand()*.8,shrub?.9+rand()*.4:.45+rand()*.3,shrub?1.1+rand()*.5:.55+rand()*.4,false,2)
+}
 // Stems out of the concourse floor cracks: they angle diagonally around walls and rubble.
 for(let i=0,n=0;n<3&&i<40;i++){
  const start=new V(-68+rand()*26,0,-2+rand()*58)
@@ -902,7 +921,19 @@ for(let i=0,n=0;n<3&&i<40;i++){
 for(let i=0;i<120*G;i++)foliage(-89-rand()*149,10.45,14+rand()*28,.9,.9,false,2)
 for(let z=-112;z<18;z+=2.2){ for(const x of [-22,24]) foliage(x+rand()*4-2,.12,z,1.1,.9,false,2) }
 reclaimStation()
+// Final check, after every solid exists: a plant instance whose real extent overlaps a solid rising above its lowest point is dropped.
+// The extent is the shape's bounding box transformed by the instance matrix (conservative AABB of the 8 corners).
+function plantFree(m,bb){
+ const P=[bb.min,bb.max], e=m.elements; let mnx=1e9,mny=1e9,mnz=1e9,mxx=-1e9,mxy=-1e9,mxz=-1e9
+ for(const X of [0,1])for(const Y of [0,1])for(const Z of [0,1]){
+  const px=P[X].x,py=P[Y].y,pz=P[Z].z
+  const x=e[0]*px+e[4]*py+e[8]*pz+e[12], y=e[1]*px+e[5]*py+e[9]*pz+e[13], z=e[2]*px+e[6]*py+e[10]*pz+e[14]
+  mnx=Math.min(mnx,x);mny=Math.min(mny,y);mnz=Math.min(mnz,z);mxx=Math.max(mxx,x);mxy=Math.max(mxy,y);mxz=Math.max(mxz,z)
+ }
+ return !solids.some(o=>o.y1>mny+.02&&o.y0<mxy&&o.x0<mxx&&o.x1>mnx&&o.z0<mxz&&o.z1>mnz)
+}
 for(const {k,mat,items} of batches.values()){
+ if(mat.alphaTest>0){ const g=shapes[k]; g.computeBoundingBox(); for(let i=items.length-1;i>=0;i--) if(!plantFree(items[i][0],g.boundingBox))items.splice(i,1) } // alphaTest is used only by the plant leaf materials
  const mesh=new T.InstancedMesh(shapes[k],mat,items.length)
  items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)})
  mesh.castShadow=mat!==glass;mesh.receiveShadow=true;scene.add(mesh)
