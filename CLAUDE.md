@@ -65,7 +65,7 @@ main への反映は、直接 push せず、プルリクエスト（PR）を作�
 4. 外部レビュー: CodeRabbit、Sourcery のレビューを確認する。PR を作ってから10分待ってもレビューが来なければ、その工程は省略し、報告に省略と書く。来た指摘は、3 と同じく修正するか、理由を PR コメントに書く。
 5. CI: `gh api repos/tomiya7688/machi/commits/<head sha>/check-runs` で全チェックが success になるまで確認する。30分たっても終わらなければ止めて、ユーザーに報告する。失敗したら原因を直し、同じブランチに push して 3〜5 をやり直す。CI が 1 つもなければ、その旨を報告に書く。
 6. 3〜5 がすべて問題ないことを確認してから、PR を rebase マージする（GitHub の rebase merge。merge commit と squash は使わない）。
-7. マージ後、`git fetch origin` で `origin/main` と作業ブランチが同じコミットを指すことを確認し、報告に含める。
+7. マージ後、`git fetch origin` で `git rev-parse origin/main^{tree}` と `git rev-parse origin/ccr-d9a04bb1-w0lq3r^{tree}` を比べ、一致することを確認して報告に含める。rebase merge ではコミットのハッシュが変わるため、コミットではなく tree で比べる。作業ブランチは、次の作業の前に `origin/main` に合わせる（強制 push は、作業ブランチに限り、ユーザーの承認を得てから行う）。
 
 - force push は使わない。
 - 未コミットの変更は PR に入れない。
