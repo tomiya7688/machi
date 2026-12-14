@@ -924,7 +924,7 @@ for(let z=-112;z<18;z+=2.2){ for(const x of [-22,24]) foliage(x+rand()*4-2,.12,z
 reclaimStation()
 // Final check, after every solid exists: a plant instance whose real extent overlaps a solid rising above its lowest point is dropped.
 // The extent is the shape's bounding box transformed by the instance matrix (conservative AABB of the 8 corners).
-// No ground plant between the rails or on the track bed (onTrack rule). High vines above the track are kept.
+// Ground plants whose origin lies on the track bed (onTrack, below y=3) are dropped. Origin only, not vertices: a plant rooted off the track can still reach the bed.
 function trackGround(m){ const e=m.elements; return onTrack(e[12])&&e[13]<3 }
 function plantFree(m,bb){
  const P=[bb.min,bb.max], e=m.elements; let mnx=1e9,mny=1e9,mnz=1e9,mxx=-1e9,mxy=-1e9,mxz=-1e9
@@ -935,8 +935,9 @@ function plantFree(m,bb){
  }
  return !solids.some(o=>o.y1>mny+.02&&o.y0<mxy&&o.x0<mxx&&o.x1>mnx&&o.z0<mxz&&o.z1>mnz)
 }
-// Vertex check: a plant may not have any vertex inside an axis-aligned, non-plant instance taller than 3 cm.
-// Rotated instances are skipped (their bounding box is too loose). Soil pads under clumps are too thin to count.
+// Vertex check: a plant is dropped if any of its vertices lies inside an axis-aligned, non-plant instance taller than 3 cm,
+// with a 2 cm inset on every side (so surface contact is allowed). Rotated instances are skipped (their bounding box is too loose).
+// Soil pads under clumps are too thin to count.
 const pvGrid=new Map(), pvBoxes=[], pvVerts=new Map()
 for(const {k,mat,items} of batches.values()){ if(mat.alphaTest>0)continue
  const g=shapes[k]; g.computeBoundingBox(); const P=g.boundingBox
