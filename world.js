@@ -756,8 +756,10 @@ function drawStem(pts,color,w=.026){
 }
 // Roots under the rails: start in the ballast below the bed top (x = rail), then come out beside the rail foot, never through the steel.
 // Roots are about 10 cm thick (estimate) so they read at 1 m; clearance uses the same radius so they do not clip the steel.
-for(const rx of RAILS)for(const z of [-52,-18]){
- const pts=growStem(new V(rx,-.05,z),new V((rand()-.5)*.3,1.2,1),.9,12,-.03,.05)
+// The rails are solids (y .07 to .23), so a root starting under a rail cannot rise past its foot. The z=-52 root starts
+// in the sleeper gap (sleeper edges at -52.13 and -52.47), 2 cm below the ballast top (y=0), 12 cm beside the rail centre.
+for(const rx of RAILS)for(const [z,y0,dx] of [[-52.3,-.02,.12],[-18,-.05,.12]]){
+ const pts=growStem(new V(rx+dx,y0,z),new V((rand()-.5)*.3,1.2,1),.9,12,-.03,.05)
  drawStem(pts,0x8a8458,.1)
 }
 // Stems out of the concourse floor cracks: they angle diagonally around walls and rubble.
