@@ -65,7 +65,7 @@ main への反映は、直接 push せず、プルリクエスト（PR）を作�
 4. 外部レビュー: CodeRabbit、Sourcery のレビューを確認する。PR を作ってから10分待ってもレビューが来なければ、その工程は省略し、報告に省略と書く。来た指摘は、3 と同じく修正するか、理由を PR コメントに書く。
 5. CI: `gh api repos/tomiya7688/machi/commits/<head sha>/check-runs` で全チェックが success になるまで確認する。30分たっても終わらなければ止めて、ユーザーに報告する。失敗したら原因を直し、同じブランチに push して 3〜5 をやり直す。CI が 1 つもなければ、その旨を報告に書く。
 6. 3〜5 がすべて問題ないことを確認してから、PR を rebase マージする（GitHub の rebase merge。merge commit と squash は使わない）。
-7. マージ後、`git fetch origin` で `git rev-parse origin/main^{tree}` と `git rev-parse origin/ccr-d9a04bb1-w0lq3r^{tree}` を比べ、一致することを確認して報告に含める。rebase merge ではコミットのハッシュが変わるため、コミットではなく tree で比べる。作業ブランチは、次の作業の前に `origin/main` に合わせる（手順は下の「作業ブランチを main に合わせる」の節に従う）。
+7. マージ後、`git fetch origin` で `git rev-parse origin/main^{tree}` と `git rev-parse origin/ccr-d9a04bb1-w0lq3r^{tree}` を比べ、一致することを確認して報告に含める。rebase merge ではコミットのハッシュが変わるため、コミットではなく tree で比べる。作業ブランチを `origin/main` に合わせるのは、ユーザーが承認した場合だけ行う（手順は下の「作業ブランチを main に合わせる」の節に従う）。
 
 - main には force push しない。作業ブランチへの強制 push は、ユーザーの承認を得た場合に限り、`--force-with-lease` で行う。
 - 未コミットの変更は PR に入れない。
@@ -73,7 +73,8 @@ main への反映は、直接 push せず、プルリクエスト（PR）を作�
 - 問題が残るときは、マージせず、残っている問題をユーザーに報告する。
 
 ### 作業ブランチを main に合わせる（ユーザーの承認後のみ）
+0. 強制 push の前に、`git rev-parse origin/ccr-d9a04bb1-w0lq3r` の結果を控える（この sha を手順3の lease に使う）。
 1. `git fetch origin`
 2. `git checkout -B ccr-d9a04bb1-w0lq3r origin/main`
-3. `git push --force-with-lease=ccr-d9a04bb1-w0lq3r:<現在の origin の作業ブランチの sha> -u origin ccr-d9a04bb1-w0lq3r`
+3. `git push --force-with-lease=ccr-d9a04bb1-w0lq3r:<手順0で控えた sha> -u origin ccr-d9a04bb1-w0lq3r`
 4. `git rev-parse --short origin/main origin/ccr-d9a04bb1-w0lq3r` ではなく、`git rev-parse origin/main^{tree} origin/ccr-d9a04bb1-w0lq3r^{tree}` で一致を確認する。
