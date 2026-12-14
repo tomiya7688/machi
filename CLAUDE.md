@@ -56,16 +56,18 @@
 
 ## ブランチと main の同期（確定・手順）
 
-常に main は最新の作業内容を持つ。作業ブランチを更新したら、次の手順で main にも反映する。
+作業時は、必ず main に対して反映する操作を行う。main は常に最新の作業内容を持つ。
+main への反映は、直接 push せず、プルリクエスト（PR）を作成して行う。
 
-1. 作業ブランチで commit し、`git push -u origin ccr-d9a04bb1-w0lq3r` する。
-2. `git fetch origin` で最新を取得する。
-3. main が作業ブランチの祖先であることを確認する（`git merge-base --is-ancestor origin/main HEAD`）。
-   - 祖先でなければ、main に直接 push しない。取り込みを手で判断し、ユーザーに報告して承認を得る。
-4. 祖先であれば、`git push origin HEAD:main` で fast-forward する。
-   - `--force` や `--force-with-lease` は使わない。
-5. `git rev-parse --short origin/main origin/ccr-d9a04bb1-w0lq3r` で、両方が同じコミットを指していることを確認する。
-6. 確認結果を、ユーザーへの報告に含める。
+1. 作業ブランチ `ccr-d9a04bb1-w0lq3r` で commit し、push する。
+2. `base` を main、`head` を作業ブランチにして PR を作成する。PR テンプレートがあれば、その見出しに合わせる。
+3. 自己レビュー: haiku（effort: low）に PR の差分を読ませ、問題点を報告させる。指摘は修正してから次に進む。
+4. 外部レビュー: CodeRabbit、Sourcery のレビューを確認する。コメントが来なければ、その工程は省略する。指摘は修正するか、理由を付けて返信する。
+5. CI: 全チェックが成功するまで待つ。失敗したら原因を直し、同じ PR に push して再確認する。
+6. 上の 3〜5 がすべて問題ないことを確認してから、PR をマージする（merge commit や squash は使わず、fast-forward できる範囲で行う）。
+7. マージ後、`git fetch origin` で `origin/main` と作業ブランチが同じコミットを指すことを確認し、報告に含める。
 
-- 未コミットの変更は main に入れない。先に commit してから手順を進める。
-- 作業ブランチと main は、ずれたまま放置しない。
+- force push は使わない。
+- 未コミットの変更は PR に入れない。
+- PR の本文は、PR テンプレートの見出しに従い、末尾に生成元の一行を付ける。
+- 問題が残るときは、マージせず、残っている問題をユーザーに報告する。
