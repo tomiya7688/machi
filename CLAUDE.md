@@ -78,3 +78,13 @@ main への反映は、直接 push せず、プルリクエスト（PR）を作�
 2. `git checkout -B ccr-d9a04bb1-w0lq3r origin/main`
 3. `git push --force-with-lease=ccr-d9a04bb1-w0lq3r:<手順0で控えた sha> -u origin ccr-d9a04bb1-w0lq3r`
 4. `git rev-parse --short origin/main origin/ccr-d9a04bb1-w0lq3r` ではなく、`git rev-parse origin/main^{tree} origin/ccr-d9a04bb1-w0lq3r^{tree}` で一致を確認する。
+
+## CI（確定・手順）
+
+- 検査は2か所で動く。どちらも同じ \`scripts/ci.sh\` を呼ぶ。
+  1. 作業環境: commit の前に \`bash scripts/ci.sh\` を実行する。失敗したら commit しない。
+  2. GitHub: \`.github/workflows/ci.yml\` が、PR の作成・更新と main への push で同じスクリプトを実行する。
+- 検査の中身（構文、非公開ファイルの追跡、index.html の参照切れ）は、プロジェクトの都合で変えてよい。
+- CI の設定（\`scripts/ci.sh\`、\`.github/workflows/ci.yml\`）を変更するときは、通常どおり作業ブランチで commit し、PR で main に入れる。PR 本文に、変更の理由を書く。
+- 特定の作業にだけ合わせた専用の検査は入れない。検査は、どのファイルや機能にも使える汎用のものにする。
+- 作業の都合で検査を一時的に外すことはしない。外す必要があれば、理由を書いてユーザーの承認を得る。
