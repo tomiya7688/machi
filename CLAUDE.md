@@ -53,3 +53,19 @@
 - 作業の途中で止まったら、止まった理由と、未確認の箇所を最初に書く。
 - 推定の値（位置、寸法）は、推定と明記する。
 - サブエージェントの結果は、そのまま信じず、スクショで確かめてから報告する。
+
+## ブランチと main の同期（確定・手順）
+
+常に main は最新の作業内容を持つ。作業ブランチを更新したら、次の手順で main にも反映する。
+
+1. 作業ブランチで commit し、`git push -u origin ccr-d9a04bb1-w0lq3r` する。
+2. `git fetch origin` で最新を取得する。
+3. main が作業ブランチの祖先であることを確認する（`git merge-base --is-ancestor origin/main HEAD`）。
+   - 祖先でなければ、main に直接 push しない。取り込みを手で判断し、ユーザーに報告して承認を得る。
+4. 祖先であれば、`git push origin HEAD:main` で fast-forward する。
+   - `--force` や `--force-with-lease` は使わない。
+5. `git rev-parse --short origin/main origin/ccr-d9a04bb1-w0lq3r` で、両方が同じコミットを指していることを確認する。
+6. 確認結果を、ユーザーへの報告に含める。
+
+- 未コミットの変更は main に入れない。先に commit してから手順を進める。
+- 作業ブランチと main は、ずれたまま放置しない。
