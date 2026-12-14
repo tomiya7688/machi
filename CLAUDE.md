@@ -64,7 +64,10 @@ main への反映は、直接 push せず、プルリクエスト（PR）を作�
 3. 自己レビュー: haiku（effort: low）に `git diff origin/main...origin/ccr-d9a04bb1-w0lq3r` を読ませ、問題点を報告させる。報告の指摘は、正しいものを全件修正してから次に進む。誤りと判断したものは、理由を PR コメントに書く。
 4. 外部レビュー: CodeRabbit、Sourcery のレビューを確認する。PR を作ってから10分待ってもレビューが来なければ、その工程は省略し、報告に省略と書く。来た指摘は、3 と同じく修正するか、理由を PR コメントに書く。
 5. CI: `gh api repos/tomiya7688/machi/commits/<head sha>/check-runs` で全チェックが success になるまで確認する。30分たっても終わらなければ止めて、ユーザーに報告する。失敗したら原因を直し、同じブランチに push して 3〜5 をやり直す。CI が 1 つもなければ、その旨を報告に書く。
-6. 3〜5 がすべて問題ないことを確認してから、PR を rebase マージする（GitHub の rebase merge。merge commit と squash は使わない）。
+6. 3〜5 がすべて問題ないことを確認してから、PR をマージする。
+   - 通常は GitHub の rebase merge を使う。
+   - 作業ブランチに merge commit が含まれていて rebase merge が 405 で拒否されるときは、squash merge を使う（ユーザーが承認した方法）。
+   - マージの前に、`gh api repos/tomiya7688/machi/pulls/<番号>` の `mergeable_state` を確認する。dirty ならコンフリクトなので、原因（main との分岐、CLAUDE.md などの衝突）を調べてから直す。
 7. マージ後、`git fetch origin` で `git rev-parse origin/main^{tree}` と `git rev-parse origin/ccr-d9a04bb1-w0lq3r^{tree}` を比べ、一致することを確認して報告に含める。rebase merge ではコミットのハッシュが変わるため、コミットではなく tree で比べる。作業ブランチを `origin/main` に合わせるのは、ユーザーが承認した場合だけ行う（手順は下の「作業ブランチを main に合わせる（ユーザーの承認後のみ）」の節に従う）。
 
 - main には force push しない。作業ブランチへの強制 push は、ユーザーの承認を得た場合に限り、`--force-with-lease` で行う。
@@ -88,3 +91,7 @@ main への反映は、直接 push せず、プルリクエスト（PR）を作�
 - CI の設定（`scripts/ci.sh`、`.github/workflows/ci.yml`）を変更するときは、通常どおり作業ブランチで commit し、PR で main に入れる。PR 本文に、変更の理由を書く。
 - 特定の作業にだけ合わせた専用の検査は入れない。検査は、どのファイルや機能にも使える汎用のものにする。
 - 作業の都合で検査を一時的に外すことはしない。外す必要があれば、理由を書いてユーザーの承認を得る。
+
+### 失敗の原因を調べる
+- PR がマージできない、CI が失敗する、push が拒否されるときは、すぐ回避せず、まず原因を調べる（`mergeable_state`、`git merge-base`、check-runs の結果、拒否メッセージ）。
+- 原因を報告に書いてから対応する。原因が分からないまま、別の方法で無理に通さない。
