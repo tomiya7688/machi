@@ -751,13 +751,14 @@ function growStem(start,dir,length,segments,pull=0,r=.012){
  }
  return pts
 }
-function drawStem(pts,color){
- for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];beam(a.x,a.y,a.z,b.x,b.y,b.z,.026,color)}
+function drawStem(pts,color,w=.026){
+ for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];beam(a.x,a.y,a.z,b.x,b.y,b.z,w,color)}
 }
 // Roots under the rails: start in the ballast below the bed top (x = rail), then come out beside the rail foot, never through the steel.
+// Roots are about 10 cm thick (estimate) so they read at 1 m; clearance uses the same radius so they do not clip the steel.
 for(const rx of RAILS)for(const z of [-52,-18]){
- const pts=growStem(new V(rx,-.05,z),new V((rand()-.5)*.3,.6,1),.9,12,-.1)
- drawStem(pts,0x8a7550)
+ const pts=growStem(new V(rx,-.05,z),new V((rand()-.5)*.3,1.2,1),.9,12,-.03,.05)
+ drawStem(pts,0x8a8458,.1)
 }
 // Stems out of the concourse floor cracks: they angle diagonally around walls and rubble.
 for(let i=0,n=0;n<3&&i<40;i++){
