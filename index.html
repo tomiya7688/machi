@@ -1,16 +1,45 @@
 <!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><link rel="icon" href="data:,"><title>潮の終着駅 ｜ 中部国際空港</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#102a30;color:#fffef0;font:15px "Yu Mincho","Noto Serif CJK JP",serif;letter-spacing:.13em;overflow:hidden;touch-action:none;user-select:none}
-canvas{display:block}#hud{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse,#01181600 48%,#01151955),linear-gradient(#031318a8,transparent 23%,transparent 76%,#031417b8);text-shadow:0 2px 6px #011}
+canvas{display:block}#hud{position:fixed;inset:0;z-index:2;pointer-events:none;background:radial-gradient(ellipse,#01181600 48%,#01151955),linear-gradient(#031318a8,transparent 23%,transparent 76%,#031417b8);text-shadow:0 2px 6px #011}
 header,footer{position:absolute;left:4%;right:4%;display:flex;align-items:center;justify-content:space-between}header{top:5%;align-items:start}footer{bottom:5%}
 h1{font-size:clamp(21px,2vw,36px);letter-spacing:.19em;font-weight:500;margin:5px 0}
-small,button,b{font:12px system-ui;letter-spacing:.15em}small{color:#ffefbe}button{border:1px solid #fff7;color:inherit;background:#08202899;backdrop-filter:blur(12px);border-radius:30px;padding:12px 18px;cursor:pointer;pointer-events:auto}button:hover{background:#39514e}
+small,button,b{font:12px "Yu Mincho","Noto Serif CJK JP",serif;letter-spacing:.12em}small{color:#e9d6a0}button{border:1px solid #e9d6a088;color:#f3ead2;background:#0f2326c0;border-radius:2px;padding:10px 20px;cursor:pointer;pointer-events:auto}button:hover{background:#1e3b3d}button:focus-visible{outline:2px solid #e9d6a0;outline-offset:3px}
 #cross,#action,#direction{position:absolute;left:50%;transform:translate(-50%,-50%)}#cross{top:50%;border:1px solid white;border-radius:100%;width:6px;height:6px;box-shadow:0 0 5px black;background:#fff8}#action{top:70%;font-size:15px;color:#fff0bb}#direction{top:8%;font:13px system-ui;letter-spacing:.18em;text-align:center}
-#arrow{display:block;font-size:23px;color:#ffebaa}#mission{margin-top:6px}dialog{background:#0a2226f5;border:1px solid #eee7;color:ivory;width:min(520px,92vw);max-height:88vh;padding:30px;line-height:1.9;touch-action:pan-y}dialog::backdrop{background:#04161780;backdrop-filter:blur(5px)}h2{font-weight:normal;margin:6px 0}dialog img{width:100%}summary{cursor:pointer}#pad{display:none}
+#arrow{display:block;font-size:23px;color:#ffebaa}#mission{margin-top:6px}dialog{background:#e4dccb;border:0;color:#1c2a2c;box-shadow:0 24px 60px #000a;width:min(540px,92vw);max-height:88vh;padding:34px 38px;line-height:1.95;letter-spacing:.06em;touch-action:pan-y;font-family:"Yu Mincho","Noto Serif CJK JP",serif}dialog[open]{animation:ink .5s ease-out}@keyframes ink{from{opacity:0;transform:translateY(8px)}}@media(prefers-reduced-motion:reduce){dialog[open]{animation:none}}dialog::backdrop{background:#0d181b8c}dialog small{color:#9a6a3c;letter-spacing:.14em}dialog button{background:#1c2a2c;color:#f3ead2;border-color:#1c2a2c}dialog button:hover{background:#34504c}h2{font-weight:normal;font-size:26px;letter-spacing:.04em;margin:4px 0 14px;color:#16292b}dialog img{width:100%;margin:10px 0;filter:sepia(.18)}summary{cursor:pointer}#pad{display:none}
 @media(pointer:coarse){#help{display:none}#pad{display:block;position:absolute;bottom:22%;left:9%;width:100px;height:100px;background:#102c3344;border:1px solid #fff9;border-radius:50%;pointer-events:auto}#stick{margin:31px;width:36px;height:36px;border-radius:50%;background:#fff9}}
 @media(max-width:760px){#direction{top:21%;font-size:11px}button{padding:9px}#help{display:none}#mission{font-size:13px}}
+#direction:not([hidden]){display:flex;align-items:center;gap:10px}
+#direction{top:auto;bottom:5%;left:auto;right:4%;transform:none;letter-spacing:.08em;font-size:13px}
+#arrow{width:36px;height:36px;border:1px solid #f3dfaa99;border-radius:100%;line-height:32px;font-size:21px;background:#10221c55}
+#help{position:fixed;bottom:16%;left:50%;transform:translateX(-50%);font:12px system-ui;white-space:nowrap;background:linear-gradient(90deg,transparent,#061519a6 14% 86%,transparent);padding:9px 50px;transition:opacity 1s}
+.walked #help{opacity:0}
+#score{display:flex;gap:6px;align-items:center}
+#score i{width:6px;height:6px;border:1px solid #efdcab9e;transform:rotate(45deg)}
+#score i:first-child{margin-left:6px}
+#score i.filled{background:#ffe0a1;box-shadow:0 0 7px #ffca5b77}
+#mission{font-size:14px}
+#hud button{backdrop-filter:blur(8px)}
+#book:before,#audio:before{content:"";display:inline-block;width:16px;height:16px;margin-right:8px;vertical-align:-3px;background:currentColor;mask:center / contain no-repeat var(--icon)}
+#book{--icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath fill='none' stroke='black' stroke-width='1.6' d='M10 5Q6 2 1 4V17Q6 15 10 18Q14 15 19 17V4Q14 2 10 5V18'/%3E%3C/svg%3E")}
+#audio{--icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath stroke='black' stroke-width='1.8' d='M2 8v4m4-8v12m4-15v18m4-13v8m4-6v4'/%3E%3C/svg%3E")}
+details{border-top:1px solid #213d3a40;padding:10px 0}
+dialog{background:linear-gradient(100deg,#d9cdb5,#eee8db 12%,#e5dccb);border:1px solid #fffae5}
+dialog p{white-space:pre-line}
+@media(max-width:760px){
+ header{gap:10px}header>div:last-child{display:flex;gap:5px;flex-shrink:0}
+ h1{font-size:17px;letter-spacing:.05em}header small{font-size:10px}
+ #book:before,#audio:before{display:none}
+ #direction{bottom:13%}#mission{font-size:12px}dialog{padding:20px}
+ #pad{bottom:18%}
+}
+#hud{transition:opacity .45s}
+#hud.quiet{opacity:0}
+#hud.quiet *{pointer-events:none}
+.closeJournal{float:right;position:sticky;top:0;border-radius:50%;padding:0;width:34px;height:34px;font:22px system-ui;z-index:1}
+@media(prefers-reduced-motion:reduce){#hud,#help{transition:none}}
 </style>
-<div id="hud"><header><div><small>TA24　 /　潮の終着駅</small><h1 id="name"></h1></div><div><button id="audio">音 OFF</button> <button id="book">手帳　M</button></div></header>
+<div id="hud"><header><div><small>放棄から百年　 /　潮の終着駅</small><h1 id="name"></h1></div><div><button id="audio">音 OFF</button> <button id="book">手帳　M</button></div></header>
 <div id="direction"><span id="arrow">↑</span><span id="target"></span></div><div id="cross"></div><button hidden id="action"></button><div id="pad"><div id="stick"></div></div>
-<footer><div><small id="score"></small><div id="mission"></div></div><b id="help">WASD　移動　 /　マウス　視点　 /　Shift　走る　 /　E　調べる</b></footer></div>
-<dialog></dialog><script src="three.js"></script><script src="world.js"></script><script src="game.js"></script></html>
+<footer><div><small id="score"></small><div id="mission"></div></div><b id="help">WASD　移動　 /　マウス　視点　 /　Shift　走る　 /　Space　跳ぶ　 /　E　調べる　 /　H　表示</b></footer></div>
+<dialog></dialog><script src="three.js"></script><script src="world.js"></script><script src="atmosphere.js"></script><script src="game.js"></script></html>

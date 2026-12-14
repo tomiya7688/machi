@@ -8,7 +8,7 @@ const notes=[
 [52,29,'出発案内板','消えた案内板の下に、手書きの矢印がある。\n「船着き場へ。手荷物は置いて、両手をあけてください」\n矢印の先は、今は静かな入江だ。'],
 [48,65,'海に向いた手すり','錆びた手すりに、背丈を刻んだ傷が三つ。\nいちばん上の線には「こんどは、お母さんもいっしょに」。沖で白い鳥が一羽、滑走路に沿って飛び立った。']]
 function show(k,title,body,action='閉じる',fn=()=>modal.close()){
- modal.innerHTML='<small>'+k+'</small><h2>'+title+'</h2>'+body+'<button>'+action+'　→</button>'
+ modal.innerHTML='<small>'+k+'</small><h2>'+title+'</h2>'+body+'<button>'+action+'</button>'
  modal.querySelector('button').onclick=fn
  if(!modal.open)modal.showModal()
  modal.scrollTop=0
@@ -41,15 +41,15 @@ const points=[[-3.55,1.13,.31],[1,1.1,-10],[-4.84,1.04,-8],[-6.45,.95,-12],[2,1.
 const names=['１番線・先頭車','ホームのベンチ','車内の旅行鞄','車内の座席','改札口','３階・出発ロビー','スカイデッキ']
 let found=new Set(),ended=false,near=-1
 const crystals=points.map(([x,y,z])=>{
- let a=new T.Mesh(new T.OctahedronGeometry(.14),new T.MeshBasicMaterial({color:0xffe28d}))
+ let a=new T.Mesh(new T.OctahedronGeometry(.066),new T.MeshBasicMaterial({color:0xffe28d}))
  a.position.set(x,y,z);a.scale.y=1.55;scene.add(a)
  const glow=new T.Sprite(new T.SpriteMaterial({map:texture(128,128,c=>{
  let g=c.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'#fffac9');g.addColorStop(.3,'#ffd45777');g.addColorStop(1,'#ffc65900');c.fillStyle=g;c.fillRect(0,0,128,128)
  }),blending:T.AdditiveBlending,depthWrite:false}))
- a.add(glow);return a
+ glow.scale.set(.61,.48,1);a.add(glow);return a
 })
 function update(){
- $('#score').textContent='探索記録　 0'+found.size+' / 07'
+ $('#score').innerHTML='探索記録　'+found.size+' / 7 '+points.map((_,i)=>'<i class="'+(found.has(i)?'filled':'')+'"></i>').join('')
  $('#mission').textContent=ended?'終章　島の音を三つ':found.size===7?'デッキの手すりで再生する':'金色の光に近づいて調べる'
  crystals.forEach((a,i)=>a.visible=!found.has(i)||i===6&&found.size===7)
 }
@@ -61,11 +61,19 @@ function read(){
 }
 function journal(){
  if(modal.open)return modal.close()
- show('潮の終着駅　 /　文明崩壊から百年','探索手帳','<p>島の駅で、七つの記憶を探す。２階の両端に手荷物受取所、３階の両端に搭乗待合室がある。矢印は次の目印の方向を示す。</p><p>車内へは１番線の先頭近くにある開いた扉から。ホーム南端の改札を出て右へ。左右の上り通路から３階へ進み、中央の階段を上ると海に出る。</p>'+notes.map((n,i)=>'<details><summary>'+(found.has(i)?'◆ '+n[2]:'◇ '+names[i])+'</summary>'+(found.has(i)?'<img src="'+(i>>1)+'.png"><p>'+n[3]+'</p>':'未調査')+'</details>').join('')+'<p>クリックで視点を固定、Esc で解除。矢印キーでも周囲を見渡せます。タッチ操作は左の円で移動、画面をなぞって視点変更。</p>')
+ show('潮の終着駅　 /　放棄から百年','探索手帳','<p>放棄されて百年。潮と緑に呑まれた駅で、七つの記憶を探す。２階の両端に手荷物受取所、３階の両端に搭乗待合室がある。矢印は次の目印の方向を示す。</p><p>車内へは１番線の先頭近くにある開いた扉から。ホーム南端の改札を出て右へ。左右の上り通路から３階へ進み、中央の階段を上ると海に出る。</p>'+notes.map((n,i)=>'<details><summary>'+(found.has(i)?'◆ '+n[2]:'◇ '+names[i])+'</summary>'+(found.has(i)?'<img src="'+(i>>1)+'.png"><p>'+n[3]+'</p>':'未調査')+'</details>').join('')+'<p>WASD で移動、Shift で走る、Space で跳ぶ、E で調べる。H で画面表示の切り替え。クリックで視点を固定、Esc で解除。矢印キーでも周囲を見渡せます。タッチ操作は左の円で移動、画面をなぞって視点変更。</p>')
+ const close=document.createElement('button')
+ close.className='closeJournal'
+ close.setAttribute('aria-label','手帳を閉じる')
+ close.textContent='×'
+ close.onclick=()=>modal.close()
+ modal.prepend(close)
  floorMap()
 }
 $('#book').onclick=journal;$('#action').onclick=read
-let x=-3.23,z=3.35,y=0,yaw=.204,pitch=-.044,walk=0,joyX=0,joyY=0
+let x=-3.23,z=3.35,y=0,eyeY=y,yaw=.204,pitch=-.044,walk=0,joyX=0,joyY=0
+if(camera.aspect<.8){z=5.5;yaw=.31}
+let vx=0,vz=0,vy=0,airborne=false,jumpQ=false // vx/vz: eased ground velocity (m/s); vy: vertical velocity; jumpQ: Space pressed
 const keys=new Set(),canvas=renderer.domElement
 function clear(){keys.clear();joyX=joyY=0;$('#stick').style.transform=''}
 window.onblur=clear
@@ -73,7 +81,12 @@ window.onkeydown=e=>{
  if(e.repeat)return
  if(e.code==='KeyM')return journal()
  if(modal.open)return
+ if(e.code==='KeyH'){
+  $('#hud').classList.toggle('quiet')
+  return
+ }
  if(e.code==='KeyE')return read()
+ if(e.code==='Space'){e.preventDefault();jumpQ=true}
  keys.add(e.code)
 }
 window.onkeyup=e=>keys.delete(e.code)
@@ -117,12 +130,13 @@ function floor(X,Z){
 }
 function move(X,Z){
  const doorDistance=Math.abs((Z+4.75)-18*Math.round((Z+4.75)/18))
- if(Z<0 && X < -3.55 && X>-4.12 && doorDistance>.52)return
+ if(Z<0 && X < -3.55 && X>-4.12 && doorDistance>.95)return
  if(Z<0 && X>3.55 && X<9.45)return
  let Y=floor(X,Z)
- if(Y===undefined||Math.abs(Y-y)>.25)return
+ // While airborne the 0.25 step limit is skipped; walls still block using the ground height under the target, so a jump cannot pass through them
+ if(Y===undefined||(!airborne&&Math.abs(Y-y)>.25))return
  for(const [a,b,c,d,lo,hi] of walls)if(X>a&&X<b&&Z>c&&Z<d&&Y+1.68>lo&&Y+.15<hi)return
- x=X;z=Z;y=Y
+ x=X;z=Z;if(!airborne)y=Y
 }
 function locationName(){
  if(x<-71&&y<7)return (z<28?'国内線':'国際線')+(y<2.5?'・手荷物受取所':'・搭乗待合室')
@@ -157,22 +171,39 @@ function guide(){
 let last=performance.now()
 function loop(now){
  const dt=Math.min(.1,(now-last)*.001);last=now
- if(modal.open){clear();if(document.pointerLockElement)document.exitPointerLock();requestAnimationFrame(loop);return}
+ if(modal.open){clear();jumpQ=false;vx=vz=0;if(document.pointerLockElement)document.exitPointerLock();requestAnimationFrame(loop);return}
  const key=k=>Number(keys.has(k))
  yaw+=(key('ArrowLeft')-key('ArrowRight'))*dt*1.9
  pitch=Math.min(1.44,Math.max(-1.44,pitch+(key('ArrowUp')-key('ArrowDown'))*dt))
  let f=key('KeyW')-key('KeyS')-joyY,r=key('KeyD')-key('KeyA')+joyX
- let speed=(key('ShiftLeft')||key('ShiftRight')||Math.abs(joyY)>.93?6:3.1)*dt/Math.max(1,Math.hypot(f,r))
- let dx=(r*cos(yaw)-f*sin(yaw))*speed,dz=(-f*cos(yaw)-r*sin(yaw))*speed
+ // Target speed (walk 3.1 / run 6 m/s) in the input direction; the real velocity eases toward it for weighted start and stop
+ let goal=(key('ShiftLeft')||key('ShiftRight')||Math.abs(joyY)>.93?6:3.1)/Math.max(1,Math.hypot(f,r))
+ let ease=Math.min(1,dt*10)
+ vx+=((r*cos(yaw)-f*sin(yaw))*goal-vx)*ease
+ vz+=((-f*cos(yaw)-r*sin(yaw))*goal-vz)*ease
+ // Jump: a Space press starts a jump only when on the ground
+ if(jumpQ&&!airborne){vy=5.2;airborne=true}
+ jumpQ=false
+ let dx=vx*dt,dz=vz*dt
  for(let i=0;i<4;i++){move(x+dx/4,z);move(x,z+dz/4)}
+ // Vertical step: gravity while airborne; land (snap to floor, vy=0) when the next step would reach the floor
+ if(airborne){
+ vy-=18*dt
+ const ny=y+vy*dt,g=floor(x,z)
+ if(g===undefined||(vy<=0&&ny<=g)){y=g??y;vy=0;airborne=false}
+ else y=ny
+ }
+ eyeY+=(y-eyeY)*Math.min(1,dt*8) // camera eye height eases toward the real floor height
  walk+=Math.hypot(dx,dz)*2.8
- camera.position.set(x,y+1.63+sin(walk)*.028,z);camera.rotation.set(pitch,yaw,0,'YXZ')
+ if(walk>=6&&!document.body.classList.contains('walked'))document.body.classList.add('walked')
+ const bob=Math.min(1.4,Math.hypot(vx,vz)/3.1) // head bob amplitude scales with speed (0 when still)
+ camera.position.set(x,eyeY+1.63+sin(walk)*.028*bob,z);camera.rotation.set(pitch,yaw,0,'YXZ')
  if(Math.hypot(x-sun.target.position.x,z-sun.target.position.z)>14)shadows(x,z)
- water.material.uniforms.time.value=now*.00058
+ water.material.uniforms.time.value=now*.00058;atmo.update(now,camera)
  near=-1
  crystals.forEach((a,i)=>{
- a.rotation.y=now*.001;a.position.y=points[i][1]+sin(now*.002+i)*.09
- if(a.visible&&a.position.distanceTo(camera.position)<2.65&&(!(i===2||i===3)||x<-4))near=i
+ a.rotation.y=now*.001;a.position.y=points[i][1]+sin(now*.002+i)*.048
+ if(a.visible&&Math.hypot(a.position.x-x,a.position.y-y-1.63,a.position.z-z)<2.65&&(!(i===2||i===3)||x<-4))near=i
  })
  $('#action').hidden=near<0
  if(near>=0)$('#action').textContent='E　'+(found.size===7?'録音機を再生':notes[near][2])
@@ -182,24 +213,49 @@ function loop(now){
 update();requestAnimationFrame(loop)
 
 function floorMap(){
- const t=texture(820,476,c=>{
- c.scale(2,2)
- c.fillStyle='#123941';c.fillRect(0,0,410,238)
- c.font='12px sans-serif';c.fillStyle='#fff9db';c.fillText('N ↑',20,24)
- c.fillText('１・２番線',215,48);c.fillText('３番線',344,48)
- c.fillText('改札',355,153);c.fillText('アクセスプラザ',255,222)
- c.fillText('第１ターミナル',115,61);c.fillText('４階',70,88)
- c.fillText('デッキ',8,149)
- c.fillStyle='#507478'
- for(let r of [[281,9,14,127],[317,9,11,127],[269,135,62,25],[254,159,81,47],[133,160,123,9],[133,177,123,9],[133,194,123,9],[78,146,60,45],[112,111,72,114],[76,137,32,80],[8,159,70,22]])c.fillRect(...r)
- c.fillStyle='#123941';c.fillRect(184,111,75,19);c.fillStyle="#507478";for(let h of [111,211])c.fillRect(70,h,45,19)
- c.fillStyle='#deebe2';c.fillText('3F',209,158);c.fillText('2F',209,182);c.fillText('3F',209,207)
- c.strokeStyle='#c7dab7';c.setLineDash([3,3]);c.beginPath();c.moveTo(268,154);c.lineTo(331,154);c.stroke()
- function pos(a,b){
- return [a>=-17?288+2*a:a>=-37?254+(a+17)*3.5:a>=-71?184+(a+37)*2.1:a>=-89?112+(a+71)*2:76+(a+89)*.45,a<-37?170+(b-28)*1.52:180+(b-28)*(b<0?1.6:1.85)]
- }
- points.forEach(([a,,b],i)=>{if(!found.has(i)){c.fillStyle='#ffe096';c.beginPath();c.arc(...pos(a,b),3,0,7);c.fill()}})
- c.translate(...pos(x,z));c.rotate(-yaw);c.fillStyle='white';c.beginPath();c.moveTo(0,-8);c.lineTo(6,6);c.lineTo(0,3);c.lineTo(-6,6);c.closePath();c.fill()
+ const map=texture(1200,750,c=>{
+  c.scale(3,3)
+  const ink='#294847',gold='#96551f'
+  function label(text,x,y,size=11,color=ink){
+   c.fillStyle=color;c.font='500 '+size+'px sans-serif';c.fillText(text,x,y)
+  }
+  c.fillStyle='#d1d4c5';c.fillRect(0,0,400,250)
+  c.strokeStyle='#5f77651c'
+  for(let i=0;i<400;i+=16){
+   c.beginPath();c.moveTo(i,0);c.lineTo(i,250);c.moveTo(0,i);c.lineTo(400,i);c.stroke()
+  }
+  // Keep the long deck and track ends condensed without moving the player off the plan.
+  const X=a=>a<-89?54+(a+89)*.29:276+a*2.5
+  const Z=b=>b<-16?73+(b+16)*.99:105+b*2
+  function area(a,b,u,v,color='#faf3de'){
+   c.fillStyle=color;c.fillRect(X(a),Z(b),X(u)-X(a),Z(v)-Z(b))
+   c.strokeStyle='#6e8276';c.strokeRect(X(a),Z(b),X(u)-X(a),Z(v)-Z(b))
+  }
+  area(-239,21,-89,35)
+  for(let b of [-8,50])area(-99,b,-71,b+14)
+  area(-89,6,-71,50,'#e1cfac')
+  area(-71,-9,-37,65)
+  for(let b of [19,25,31])area(-37,b,-17,b+6,b===25?'#faf3de':'#e1cfac')
+  area(-17,14,17,42)
+  area(-7,0,15,14)
+  area(-4,-78,4,0);area(9,-78,15,0)
+  for(let i=0;i<4;i++)area(-7,-75+18*i,-4,-57+18*i,ink)
+  label('↑ N',15,24,13);label('名鉄空港線',181,29)
+  label('ミュースカイ',176,51);label('１・２番線',319,38);label('３番線',319,59)
+  label('改札',320,126);label('アクセスプラザ',262,210)
+  label('第１ターミナル',89,73,12)
+  label('２階 到着',112,184);label('３階 出発',112,201)
+  label('４階',64,151);label('デッキ',10,165)
+  label('国内線',9,103);label('国際線',9,218)
+  label('● 未調査',14,53,11,gold);label('▲ 現在地',14,70,11,ink)
+  points.forEach(([a,,b],i)=>{
+   if(found.has(i)&&!(i===6&&found.size===7&&!ended))return
+   c.fillStyle=gold;c.beginPath();c.arc(X(a),Z(b),3.25,0,pi*2);c.fill()
+   c.strokeStyle='#fff8da';c.stroke()
+  })
+  c.translate(X(x),Z(z));c.rotate(-yaw);c.fillStyle=ink;c.strokeStyle='white';c.lineWidth=1.5
+  c.beginPath();c.moveTo(0,-9);c.lineTo(6,7);c.lineTo(0,4);c.lineTo(-6,7);c.closePath();c.fill();c.stroke()
  })
- t.image.style.width='100%';modal.querySelector('h2').after(t.image);t.dispose()
+ map.image.style.width='100%';map.image.setAttribute('aria-label','探索地図　現在地 '+locationName())
+ modal.querySelector('h2').after(map.image);map.dispose()
 }

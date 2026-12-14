@@ -9,11 +9,11 @@ resize();window.onresize=resize
 let seed=393
 function rand(){seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}
 const pi=Math.PI, sin=Math.sin,cos=Math.cos
-scene.fog=new T.FogExp2(0xc4e0dd,.012)
-scene.background=new T.Color(0xb8e1ef)
+scene.fog=new T.FogExp2(0x8a9b97,.018)
+scene.background=new T.Color(0x8a9b97)
 const software=/swiftshader|llvmpipe/i.test(renderer.getContext().getParameter(renderer.getContext().getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL||7937))
-const sun=new T.DirectionalLight(0xffe2a4,3.45)
-scene.add(new T.HemisphereLight(0xd2eeff,0x71918c,2.1),sun,sun.target)
+const sun=new T.DirectionalLight(0xf0c88c,2.5)
+scene.add(new T.HemisphereLight(0xc2d5d3,0x66766b,1.85),sun,sun.target)
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFSoftShadowMap
 sun.castShadow=true
@@ -36,13 +36,13 @@ const sky=new T.Mesh(new T.SphereGeometry(380,48,32),new T.ShaderMaterial({
  float h(vec2 p){return fract(sin(dot(p,vec2(34.1,78.2)))*4538.21);}
  float n(vec2 p){vec2 a=floor(p),b=fract(p);b=b*b*(3.-2.*b);return mix(mix(h(a),h(a+vec2(1,0)),b.x),mix(h(a+vec2(0,1)),h(a+1.),b.x),b.y);}
  void main(){vec3 v=normalize(d);vec2 p=v.xz/max(.01,v.y)*3.;float c=n(p)*.55+n(p*2.)*.28+n(p*5.)*.13+n(p*13.)*.07;
- vec3 col=mix(vec3(.77,.93,.96),vec3(.04,.35,.68),smoothstep(0.,.75,v.y));
- col=mix(col,vec3(1.,.99,.91),smoothstep(.51,.76,c)*smoothstep(0.,.18,v.y));col+=vec3(1.,.87,.55)*pow(max(0.,dot(v,normalize(vec3(-37,58,-31)))),42.);gl_FragColor=vec4(col,1.);
+ vec3 col=mix(vec3(.58,.65,.63),vec3(.15,.24,.27),smoothstep(0.,.75,v.y));
+ col=mix(col,vec3(.80,.80,.74),smoothstep(.45,.72,c)*smoothstep(0.,.18,v.y));col+=vec3(1.,.87,.55)*pow(max(0.,dot(v,normalize(vec3(-37,58,-31)))),42.);gl_FragColor=vec4(col,1.);
  #include <colorspace_fragment>
  }`}))
 scene.add(sky)
 const patina=texture(512,512,(c,w)=>{
- c.fillStyle='#eeeae0';c.fillRect(0,0,w,w)
+ c.fillStyle='#c4bdac';c.fillRect(0,0,w,w)
  for(let j=0;j<48000;j++){
  let x=rand()*w,y=rand()*w,r=rand()
  c.fillStyle=j%4?'#192f2920':'#76532830';c.fillRect(x,y,1+r*2,rand()<.02?rand()*52:2)
@@ -55,7 +55,7 @@ const patina=texture(512,512,(c,w)=>{
 const metal=new T.MeshStandardMaterial({map:patina,roughness:.74,metalness:.13})
 const glass=new T.MeshStandardMaterial({transparent:true,opacity:.23,color:0x80c7ce,depthWrite:false})
 const shapes=[new T.BoxGeometry(),new T.CylinderGeometry(.5,.5,1,10),new T.PlaneGeometry()]
-const batches=new Map(),dummy=new T.Object3D(),walls=[]
+const batches=new Map(),dummy=new T.Object3D(),walls=[],solids=[]  // every solid box, for plant and object physics (full AABB)
 function piece(k,x,y,z,w,h,d,color,mat=metal,rot=null){
  const key=mat.id+'-'+k+'-'+Math.floor(x/32)+'-'+Math.floor(z/32)
  if(!batches.has(key))batches.set(key,{k,mat,items:[]})
@@ -65,7 +65,7 @@ function piece(k,x,y,z,w,h,d,color,mat=metal,rot=null){
 }
 function box(x,y,z,w,h,d,c,solid=false,m=metal){
  piece(0,x,y,z,w,h,d,c,m)
- if(solid)walls.push([x-w/2-.29,x+w/2+.29,z-d/2-.29,z+d/2+.29,y-h/2,y+h/2])
+ if(solid){walls.push([x-w/2-.29,x+w/2+.29,z-d/2-.29,z+d/2+.29,y-h/2,y+h/2]);solids.push({x0:x-w/2,x1:x+w/2,y0:y-h/2,y1:y+h/2,z0:z-d/2,z1:z+d/2})}
 }
 const up=new V(0,1,0)
 function beam(x,y,z,X,Y,Z,r,c,k=1){
@@ -77,6 +77,8 @@ function sign(x,y,z,w,h,text,sub,angle=0,bg='#103c58'){
  c.fillStyle=bg;c.fillRect(0,0,W,H);c.fillStyle='#65ced2';c.fillRect(0,H*.94,W,H*.06)
  c.textAlign='center';c.fillStyle='#fffde8';c.font='bold '+H*.44+'px sans-serif';c.fillText(text,512,H*.55,955)
  c.font=H*.21+'px sans-serif';c.fillText(sub,512,H*.84,950)
+ // Weathering: rust-coloured stains and scratches over the faded paint.
+ for(let i=0;i<70;i++){c.fillStyle=i%3?'#4a2d1a26':'#0a14183a';c.fillRect(rand()*W,rand()*H,2+rand()*60,1+rand()*3)}
  })
  const a=new T.Mesh(shapes[2],new T.MeshBasicMaterial({map,side:T.DoubleSide}))
  a.position.set(x,y,z);a.rotation.y=angle;a.scale.set(w,h,1);scene.add(a)
@@ -95,8 +97,32 @@ const leaves=new T.MeshStandardMaterial({side:T.DoubleSide,alphaTest:.43,map:tex
  }
  }
 })})
+// Ground plants: tufts of grass and weeds, rooted at the floor.
+const grass=new T.MeshStandardMaterial({side:T.DoubleSide,alphaTest:.4,roughness:.9,map:texture(256,256,c=>{
+ c.clearRect(0,0,256,256)
+ for(let i=0;i<170;i++){
+  const x=rand()*256,L=70+rand()*160,lean=(rand()-.5)*70,w=2+rand()*4
+  c.fillStyle=['#6f8f3d','#4d6e2e','#9aab55','#b59a4f','#3d5a28'][Math.floor(rand()*5)]
+  c.beginPath();c.moveTo(x-w,256);c.quadraticCurveTo(x+lean*.2,256-L*.5,x+lean,256-L);c.quadraticCurveTo(x+lean*.2+w*.3,256-L*.5,x+w,256);c.fill()
+ }
+})})
+// Ivy: a thin climbing stem with small heart-shaped leaves, for walls and hanging vines.
+const ivy=new T.MeshStandardMaterial({side:T.DoubleSide,alphaTest:.4,roughness:.85,map:texture(256,512,c=>{
+ c.clearRect(0,0,256,512)
+ c.strokeStyle='#4a5f2e';c.lineWidth=3;c.beginPath();c.moveTo(128,512)
+ for(let y=512;y>0;y-=8)c.lineTo(128+sin(y*.05)*18,y)
+ c.stroke()
+ for(let i=0;i<80;i++){
+  const y=rand()*512,side=rand()<.5?-1:1,x=128+sin(y*.05)*18+side*(8+rand()*30),r=7+rand()*9
+  c.save();c.translate(x,y);c.rotate(side*(.4+rand()*.8))
+  c.fillStyle=['#5f7f35','#3f5f2a','#7d9a45','#8f8a3a'][Math.floor(rand()*4)]
+  c.beginPath();c.moveTo(0,0);c.bezierCurveTo(-r,-r*.4,-r,-r*1.3,0,-r*1.2);c.bezierCurveTo(r,-r*1.3,r,-r*.4,0,0);c.fill();c.restore()
+ }
+})})
+// Hanging and climbing plants use ivy; low tufts use grass; everything higher is tree canopy.
+const plantMat=(y,h,hang)=>hang?ivy:((y<1.5||h<1.6)&&h<2.6?grass:leaves)
 function foliage(x,y,z,s,h=s,hang=false,n=3){
- for(let i=0;i<n;i++)piece(2,x,y,z,s,h,1,0xffffff,leaves,new T.Quaternion().setFromEuler(new T.Euler(rand()*.9-.45,i*pi/n+rand()*.6,hang?pi:0,'YXZ')))
+ for(let i=0;i<n;i++)piece(2,x,y,z,s,h,1,0xffffff,plantMat(y,h,hang),new T.Quaternion().setFromEuler(new T.Euler(rand()*.9-.45,i*pi/n+rand()*.6,hang?pi:0,'YXZ')))
 }
 function tree(x,y,z,h){
  box(x,y+.65,z,h*.073,1.3,h*.073,0x574633,true)
@@ -115,9 +141,12 @@ function roof(cx,cz,w,d,y,h){
  for(let x=cx-w/2;x<cx+w/2;x+=3){
  beam(x,y+h,z,x+1.5,y+h-.85,z,.106,white)
  beam(x+1.5,y+h-.85,z,x+3,y+h,z,.106,white)
- if(rand()<.26)box(x+1.5,y+h+.2,z+3,2.98,.1,5.94,white)
- else if(rand()<.48)box(x+1.5,y+h+.2,z+3,2.94,.06,5.9,white,false,glass)
- if(rand()<.17)foliage(x,y+h-1.6,z,2.3,3.5,true)
+ // Roof bays: some are open to the sky, some are intact, some are glazed.
+ const bay=rand()
+ if(bay<.22){}
+ else if(bay<.5)box(x+1.5,y+h+.2,z+3,2.98,.1,5.94,white)
+ else if(bay<.78)box(x+1.5,y+h+.2,z+3,2.94,.06,5.9,white,false,glass)
+ if(rand()<.36)vine(x,y+h-.9,z,3+rand()*2.5)
  }
  box(cx,y+h-.87,z,w,.1,.12,white)
  for(let x of [cx-w/2,cx+w/2]){
@@ -131,7 +160,12 @@ function roof(cx,cz,w,d,y,h){
 function tiles(x,y,z,w,d,col=0xbbc1b7){
  box(x,y-.45,z,w,.85,d,steel)
  for(let i=0;i<w;i+=2)for(let j=0;j<d;j+=2)
- box(x-w/2+i+1,y-.04,z-d/2+j+1,1.986,.08,1.986,rand()<.075?0x909b86:col)
+ {
+  const cx=x-w/2+i+1,cz=z-d/2+j+1
+  box(cx,y-.04,cz,1.986,.08,1.986,rand()<.075?0x909b86:rand()<.14?0x66774c:col)
+  // Hairline cracks and moss in the seams of the paving.
+  if(rand()<.06)box(cx+rand()*1.6-.8,y+.005,cz+rand()*1.6-.8,.05+rand()*.2,.012,1+rand()*2,0x2b302d)
+ }
 }
 // Facing north, the airport express is on the west side of the island.
 tiles(0,0,-39,8,78);tiles(12,0,-39,6,78);tiles(4,0,7,22,14)
@@ -146,7 +180,7 @@ const pane=new T.MeshStandardMaterial({color:0x8bc0cb,transparent:true,opacity:.
 for(let z=-77;z<12;z+=2){
  for(let x=-7;x<=15;x+=2){
  if(z<0&&(x===-5||x===5||x===7))continue
- const gap=(z>=-9&&z<=1&&x<=-3)||(z<-10&&rand()<.1)
+ const gap=(z>=-9&&z<=1&&x<=-3)||(z<-10&&rand()<.22)
  if(!gap)box(x,4.58,z,1.99,.12,1.99,enamel)
  else if(rand()<.34)foliage(x,4.28,z,1.7,1.5,true)
  }
@@ -234,7 +268,7 @@ function bench(x,y,z){
 }
 bench(.33,0,-10);bench(.33,0,-35);bench(12.4,0,-16)
 for(let [x,z,h] of [[7,-8,9],[10,-23,10],[-1,-21,8],[7,-47,12],[-7,2,8],[13,6,10],[4,-65,8]])tree(x,0,z,h)
-for(let i=0;i<70;i++){
+for(let i=0;i<200;i++){
  const x=[-3.9,3.97,9,14,0][i%5],z=-rand()*76
  foliage(x,.21,z,.55+rand()*1.5,.45+rand()*.8)
 }
@@ -264,6 +298,9 @@ for(let car=0;car<4;car++){
  }
  box(x-side*.24,2.04,z,.47,.07,17,steel)
  for(let i=0;i<6;i++)foliage(x,2.52,z-8+rand()*16,.92,1+rand()*1.5,true)
+ for(let i=0;i<10;i++)foliage(x+rand()*1.6-.8,.02,z-8+rand()*16,.7,.5,false,2)
+ // Ivy climbing the window frames inside the car.
+ for(let i=0;i<4;i++)foliage(-5.6+side*1.2,1.2+rand()*1.2,z-8+rand()*16,.7,1.3,true,2)
  for(let k of [-1,1]){
  let Z=z+7.35+k*1.35
  box(x,1.22,Z,.19,2.44,.7,cobalt)
@@ -469,6 +506,16 @@ for(let i=0;i<16;i++){
  box(-54,4.41,z,33,.11,.27,aluminium)
  for(let x of [-59,-49,-39])box(x,4.33,z,2.4,.05,.32,white)
 }
+// Arrival hall canopy: a white steel lattice and a glazed skylight band, as in the reference photo (Commons, CC BY 3.0).
+for(let z=-6;z<64;z+=4)box(-54,12.6,z,30,.22,.22,white)
+for(let x=-68;x<=-40;x+=4)for(let z=-6;z<64;z+=8)beam(x,12.6,z,x+2,11.2,z+4,.1,white)
+for(let x=-68;x<=-40;x+=4)box(x,12.4,28,.12,.12,72,white)
+box(-54,13.2,28,6,.08,68,white,false,glass)
+// Kiosk counters along the east glazing, after the reference photo's shop rows.
+for(const z of [-2,2,52,60]){
+ box(-40,5.6,z,2,1.2,2.4,white,true)
+ box(-40,6.25,z,2.1,.1,2.5,0xb19777)
+}
 // Check-in islands, luggage scales and queue rails.
 for(let side of [-1,1]){
  for(let j=0;j<4;j++){
@@ -497,7 +544,7 @@ for(let side of [-1,1]){
  box(X,5.82,z,.034,.085,3.3,0x315675,true)
  }
  }
- tree(-40,5,28+side*19,9)
+ tree(-40,5,28+side*19,6)
  caseAt(-49,5,28+side*14,0x975237)
 }
 // Central flight information screens on a steel support.
@@ -562,7 +609,7 @@ for(let h of [10.4,10.8,11.2]){
  for(let z of [21,35])box(-164,h,z,150,.06,.06,steel)
  box(-239,h,28,.08,.07,14,steel)
 }
-for(let i=0;i<60;i++)foliage(-89-rand()*149,10.4,i%2?21:35,2,2)
+for(let i=0;i<60;i++)foliage(-89-rand()*149,10.4,i%2?21:35,1.3,1.3,false,3)
 for(let i of [-1,1]){
  let z=28+i*39
  piece(1,-136,2,z,5,42,5,white,metal,new T.Quaternion().setFromAxisAngle(new V(0,0,1),pi/2))
@@ -587,6 +634,8 @@ for(let i=0;i<24;i++){
  let x=-50+rand()*100
  box(x,1,-110,6,rand()*13,5,steel)
 }
+// Fallen debris slabs from the collapsed forecourt canopy, half-sunk in the shallows.
+for(let i=0;i<6;i++)box(-30+i*11+rand()*4,-1.1+rand()*.4,-100-rand()*8,5,.5,3,steel)
 for(let i=0;i<16;i++)foliage(-7.6+rand()*2.6,.05,-2-rand()*22,1,.74)
 // Ivy follows the building surfaces. Use the same instance batches as the station.
 function reclaimStation(){
@@ -689,6 +738,146 @@ function reclaimStation(){
  }
  for(let i=0;i<6;i++)hang(new V(-6.96+rand()*.33,3.29,-.11),1.4+rand()*1.76)
 }
+// Plants pushing up through the cracked floors of the concourse and the plaza.
+for(let i=0;i<240;i++){
+ const inConcourse=i%3!==0
+ const x=inConcourse?-70+rand()*30:-15+rand()*30, z=inConcourse?-4+rand()*64:15+rand()*24
+ foliage(x,.35,z,.7+rand()*1.1,.5+rand()*.8,false,2)
+}
+// Ivy along the pillars of the platform roof.
+for(let z=-74;z<0;z+=4){
+ for(const x of [-3.2,3.2]) foliage(x,3.2+rand()*.6,z+rand()*2,1.1,2.2,true,2)
+}
+// A century of overgrowth: ground cover on every floor, vines on walls, trees through the roof.
+const G=software?.5:1
+// A vine hangs from an anchor on a real edge: it sags under gravity and its tip falls, so it never floats.
+function vine(x,y,z,len,ax=0,az=0,sag=.22){
+ const n=Math.max(2,Math.ceil(len/.5))
+ for(let i=0;i<n;i++){
+  const t=i/n,o=sag*t*t
+  foliage(x+ax*o,y-i*len/n,z+az*o,.5,.55,true,1)
+ }
+}
+// Track bed: ballast, two rails and sleepers. Plants and rubble keep clear of the rails.
+const RAILS=[5.6,7.8], TRACK=[3.9,9.1]
+const onTrack=x=>x>TRACK[0]&&x<TRACK[1]
+box(6.5,-.22,-38,5.4,.44,78,0x2e3432)
+// Sleepers are solid for roots and stems only (AABB in `solids`), not walls, so the player is not blocked by them.
+for(let z=-76;z<=0;z+=.6){box(6.7,.02,z,3.4,.1,.26,0x4a3a2c);solids.push({x0:5,x1:8.4,y0:-.03,y1:.07,z0:z-.13,z1:z+.13})}
+for(const rx of RAILS)box(rx,.15,-38,.07,.16,78,steel,true)  // rail foot sits on the sleeper top (y=.07)
+function overgrow(x0,x1,z0,z1,y,n,s=1){
+ for(let i=0;i<n*G;i++){ const x=x0+rand()*(x1-x0); if(onTrack(x)&&rand()<.97)continue; foliage(x,y,z0+rand()*(z1-z0),s*(.6+rand()*1.2),s*(.5+rand()*.9),false,2) }
+}
+overgrow(-70,-40,-4,60,.3,600)   // concourse floor, ground level
+overgrow(-16,16,14,42,.3,300)    // access plaza floor
+overgrow(6,14,-76,0,.25,420)     // platform edge and tracks-side ground
+overgrow(-40,-17,18,38,.3,160)   // link bridge floor
+// Ivy over the arrival-hall glazing, broken into sections where the vines have fallen away.
+for(let z=-2;z<62;z+=1.6){ if(rand()<.3)continue; vine(-63.6,13.4,z,4+rand()*4) }
+// Vine curtains draping from the platform canopy edges, as on the elevated structures in the references.
+for(let z=-76;z<10;z+=2.5){ if(rand()<.4)continue; vine(-9.1,6.1,z,3+rand()*2.5); vine(15.1,6.1,z,3+rand()*2.5) }
+// Dense plant mass over the arrival-hall glazing: foliage forms the wall, not thin strands.
+// Clumps rise from the 2F floor (y=5.2) and thin out with height, as growth under gravity does.
+for(let z=-6;z<64;z+=3){ if(rand()<.2)continue; for(const [y,p] of [[5.4,1],[7.6,.7],[9.8,.4]]) if(rand()<p) foliage(-63.3,y+rand()*.4,z+rand()*1.5,2.6,2.4,false,3) }
+// Ivy over the platform-side glazing, with gaps.
+for(let z=-6;z<12;z+=1.8){ if(rand()<.35)continue; foliage(-4.2,2+rand()*3,z,1.2,2.4+rand()*1.2,true,2) }
+// Hall trees stand on the 2F floor (y=5) and stay below the canopy; the outside tree stands on the ground.
+tree(-60,5,9,6);tree(-46,5,46,6);tree(-30,0,28,9)
+tree(-64,5,22,6)
+// Spalled concrete: rubble at the foot of the pillars, with exposed rebar.
+// Resting pieces: a loose piece sits on the highest low solid under its footprint (or the ground, y=0).
+// Tall solids the footprint reaches (walls, pillars) reject the spot; overhead solids are ignored.
+// Placed pieces never overlap each other (AABB test) and never enter the track gap.
+const restBoxes=[]
+function restPlace(zone,w,d,h,yaw,tries=8){
+ const c=Math.abs(Math.cos(yaw)),s=Math.abs(Math.sin(yaw))
+ const hx=(c*w+s*d)/2,hz=(s*w+c*d)/2  // axis-aligned bound of the rotated footprint (for the rest-box test)
+ const cy=Math.cos(yaw),sy=Math.sin(yaw)
+ for(let t=0;t<tries;t++){
+  const x=zone[0]+rand()*(zone[1]-zone[0]),z=zone[2]+rand()*(zone[3]-zone[2])
+  const x0=x-hx,x1=x+hx,z0=z-hz,z1=z+hz
+  if(x1>TRACK[0]&&x0<TRACK[1])continue
+  // Support is sampled on the real rotated footprint, not its bound: a piece must sit on a surface under all of it.
+  const pts=[]
+  for(let i=0;i<6;i++)for(let j=0;j<4;j++){const u=(i+.5)/6*w-w/2,v=(j+.5)/4*d-d/2;pts.push([x+u*cy+v*sy,z-u*sy+v*cy])}
+  const inside=(o,p)=>p[0]>o.x0&&p[0]<o.x1&&p[1]>o.z0&&p[1]<o.z1
+  const sups=pts.map(p=>{let m=0;for(const o of solids)if(o.y1<=1.2&&inside(o,p))m=Math.max(m,o.y1);return m})
+  const base=Math.max(...sups)
+  if(sups.some(v=>v<base-.01))continue
+  const top=base+h
+  if(solids.some(o=>o.y1>1.2&&o.y0<top&&pts.some(p=>inside(o,p))))continue
+  if(restBoxes.some(o=>o.x0<x1&&o.x1>x0&&o.z0<z1&&o.z1>z0&&o.y0<top&&o.y1>base))continue
+  restBoxes.push({x0,x1,y0:base,y1:top,z0,z1})
+  return {x,y:base+h/2,z}
+ }
+ return null
+}
+const rubbleGreys=[0x9b978c,0x8a877e,0xa7a295]
+function rubble(x0,x1,z0,z1,n){
+ for(let i=0;i<n*G;i++){
+  const w=.25+rand()*.6,h=.18+rand()*.22,d=w*(.7+rand()*.6),yaw=rand()*pi
+  const p=restPlace([x0,x1,z0,z1],w,d,h,yaw)
+  if(!p)continue
+  piece(0,p.x,p.y,p.z,w,h,d,rubbleGreys[i%3],metal,new T.Quaternion().setFromAxisAngle(up,yaw))
+  if(rand()<.08)beam(p.x,p.y+h*.3,p.z,p.x+(rand()-.5)*.6,p.y+h/2+.9+rand()*.8,p.z+(rand()-.5)*.6,.03,0x6b4a33)
+ }
+}
+rubble(5,14,-76,0,140)      // platform: fallen concrete along the tracks side
+rubble(-70,-40,-4,60,180)   // concourse floor
+// Fallen roof panels lying flat on the concourse floor, each resting on what is beneath it.
+for(let i=0;i<10;i++){
+ const yaw=rand()*pi,p=restPlace([-70,-40,-2,58],2.4,1.4,.12,yaw,12)
+ if(p)piece(0,p.x,p.y,p.z,2.4,.12,1.4,white,metal,new T.Quaternion().setFromAxisAngle(up,yaw))
+}
+// Roots and stems follow the solids. A step into a solid grown by the stem radius is refused: the stem
+// first turns about the vertical axis, then bends up or down. Roots pull down (pull<0), stems lean up (pull>0).
+function stemClear(p,r){
+ for(const o of solids)if(p.x>o.x0-r&&p.x<o.x1+r&&p.y>o.y0-r&&p.y<o.y1+r&&p.z>o.z0-r&&p.z<o.z1+r)return false
+ for(const o of restBoxes)if(p.x>o.x0-r&&p.x<o.x1+r&&p.y>o.y0-r&&p.y<o.y1+r&&p.z>o.z0-r&&p.z<o.z1+r)return false
+ return true
+}
+// `face` (optional) is the x of a rail beside the stem. Inside the rail's z-band, a stem near the rail face takes a
+// sideways step away from the steel (0.03 m per segment, estimate) until it stands 0.3 m off the rail centre, so it wraps the outer face.
+function growStem(start,dir,length,segments,pull=0,r=.012,face){
+ const p=start.clone(),d=dir.clone().normalize(),step=length/segments,pts=[p.clone()]
+ for(let i=0;i<segments;i++){
+  d.y+=pull;d.x+=(rand()-.5)*.4;d.z+=(rand()-.5)*.4;d.normalize()
+  const cands=[d]
+  for(const a of [.7,-.7,1.4,-1.4,2.1,-2.1])cands.push(d.clone().applyAxisAngle(up,a))
+  cands.push(new V(d.x,.9,d.z).normalize(),new V(d.x,-.9,d.z).normalize())
+  let moved=false
+  for(const c of cands){
+   const q=p.clone().addScaledVector(c,step)
+   if(face!==undefined&&q.z>-77&&q.z<1){const gap=.3-Math.abs(q.x-face);if(gap>0&&Math.abs(q.x-face)<.3)q.x+=Math.sign(q.x-face||1)*Math.min(.03,gap)}
+   // The midpoint is checked too, so a segment cannot cut a solid's corner between two clear end points.
+   if(stemClear(q,r)&&stemClear(p.clone().lerp(q,.5),r)){p.copy(q);d.copy(c);pts.push(q.clone());moved=true;break}
+  }
+  if(!moved||p.y<-.4||p.y>2.5)break
+ }
+ return pts
+}
+function drawStem(pts,color,w=.026){
+ for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];beam(a.x,a.y,a.z,b.x,b.y,b.z,w,color)}
+}
+// Roots under the rails: start in the ballast below the bed top (x = rail), then come out beside the rail foot, never through the steel.
+// Roots are about 10 cm thick (estimate) so they read at 1 m; clearance uses the same radius so they do not clip the steel.
+// The rails are solids (y .07 to .23), so a root starting under a rail cannot rise past its foot. The z=-52 root starts
+// in the sleeper gap (sleeper edges at -52.13 and -52.47), 2 cm below the ballast top (y=0), 12 cm beside the rail centre.
+for(const rx of RAILS)for(const [z,y0,dx] of [[-52.3,-.02,.12],[-18,-.05,.12]]){
+ const pts=growStem(new V(rx+dx,y0,z),new V((rand()-.5)*.3,1.2,1),.9,12,-.03,.05,rx)
+ drawStem(pts,0x8a8458,.1)
+}
+// Stems out of the concourse floor cracks: they angle diagonally around walls and rubble.
+for(let i=0,n=0;n<3&&i<40;i++){
+ const start=new V(-68+rand()*26,0,-2+rand()*58)
+ if(!stemClear(start,.012))continue
+ n++
+ const pts=growStem(start,new V((rand()-.5)*.9,1,(rand()-.5)*.9),1.2,9,.1)
+ drawStem(pts,0x7f9a4a)
+}
+// Deck and forecourt plants: grass in the gaps of the sky deck and along the seawall.
+for(let i=0;i<120*G;i++)foliage(-89-rand()*149,10.45,14+rand()*28,.9,.9,false,2)
+for(let z=-112;z<18;z+=2.2){ for(const x of [-22,24]) foliage(x+rand()*4-2,.12,z,1.1,.9,false,2) }
 reclaimStation()
 for(const {k,mat,items} of batches.values()){
  const mesh=new T.InstancedMesh(shapes[k],mat,items.length)
@@ -704,6 +893,9 @@ const normal=texture(256,256,(c,w)=>{
  }
 })
 normal.colorSpace=T.NoColorSpace;normal.wrapS=normal.wrapT=T.RepeatWrapping
-const water=new T.Water(new T.PlaneGeometry(740,740),{textureWidth:software?288:768,textureHeight:software?288:768,waterNormals:normal,sunDirection:sun.position.clone().normalize(),waterColor:0x086768,distortionScale:1.2,fog:true})
-water.material.fragmentShader=water.material.fragmentShader.replace('vec3( 0.1 ) + reflectionSample * 0.9','vec3( 0.005,0.05,0.05 ) + reflectionSample * vec3(0.34,0.68,0.69)')
-water.rotation.x=-pi/2;water.position.set(-90,-.18,0);scene.add(water)
+const water=new T.Water(new T.PlaneGeometry(740,740),{textureWidth:software?288:768,textureHeight:software?288:768,waterNormals:normal,sunDirection:sun.position.clone().normalize(),waterColor:0x1f3b3a,distortionScale:1.6,fog:true})
+water.material.fragmentShader=water.material.fragmentShader.replace('vec3( 0.1 ) + reflectionSample * 0.9','vec3( 0.02,0.04,0.04 ) + reflectionSample * vec3(0.24,0.42,0.40)')
+water.rotation.x=-pi/2;water.position.set(-90,-.9,0);scene.add(water)
+// Pale shoreline foam along the quay edge at the water line.
+const foamM=new T.MeshBasicMaterial({color:0xcfd9d0,transparent:true,opacity:.5,depthWrite:false})
+for(const [x,w] of [[-5.5,3],[6.4,5.2]]){const f=new T.Mesh(new T.PlaneGeometry(w,89),foamM);f.rotation.x=-pi/2;f.position.set(x,-.88,-32.5);scene.add(f)}
