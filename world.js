@@ -769,8 +769,12 @@ for(let z=-76;z<=0;z+=.6){box(6.7,.02,z,3.4,.1,.26,0x4a3a2c);solids.push({x0:5,x
 const railSteel=0xa3b8c2,railHead=0xd8e8ee
 for(const rx of RAILS)box(rx,.15,-38,.07,.16,78,railSteel,true)  // rail foot sits on the sleeper top (y=.07)
 for(const rx of RAILS)box(rx,.2325,-38,.03,.005,78,railHead)
+// A plant base must not sit inside a solid that rises above it (pillars, sleepers above the base, walls). Plants never pass through solids.
+function clearOfSolids(x,y,z,r){
+ return !solids.some(o=>o.y1>y+.02&&o.y0<y+3&&x>o.x0-r&&x<o.x1+r&&z>o.z0-r&&z<o.z1+r)
+}
 function overgrow(x0,x1,z0,z1,y,n,s=1){
- for(let i=0;i<n*G;i++){ const x=x0+rand()*(x1-x0); if(onTrack(x)&&rand()<.97)continue; foliage(x,y,z0+rand()*(z1-z0),s*(.6+rand()*1.2),s*(.5+rand()*.9),false,2) }
+ for(let i=0;i<n*G;i++){ const x=x0+rand()*(x1-x0); if(onTrack(x)&&rand()<.97)continue; const z=z0+rand()*(z1-z0); const sz=s*(.6+rand()*1.2); if(!clearOfSolids(x,y,z,.3*sz))continue; foliage(x,y,z,sz,s*(.5+rand()*.9),false,2) }
 }
 overgrow(-70,-40,-4,60,.3,600)   // concourse floor, ground level
 overgrow(-16,16,14,42,.3,300)    // access plaza floor
@@ -863,6 +867,13 @@ function growStem(start,dir,length,segments,pull=0,r=.012,face){
 function drawStem(pts,color,w=.026){
  for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];beam(a.x,a.y,a.z,b.x,b.y,b.z,w,color)}
 }
+// Root: thick where it enters the ballast, tapering toward the tip, with two fine rootlets off the arch (estimates).
+// `out` is +1 or -1: the side of the rail the root runs on. Rootlets only grow outward, away from the steel.
+function rootStem(pts,color,out){
+ const n=pts.length
+ for(let i=1;i<n;i++){const a=pts[i-1],b=pts[i],w=.085-.05*(i/n);beam(a.x,a.y,a.z,b.x,b.y,b.z,w,color)}
+ for(const k of [1,2]){const p=pts[k];beam(p.x,p.y,p.z,p.x+out*.05,p.y-.09,p.z+.05,.016,color);beam(p.x,p.y,p.z,p.x+out*.06,p.y-.07,p.z-.04,.013,color)}
+}
 // Roots under the rails: start in the ballast below the bed top (x = rail), then come out beside the rail foot, never through the steel.
 // Roots are about 10 cm thick (estimate) so they read at 1 m; clearance uses the same radius so they do not clip the steel.
 // The rails are solids (y .07 to .23), so a root starting under a rail cannot rise past its foot. The z=-52 root starts
@@ -878,7 +889,7 @@ for(const rx of RAILS)for(const [z,y0,dx] of [[-52.3,-.02,.12],[-18,-.05,.12]]){
 // Every point keeps at least 0.05 m from the rail's solid box (x within .085 of the centre below y .28 is refused).
 const WRAP=[[.13,-.02],[.13,.10],[.12,.20],[.10,.27],[.05,.31],[0,.32],[-.05,.31],[-.10,.27],[-.12,.20],[-.13,.10],[-.13,-.02]]
 // z values are sleeper-gap centres (sleepers every 0.6 m, 0.26 m wide, so gap centre = -52.3 + 0.6m), except -18, an existing root kept from before. No rand() calls here.
-for(const z of [-70.3,-64.3,-58.3,-52.3,-46.3,-40.3,-34.3,-28.3,-22.3,-18])for(const rx of RAILS){const s=Math.sign(rx-6.7);drawStem(WRAP.map(([o,y])=>new V(rx+s*o,y,z)),0x6e6a46,.1)}
+for(const z of [-70.3,-64.3,-58.3,-52.3,-46.3,-40.3,-34.3,-28.3,-22.3,-18])for(const rx of RAILS){const s=Math.sign(rx-6.7);rootStem(WRAP.map(([o,y])=>new V(rx+s*o,y,z)),0x5a4c35,s)}
 // Stems out of the concourse floor cracks: they angle diagonally around walls and rubble.
 for(let i=0,n=0;n<3&&i<40;i++){
  const start=new V(-68+rand()*26,0,-2+rand()*58)
