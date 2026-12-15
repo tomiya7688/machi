@@ -164,7 +164,7 @@ function startSail(){
 function sailStep(dt){
  const t=boat.auto[0], dx=t[0]-boat.x, dz=t[1]-boat.z, d=Math.hypot(dx,dz), sp=4.5*dt
  if(d<=sp){ boat.x=t[0];boat.z=t[1];boat.auto.shift();if(!boat.auto.length)boat.auto=null }
- else { boat.x+=dx/d*sp; boat.z+=dz/d*sp }
+ else { boat.x+=dx/d*sp; boat.z+=dz/d*sp; boat.heading=Math.atan2(-dz,dx) }
 }
 function boatStep(f,r,dt){
  if(boat.auto){ sailStep(dt); x=boat.x;z=boat.z;y=-.5;airborne=false;vx=vz=0; return }
@@ -180,7 +180,7 @@ function boatStep(f,r,dt){
 }
 function boatUpdate(now){
  boat.mesh.position.set(boat.x,-.5+sin(now*.0017)*.025,boat.z)
- if(boat.on)boat.mesh.rotation.set(sin(now*.0013)*.02,yaw+Math.PI/2,0,'YXZ')
+ if(boat.on)boat.mesh.rotation.set(sin(now*.0013)*.02,boat.auto&&boat.heading!=null?boat.heading:yaw+Math.PI/2,0,'YXZ')
 }
 function move(X,Z){
  const doorDistance=Math.abs((Z+4.75)-18*Math.round((Z+4.75)/18))
