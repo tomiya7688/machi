@@ -85,7 +85,8 @@ window.onkeydown=e=>{
   $('#hud').classList.toggle('quiet')
   return
  }
- if(e.code==='KeyE')return read()
+ if(e.code==='KeyQ'){startSail();return}
+ if(e.code==='KeyE')return boatKey()||read()
  if(e.code==='Space'){e.preventDefault();jumpQ=true}
  keys.add(e.code)
 }
@@ -127,6 +128,59 @@ function floor(X,Z){
  }
  if(X<-71&&X>-98.59&&(Math.abs(Z+1)<6.65||Math.abs(Z-57)<6.65))return y<2.5?0:5
  if(X<-71&&X>=-89&&Z>6.4&&Z<49.6||X<-89&&X>-238.6&&Math.abs(Z-28)<6.65)return 10
+}
+// Boat: free movement on open water. Walking stays on land; the boat moves only where there is no land floor and no wall.
+// Two docks, each with a land point (player stands) and a water point (boat moored).
+const DOCKS=[{land:[-6.4,-40],water:[-8.4,-40]},{land:[14.4,-40],water:[16.4,-40]}]
+const boat={on:false,x:-8.4,z:-40,mesh:new T.Group()}
+const hull=new T.Mesh(new T.BoxGeometry(2.4,.35,1),new T.MeshStandardMaterial({color:0x3b2e22,roughness:.9}))
+const cabin=new T.Mesh(new T.BoxGeometry(.9,.6,.8),new T.MeshStandardMaterial({color:0x2b3132,roughness:1}))
+cabin.position.set(-.3,.45,0);hull.castShadow=cabin.castShadow=true
+boat.mesh.add(hull,cabin);boat.mesh.position.set(boat.x,-.5,boat.z);scene.add(boat.mesh)
+function onWater(X,Z){ return Math.abs(X+90)<340&&Math.abs(Z)<330&&floor(X,Z)===undefined&&!walls.some(([a,b,c,d,lo,hi])=>X>a&&X<b&&Z>c&&Z<d&&lo<1.2&&hi>-.5) }
+function dockHint(){
+ if(!boat.on){ for(const d of DOCKS) if(Math.hypot(x-d.land[0],z-d.land[1])<2.4&&floor(x,z)===0)return '乗る' }
+ else for(const d of DOCKS) if(Math.hypot(boat.x-d.water[0],boat.z-d.water[1])<2.6)return boat.auto?'渡航中':'降りる（Qで対岸へ）'
+ return ''
+}
+function boatKey(){
+ if(boat.auto)return true
+ if(!boat.on){
+  for(const d of DOCKS) if(Math.hypot(x-d.land[0],z-d.land[1])<2.4&&floor(x,z)===0){ boat.on=true;boat.x=d.water[0];boat.z=d.water[1];return true }
+  return false
+ }
+ for(const d of DOCKS) if(Math.hypot(boat.x-d.water[0],boat.z-d.water[1])<2.6){ boat.on=false;x=d.land[0];z=d.land[1];y=0;airborne=false;vx=vz=0;return true }
+ return false
+}
+// Sailing: Q at a dock sends the boat along a fixed channel north of the quay to the other dock. Keys are ignored while sailing.
+const CHANNEL_Z=-85
+function startSail(){
+ if(!boat.on||boat.auto)return
+ const i=DOCKS.findIndex(d=>Math.hypot(boat.x-d.water[0],boat.z-d.water[1])<2.6)
+ if(i<0)return
+ const j=1-i
+ boat.auto=[[DOCKS[i].water[0],CHANNEL_Z],[DOCKS[j].water[0],CHANNEL_Z],DOCKS[j].water.slice()]
+}
+function sailStep(dt){
+ const t=boat.auto[0], dx=t[0]-boat.x, dz=t[1]-boat.z, d=Math.hypot(dx,dz), sp=4.5*dt
+ if(d<=sp){ boat.x=t[0];boat.z=t[1];boat.auto.shift();if(!boat.auto.length)boat.auto=null }
+ else { boat.x+=dx/d*sp; boat.z+=dz/d*sp; boat.heading=Math.atan2(-dz,dx) }
+}
+function boatStep(f,r,dt){
+ if(boat.auto){ sailStep(dt); x=boat.x;z=boat.z;y=-.5;airborne=false;vx=vz=0; return }
+ const m=Math.hypot(f,r)
+ if(m>0){
+  const dx=(r*cos(yaw)-f*sin(yaw))/m, dz=(-f*cos(yaw)-r*sin(yaw))/m, sp=2.6*Math.min(1,m)*dt
+  const X=boat.x+dx*sp, Z=boat.z+dz*sp
+  if(onWater(X,Z)){boat.x=X;boat.z=Z}
+  else if(onWater(X,boat.z))boat.x=X
+  else if(onWater(boat.x,Z))boat.z=Z
+ }
+ x=boat.x;z=boat.z;y=-.5;airborne=false;vx=vz=0
+}
+function boatUpdate(now){
+ boat.mesh.position.set(boat.x,-.5+sin(now*.0017)*.025,boat.z)
+ if(boat.on)boat.mesh.rotation.set(sin(now*.0013)*.02,boat.auto&&boat.heading!=null?boat.heading:yaw+Math.PI/2,0,'YXZ')
 }
 function move(X,Z){
  const doorDistance=Math.abs((Z+4.75)-18*Math.round((Z+4.75)/18))
@@ -182,10 +236,10 @@ function loop(now){
  vx+=((r*cos(yaw)-f*sin(yaw))*goal-vx)*ease
  vz+=((-f*cos(yaw)-r*sin(yaw))*goal-vz)*ease
  // Jump: a Space press starts a jump only when on the ground
- if(jumpQ&&!airborne){vy=5.2;airborne=true}
+ if(jumpQ&&!airborne&&!boat.on){vy=5.2;airborne=true}
  jumpQ=false
  let dx=vx*dt,dz=vz*dt
- for(let i=0;i<4;i++){move(x+dx/4,z);move(x,z+dz/4)}
+ if(boat.on)boatStep(f,r,dt);else for(let i=0;i<4;i++){move(x+dx/4,z);move(x,z+dz/4)}
  // Vertical step: gravity while airborne; land (snap to floor, vy=0) when the next step would reach the floor
  if(airborne){
  vy-=18*dt
@@ -197,6 +251,7 @@ function loop(now){
  walk+=Math.hypot(dx,dz)*2.8
  if(walk>=6&&!document.body.classList.contains('walked'))document.body.classList.add('walked')
  const bob=Math.min(1.4,Math.hypot(vx,vz)/3.1) // head bob amplitude scales with speed (0 when still)
+ boatUpdate(now)
  camera.position.set(x,eyeY+1.63+sin(walk)*.028*bob,z);camera.rotation.set(pitch,yaw,0,'YXZ')
  if(Math.hypot(x-sun.target.position.x,z-sun.target.position.z)>14)shadows(x,z)
  water.material.uniforms.time.value=now*.00058;atmo.update(now,camera)
@@ -205,8 +260,10 @@ function loop(now){
  a.rotation.y=now*.001;a.position.y=points[i][1]+sin(now*.002+i)*.048
  if(a.visible&&Math.hypot(a.position.x-x,a.position.y-y-1.63,a.position.z-z)<2.65&&(!(i===2||i===3)||x<-4))near=i
  })
- $('#action').hidden=near<0
+ const dh=near<0?dockHint():''
+ $('#action').hidden=near<0&&!dh
  if(near>=0)$('#action').textContent='E　'+(found.size===7?'録音機を再生':notes[near][2])
+ else if(dh)$('#action').textContent='E　'+dh
  $('#name').textContent=locationName();guide()
  renderer.render(scene,camera);requestAnimationFrame(loop)
 }
