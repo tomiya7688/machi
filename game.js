@@ -133,10 +133,13 @@ function floor(X,Z){
 // Two docks, each with a land point (player stands) and a water point (boat moored).
 const DOCKS=[{land:[-6.4,-40],water:[-8.4,-40]},{land:[14.4,-40],water:[16.4,-40]}]
 const boat={on:false,x:-8.4,z:-40,mesh:new T.Group()}
-const hull=new T.Mesh(new T.BoxGeometry(2.4,.35,1),new T.MeshStandardMaterial({color:0x3b2e22,roughness:.9}))
-const cabin=new T.Mesh(new T.BoxGeometry(.9,.6,.8),new T.MeshStandardMaterial({color:0x2b3132,roughness:1}))
-cabin.position.set(-.3,.45,0);hull.castShadow=cabin.castShadow=true
-boat.mesh.add(hull,cabin);boat.mesh.position.set(boat.x,-.5,boat.z);scene.add(boat.mesh)
+// Hull: a flat-bottomed outline (wide stern, pointed bow) extruded 0.3 m up. Local +x is the bow.
+const hullShape=new T.Shape().moveTo(-1.2,-.5).lineTo(.7,-.5).lineTo(1.4,0).lineTo(.7,.5).lineTo(-1.2,.5).closePath()
+const hullGeo=new T.ExtrudeGeometry(hullShape,{depth:.3,bevelEnabled:false}).rotateX(-Math.PI/2)
+const hull=new T.Mesh(hullGeo,new T.MeshStandardMaterial({color:0x3b2e22,roughness:.9}))
+const cabin=new T.Mesh(new T.BoxGeometry(.9,.5,.7),new T.MeshStandardMaterial({color:0x2b3132,roughness:1}))
+cabin.position.set(-.25,.55,0);hull.castShadow=cabin.castShadow=true
+boat.mesh.add(hull,cabin);boat.mesh.position.set(boat.x,-.8,boat.z);scene.add(boat.mesh)
 function onWater(X,Z){ return Math.abs(X+90)<340&&Math.abs(Z)<330&&floor(X,Z)===undefined&&!walls.some(([a,b,c,d,lo,hi])=>X>a&&X<b&&Z>c&&Z<d&&lo<1.2&&hi>-.5) }
 function dockHint(){
  if(!boat.on){ for(const d of DOCKS) if(Math.hypot(x-d.land[0],z-d.land[1])<2.4&&floor(x,z)===0)return '乗る' }
@@ -179,7 +182,7 @@ function boatStep(f,r,dt){
  x=boat.x;z=boat.z;y=-.5;airborne=false;vx=vz=0
 }
 function boatUpdate(now){
- boat.mesh.position.set(boat.x,-.5+sin(now*.0017)*.025,boat.z)
+ boat.mesh.position.set(boat.x,-.8+sin(now*.0017)*.025,boat.z)
  if(boat.on)boat.mesh.rotation.set(sin(now*.0013)*.02,boat.auto&&boat.heading!=null?boat.heading:yaw+Math.PI/2,0,'YXZ')
 }
 function move(X,Z){
