@@ -139,7 +139,8 @@ const hullGeo=new T.ExtrudeGeometry(hullShape,{depth:.3,bevelEnabled:false}).rot
 const hull=new T.Mesh(hullGeo,new T.MeshStandardMaterial({color:0x3b2e22,roughness:.9}))
 const cabin=new T.Mesh(new T.BoxGeometry(.9,.5,.7),new T.MeshStandardMaterial({color:0x2b3132,roughness:1}))
 cabin.position.set(-.25,.55,0);hull.castShadow=cabin.castShadow=true
-boat.mesh.add(hull,cabin);boat.mesh.position.set(boat.x,-.8,boat.z);scene.add(boat.mesh)
+boat.mesh.add(hull,cabin);// Hull bottom at y -0.8, 0.1 m above the water plane (world.js: water.position y -0.9), so the boat floats
+boat.mesh.position.set(boat.x,-.8,boat.z);scene.add(boat.mesh)
 function onWater(X,Z){ return Math.abs(X+90)<340&&Math.abs(Z)<330&&floor(X,Z)===undefined&&!walls.some(([a,b,c,d,lo,hi])=>X>a&&X<b&&Z>c&&Z<d&&lo<1.2&&hi>-.5) }
 function dockHint(){
  if(!boat.on){ for(const d of DOCKS) if(Math.hypot(x-d.land[0],z-d.land[1])<2.4&&floor(x,z)===0)return '乗る' }
