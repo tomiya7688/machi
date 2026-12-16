@@ -170,8 +170,10 @@ function tiles(x,y,z,w,d,col=0xbbc1b7){
  for(let i=0;i<w;i+=2)for(let j=0;j<d;j+=2)
  {
   const cx=x-w/2+i+1,cz=z-d/2+j+1
-  box(cx,y-.04,cz,1.986,.08,1.986,rand()<.075?0x909b86:rand()<.14?0x66774c:col)
-  // Hairline cracks and moss in the seams of the paving.
+  box(cx,y-.04,cz,1.986,.08,1.986,rand()<.075?0x909b86:col)
+  // Moss: 2-3 irregular flecks on the tile top (not whole tiles). Offsets keep each fleck inside the tile (half width 0.99).
+  if(rand()<.14)for(let k=2+Math.floor(rand()*2);k>0;k--)box(cx+(rand()-.5)*.9,y+.006,cz+(rand()-.5)*.9,.25+rand()*.6,.01,.2+rand()*.5,0x66774c)
+  // Hairline dark cracks in the paving (about 6% of tiles), and moss flecks on the tile top.
   if(rand()<.06)box(cx+rand()*1.6-.8,y+.005,cz+rand()*1.6-.8,.05+rand()*.2,.012,1+rand()*2,0x2b302d)
  }
 }
