@@ -139,9 +139,10 @@ const hullGeo=new T.ExtrudeGeometry(hullShape,{depth:.3,bevelEnabled:false}).rot
 const hull=new T.Mesh(hullGeo,new T.MeshStandardMaterial({color:0x3b2e22,roughness:.9}))
 const cabin=new T.Mesh(new T.BoxGeometry(.9,.5,.7),new T.MeshStandardMaterial({color:0x2b3132,roughness:1}))
 cabin.position.set(-.25,.55,0);hull.castShadow=cabin.castShadow=true
-boat.mesh.add(hull,cabin);// Hull bottom at y -0.8, 0.1 m above the water plane (world.js: water.position y -0.9), so the boat floats
-boat.mesh.position.set(boat.x,-.8,boat.z);scene.add(boat.mesh)
-function onWater(X,Z){ return Math.abs(X+90)<340&&Math.abs(Z)<330&&floor(X,Z)===undefined&&!walls.some(([a,b,c,d,lo,hi])=>X>a&&X<b&&Z>c&&Z<d&&lo<1.2&&hi>-.5) }
+boat.mesh.add(hull,cabin)
+// Hull bottom 0.1 m above the water plane (WATER_Y in world.js), so the boat floats
+boat.mesh.position.set(boat.x,WATER_Y+.1,boat.z);scene.add(boat.mesh)
+function onWater(X,Z){ return Math.abs(X+90)<340&&Math.abs(Z)<330&&floor(X,Z)===undefined&&!walls.some(([a,b,c,d,lo,hi])=>X>a&&X<b&&Z>c&&Z<d&&lo<WATER_Y+1.2&&hi>WATER_Y) }
 function dockHint(){
  if(!boat.on){ for(const d of DOCKS) if(Math.hypot(x-d.land[0],z-d.land[1])<2.4&&floor(x,z)===0)return '乗る' }
  else for(const d of DOCKS) if(Math.hypot(boat.x-d.water[0],boat.z-d.water[1])<2.6)return boat.auto?'渡航中':'降りる（Qで対岸へ）'
@@ -171,7 +172,7 @@ function sailStep(dt){
  else { boat.x+=dx/d*sp; boat.z+=dz/d*sp; boat.heading=Math.atan2(-dz,dx) }
 }
 function boatStep(f,r,dt){
- if(boat.auto){ sailStep(dt); x=boat.x;z=boat.z;y=-.5;airborne=false;vx=vz=0; return }
+ if(boat.auto){ sailStep(dt); x=boat.x;z=boat.z;y=WATER_Y+.4;airborne=false;vx=vz=0; return }
  const m=Math.hypot(f,r)
  if(m>0){
   const dx=(r*cos(yaw)-f*sin(yaw))/m, dz=(-f*cos(yaw)-r*sin(yaw))/m, sp=2.6*Math.min(1,m)*dt
@@ -180,10 +181,10 @@ function boatStep(f,r,dt){
   else if(onWater(X,boat.z))boat.x=X
   else if(onWater(boat.x,Z))boat.z=Z
  }
- x=boat.x;z=boat.z;y=-.5;airborne=false;vx=vz=0
+ x=boat.x;z=boat.z;y=WATER_Y+.4;airborne=false;vx=vz=0
 }
 function boatUpdate(now){
- boat.mesh.position.set(boat.x,-.8+sin(now*.0017)*.025,boat.z)
+ boat.mesh.position.set(boat.x,WATER_Y+.1+sin(now*.0017)*.025,boat.z)
  if(boat.on)boat.mesh.rotation.set(sin(now*.0013)*.02,boat.auto&&boat.heading!=null?boat.heading:yaw+Math.PI/2,0,'YXZ')
 }
 function move(X,Z){
