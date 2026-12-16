@@ -909,7 +909,9 @@ for(let z=-76;z<0;z+=1.6){
  const x=rand()<.5?9.5+rand()*1.6:2.3+rand()*1.3
  if(onTrack(x))continue
  const shrub=rand()<.2
- box(x,.012,z+.4,.9,.02,.9,0x2b2a22)  // soil under the clump: the root base reads on the ballast
+ box(x,.012,z+.4,.9,.02,.9,0x2b2a22) // soil under the clump: the root base reads on the ballast
+ for(let k=0;k<3;k++){const q=rand()*6.283,r=.5+rand()*.2,sx=x+Math.cos(q)*r,sz=z+.4+Math.sin(q)*r,w=.12+rand()*.1,d=.1+rand()*.08 // 3 stones on the floor (bottom y=0); draws kept fixed so other plants do not shift
+  if(!onTrack(sx))box(sx,.03,sz,w,.06,d,0x4a4840)}
  foliage(x,.02,z+rand()*.8,shrub?.9+rand()*.4:.45+rand()*.3,shrub?1.1+rand()*.5:.55+rand()*.4,false,2)
 }
 // Stems out of the concourse floor cracks: they angle diagonally around walls and rubble.
