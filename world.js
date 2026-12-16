@@ -950,6 +950,7 @@ for(const {k,mat,items} of batches.values()){ if(mat.alphaTest>0)continue
   const xa=e[12]+e[0]*P.min.x, xb=e[12]+e[0]*P.max.x, ya=e[13]+e[5]*P.min.y, yb=e[13]+e[5]*P.max.y, za=e[14]+e[10]*P.min.z, zb=e[14]+e[10]*P.max.z
   const b=[Math.min(xa,xb),Math.max(xa,xb),Math.min(ya,yb),Math.max(ya,yb),Math.min(za,zb),Math.max(za,zb)]
   if(b[3]-b[2]<.03)continue
+  if(b[3]<=.05)continue // floor slabs whose top is at or below ground: roots are meant to reach into them
   const i=pvBoxes.push(b)-1
   for(let x=Math.floor(b[0]);x<=Math.floor(b[1]);x++)for(let z=Math.floor(b[4]);z<=Math.floor(b[5]);z++){const q=x+','+z; if(!pvGrid.has(q))pvGrid.set(q,[]); pvGrid.get(q).push(i)}
  } }
