@@ -771,7 +771,9 @@ function vine(x,y,z,len,ax=0,az=0,sag=.22){
 // Track bed: ballast, two rails and sleepers. Plants and rubble keep clear of the rails.
 const RAILS=[5.6,7.8], TRACK=[3.9,9.1]
 const onTrack=x=>x>TRACK[0]&&x<TRACK[1]
+const soilRects=[] // [x0,x1,z0,z1] of soil areas: the only places where plant roots may reach below ground
 box(6.5,-.22,-38,5.4,.44,78,0x2e3432)
+soilRects.push([3.8,9.2,-77,1]) // ballast bed: soil, so roots may reach into it
 // Sleepers are solid for roots and stems only (AABB in `solids`), not walls, so the player is not blocked by them.
 for(let z=-76;z<=0;z+=.6){box(6.7,.02,z,3.4,.1,.26,0x4a3a2c);solids.push({x0:5,x1:8.4,y0:-.03,y1:.07,z0:z-.13,z1:z+.13})}
 // Rail steel: a cooler, slightly lighter grey-blue than the shared `steel`, with a thin pale strip on the rail head (estimate).
@@ -909,7 +911,8 @@ for(let z=-76;z<0;z+=1.6){
  const x=rand()<.5?9.5+rand()*1.6:2.3+rand()*1.3
  if(onTrack(x))continue
  const shrub=rand()<.2
- box(x,.012,z+.4,.9,.02,.9,0x4a3a26) // soil under the clump: the root base reads on the ballast
+ box(x,.05,z+.4,.9,.1,.9,0x4a3a26) // soil mound under the clump (0 to 0.1 m): the root base grows out of soil, not concrete
+ soilRects.push([x-.45,x+.45,z+.4-.45,z+.4+.45])
  for(let k=0;k<3;k++){const q=rand()*6.283,r=.5+rand()*.2,sx=x+Math.cos(q)*r,sz=z+.4+Math.sin(q)*r,w=.25+rand()*.1,d=.22+rand()*.1 // 3 stones on the floor (bottom y=0); larger and lighter than before so they read against the grey floor; draws kept fixed so other plants do not shift
   if(!onTrack(sx))box(sx,.06,sz,w,.12,d,0x8a8670)}
  foliage(x,.02,z+rand()*.8,shrub?.9+rand()*.4:.45+rand()*.3,shrub?1.1+rand()*.5:.55+rand()*.4,false,2)
@@ -950,7 +953,6 @@ for(const {k,mat,items} of batches.values()){ if(mat.alphaTest>0)continue
   const xa=e[12]+e[0]*P.min.x, xb=e[12]+e[0]*P.max.x, ya=e[13]+e[5]*P.min.y, yb=e[13]+e[5]*P.max.y, za=e[14]+e[10]*P.min.z, zb=e[14]+e[10]*P.max.z
   const b=[Math.min(xa,xb),Math.max(xa,xb),Math.min(ya,yb),Math.max(ya,yb),Math.min(za,zb),Math.max(za,zb)]
   if(b[3]-b[2]<.03)continue
-  if(b[3]<=.05)continue // floor slabs whose top is at or below ground: roots are meant to reach into them
   const i=pvBoxes.push(b)-1
   for(let x=Math.floor(b[0]);x<=Math.floor(b[1]);x++)for(let z=Math.floor(b[4]);z<=Math.floor(b[5]);z++){const q=x+','+z; if(!pvGrid.has(q))pvGrid.set(q,[]); pvGrid.get(q).push(i)}
  } }
@@ -959,7 +961,8 @@ function plantInStruct(m,a){ const e=m.elements
  for(let j=0;j<a.length;j+=3){ const px=a[j],py=a[j+1],pz=a[j+2]
   const x=e[0]*px+e[4]*py+e[8]*pz+e[12], y=e[1]*px+e[5]*py+e[9]*pz+e[13], z=e[2]*px+e[6]*py+e[10]*pz+e[14]
   const l=pvGrid.get(Math.floor(x)+','+Math.floor(z)); if(!l)continue
-  for(const i of l){ const b=pvBoxes[i]; if(x>b[0]+.02&&x<b[1]-.02&&y>b[2]+.02&&y<b[3]-.02&&z>b[4]+.02&&z<b[5]-.02)return true } }
+  const inSoil=soilRects.some(r=>x>r[0]&&x<r[1]&&z>r[2]&&z<r[3])
+  for(const i of l){ const b=pvBoxes[i]; if(inSoil&&b[3]<=.12)continue; if(x>b[0]+.02&&x<b[1]-.02&&y>b[2]+.02&&y<b[3]-.02&&z>b[4]+.02&&z<b[5]-.02)return true } }
  return false }
 for(const {k,mat,items} of batches.values()){
  if(mat.alphaTest>0){ const g=shapes[k]; g.computeBoundingBox(); for(let i=items.length-1;i>=0;i--) if(!plantFree(items[i][0],g.boundingBox)||trackGround(items[i][0])||plantInStruct(items[i][0],vertsOf(k)))items.splice(i,1) } // alphaTest is used only by the plant leaf materials
