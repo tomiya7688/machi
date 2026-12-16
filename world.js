@@ -165,7 +165,7 @@ function roof(cx,cz,w,d,y,h){
  }
  for(let x=cx-w/2;x<=cx+w/2;x+=3)box(x,y+h,cz,.14,.18,d,white)
 }
-// Floor cracks as channels [x0,x1,z0,z1]: 6 cm deep. Roots may grow only inside a channel (see crackPlant).
+// Floor cracks as surface strips [x0,x1,z0,z1]. The crack is a flat box; roots may grow only inside its footprint (see crackPlant). The 6 cm root depth is an estimate.
 const cracks=[]
 function tiles(x,y,z,w,d,col=0xbbc1b7){
  box(x,y-.45,z,w,.85,d,steel)
@@ -927,7 +927,7 @@ function crackPlant(c){
  const ax=(c[0]+c[1])/2+(rand()-.5)*(c[1]-c[0])*.5, az=c[2]+.2+rand()*(c[3]-c[2]-.4)
  if(!inCh(ax,az)||onTrack(ax)||!clearOfSolids(ax,0,az,.1))return
  const pts=growStem(new V(ax,0,az),new V((rand()-.5)*.6,1,(rand()-.5)*.6),.6,6,.05,.012)
- if(pts.length<4)return
+ if(pts.length<4||pts.some(p=>onTrack(p.x)))return // stem never reaches the track bed
  drawStem(pts,0x7f9a4a)
  const top=pts[pts.length-1]
  foliage(top.x,top.y,top.z,.6,.7,false,2)
