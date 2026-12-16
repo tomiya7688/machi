@@ -165,6 +165,8 @@ function roof(cx,cz,w,d,y,h){
  }
  for(let x=cx-w/2;x<=cx+w/2;x+=3)box(x,y+h,cz,.14,.18,d,white)
 }
+// Floor cracks as channels [x0,x1,z0,z1]: 6 cm deep. Roots may grow only inside a channel (see crackPlant).
+const cracks=[]
 function tiles(x,y,z,w,d,col=0xbbc1b7){
  box(x,y-.45,z,w,.85,d,steel)
  for(let i=0;i<w;i+=2)for(let j=0;j<d;j+=2)
@@ -174,7 +176,7 @@ function tiles(x,y,z,w,d,col=0xbbc1b7){
   // Moss: 2-3 irregular flecks on the tile top (not whole tiles). Offsets keep each fleck inside the tile (half width 0.99).
   if(rand()<.14)for(let k=2+Math.floor(rand()*2);k>0;k--)box(cx+(rand()-.5)*.9,y+.006,cz+(rand()-.5)*.9,.25+rand()*.6,.01,.2+rand()*.5,0x66774c)
   // Hairline dark cracks in the paving (about 6% of tiles), and moss flecks on the tile top.
-  if(rand()<.06)box(cx+rand()*1.6-.8,y+.005,cz+rand()*1.6-.8,.05+rand()*.2,.012,1+rand()*2,0x2b302d)
+  if(rand()<.06){const px=cx+rand()*1.6-.8,pz=cz+rand()*1.6-.8,cw=.05+rand()*.2,cl=1+rand()*2;box(px,y+.005,pz,cw,.012,cl,0x2b302d);cracks.push([px-cw/2,px+cw/2,pz-cl/2,pz+cl/2])}
  }
 }
 // Facing north, the airport express is on the west side of the island.
@@ -917,6 +919,24 @@ for(let z=-76;z<0;z+=1.6){
   if(!onTrack(sx))box(sx,.06,sz,w,.12,d,0x8a8670)}
  foliage(x,.02,z+rand()*.8,shrub?.9+rand()*.4:.45+rand()*.3,shrub?1.1+rand()*.5:.55+rand()*.4,false,2)
 }
+// A plant defined from its root: the root starts at the bottom of a crack channel and stays inside it (6 cm deep, estimate).
+// The stem grows up from the root collar at the floor, and the foliage sits at the stem tip. Nothing is removed afterwards.
+const CRACK_DEPTH=.06
+function crackPlant(c){
+ const inCh=(x,z)=>x>c[0]+.02&&x<c[1]-.02&&z>c[2]+.02&&z<c[3]-.02
+ const ax=(c[0]+c[1])/2+(rand()-.5)*(c[1]-c[0])*.5, az=c[2]+.2+rand()*(c[3]-c[2]-.4)
+ if(!inCh(ax,az)||onTrack(ax)||!clearOfSolids(ax,0,az,.1))return
+ const pts=growStem(new V(ax,0,az),new V((rand()-.5)*.6,1,(rand()-.5)*.6),.6,6,.05,.012)
+ if(pts.length<4)return
+ drawStem(pts,0x7f9a4a)
+ const top=pts[pts.length-1]
+ foliage(top.x,top.y,top.z,.6,.7,false,2)
+ for(let k=0;k<3;k++){ // rootlets: down the channel, tips clamped inside it
+  const tx=Math.min(c[1]-.02,Math.max(c[0]+.02,ax+(rand()-.5)*.08)), tz=Math.min(c[3]-.02,Math.max(c[2]+.02,az+(rand()-.5)*.3))
+  beam(ax,-.01,az,tx,-CRACK_DEPTH,tz,.012,0x5a4c35)
+ }
+}
+for(const c of cracks){ if(rand()<.5)continue; crackPlant(c) }
 // Stems out of the concourse floor cracks: they angle diagonally around walls and rubble.
 for(let i=0,n=0;n<3&&i<40;i++){
  const start=new V(-68+rand()*26,0,-2+rand()*58)
