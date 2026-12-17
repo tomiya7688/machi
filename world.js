@@ -85,7 +85,8 @@ function sign(x,y,z,w,h,text,sub,angle=0,bg='#103c58'){
 }
 const white=0xd7ddda,steel=0x688085,dark=0x263e45,yellow=0xffc749
 // Branch cards are alpha-tested so individual leaves cast shadows.
-const leaves=new T.MeshStandardMaterial({side:T.DoubleSide,alphaTest:.43,map:texture(512,512,c=>{
+// Material tints (estimates) grey the greens toward the dark, misty palette; the textures keep their shapes.
+const leaves=new T.MeshStandardMaterial({side:T.DoubleSide,alphaTest:.43,color:0x6e7765,map:texture(512,512,c=>{
  for(let i=0;i<23;i++){
  let x=256,y=505,X=34+rand()*444,Y=35+rand()*300
  c.strokeStyle='#665330';c.lineWidth=3;c.beginPath();c.moveTo(x,y);c.lineTo(X,Y);c.stroke()
@@ -98,7 +99,7 @@ const leaves=new T.MeshStandardMaterial({side:T.DoubleSide,alphaTest:.43,map:tex
  }
 })})
 // Ground plants: tufts of grass and weeds, rooted at the floor.
-const grass=new T.MeshStandardMaterial({side:T.DoubleSide,alphaTest:.4,roughness:.9,map:texture(256,256,c=>{
+const grass=new T.MeshStandardMaterial({side:T.DoubleSide,alphaTest:.4,roughness:.9,color:0x7d8674,map:texture(256,256,c=>{
  c.clearRect(0,0,256,256)
  for(let i=0;i<170;i++){
   const x=rand()*256,L=70+rand()*160,lean=(rand()-.5)*70,w=2+rand()*4
@@ -107,7 +108,7 @@ const grass=new T.MeshStandardMaterial({side:T.DoubleSide,alphaTest:.4,roughness
  }
 })})
 // Ivy: a thin climbing stem with small heart-shaped leaves, for walls and hanging vines.
-const ivy=new T.MeshStandardMaterial({side:T.DoubleSide,alphaTest:.4,roughness:.85,map:texture(256,512,c=>{
+const ivy=new T.MeshStandardMaterial({side:T.DoubleSide,alphaTest:.4,roughness:.85,color:0x6f7a66,map:texture(256,512,c=>{
  c.clearRect(0,0,256,512)
  c.strokeStyle='#4a5f2e';c.lineWidth=3;c.beginPath();c.moveTo(128,512)
  for(let y=512;y>0;y-=8)c.lineTo(128+sin(y*.05)*18,y)
