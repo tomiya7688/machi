@@ -790,12 +790,15 @@ function clearOfSolids(x,y,z,r){
 }
 // Ground footprint without the height branches of floor() in game.js (world.js loads first, so floor() is not defined yet).
 // Plants with a base outside this footprint would stand on water and are removed in the flush step.
+// The ballast-bed band is kept: the bed is real ground in world.js (soilRects). floor() in game.js omits it, which is a gap there.
 function groundAt(X,Z){
  if(Z<0&&Z>-77.65&&(Math.abs(X)<3.85||X>=3.8&&X<=9.2||X>9.2&&X<14.7))return true
  if(X>-7&&X<=-3.85&&Z<-3&&Z>-75)return true
  if(Z>=0&&Z<14&&X>-6.7&&X<14.7||Z>=14&&Z<41.5&&Math.abs(X)<=17)return true
  if(X<-17&&X>=-37&&(Math.abs(Z-28)<2.8||Math.abs(Z-22)<2.26||Math.abs(Z-34)<2.26))return true
  if(X<-37&&X>=-71&&Z>-8.6&&Z<64.6)return true
+ if(X<-71&&X>-98.59&&(Math.abs(Z+1)<6.65||Math.abs(Z-57)<6.65))return true
+ if(X<-71&&X>=-89&&Z>6.4&&Z<49.6||X<-89&&X>-238.6&&Math.abs(Z-28)<6.65)return true
  return false
 }
 function overgrow(x0,x1,z0,z1,y,n,s=1){
