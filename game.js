@@ -119,7 +119,7 @@ function floor(X,Z){
  if(Z>=0&&Z<14&&X>-6.7&&X<14.7||Z>=14&&Z<41.5&&Math.abs(X)<=17)return 0
  if(X<-17&&X>=-37){
  if(Math.abs(Z-28)<2.8)return 0
- if(Math.abs(Z-22)<2.26||Math.abs(Z-34)<2.26)return (-17-X)/4
+ if(Math.abs(Z-22)<2.26||Math.abs(Z-34)<2.26)return (Math.min(24,Math.floor((-17-X)/.8))+1)*.2
  }
  if(X<-37&&X>=-71&&Z>-8.6&&Z<64.6){
  if(y<2.5)return 0

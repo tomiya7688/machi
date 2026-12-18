@@ -414,6 +414,21 @@ for(let z of [18,38])bench(5,0,z)
 box(7,.56,28,3,1.12,5,white,true)
 for(let i=0;i<24;i++)foliage(rand()*23-11,1,41,3,3)
 // Twin departure inclines flank the level arrivals link.
+// Link stairs: 25 treads, 0.8 m run and 0.2 m rise, from y=0 at x=-17 to y=5 at x=-37.
+// stairH(X) is the tread height at X and must match the link-ramp rule in game.js floor().
+function stairH(X){ return (Math.min(24,Math.floor((-17-X)/.8))+1)*.2 }
+function stairs(start,z,w){
+ for(let k=0;k<25;k++){
+  const x0=start-k*.8, top=(k+1)*.2
+  box(x0-.4,top/2,z,.8,top,w,0x98a7a6)
+  box(x0,top+.007,z,.04,.014,w,yellow)
+ }
+ for(let s of [-1,1]){
+  const Z=z+s*w/2
+  for(let j=0;j<=20;j++)box(start-j,stairH(start-j)+.52,Z,.12,1.04,.12,steel)
+  beam(start,stairH(start)+1.1,Z,start-20,stairH(start-20)+1.1,Z,.14,dark)
+ }
+}
 function incline(start,z,y,len,w){
  for(let j=0;j<len*3;j++){
  const h=(j+1)*5/(len*3)
@@ -427,13 +442,11 @@ function incline(start,z,y,len,w){
  }
 }
 tiles(-27,0,28,20,6)
-for(let z of [22,34]){
- incline(-17,z,0,20,5)
-}
+for(let z of [22,34])stairs(-17,z,5)
 // Piers under each link ramp: the ramp is a wedge with nothing under it, so it floats over the water without these.
-// The ramp rises from y=0 at x=-17 to y=5 at x=-37, so its height at x is (-17-x)/4 (game.js floor()). Piers go down to y=-4, below the water plane (-1.8).
+// The stairs rise from y=0 at x=-17 to y=5 at x=-37 (stairH). Piers go down to y=-4, below the water plane (-1.8).
 for(const z of [22,34])for(const x of [-20,-24,-28,-32,-36]){
- const top=(-17-x)/4-.3
+ const top=stairH(x)-.3
  box(x,(top-4)/2,z,.9,top+4,.9,0x6f7470)
 }
 tiles(-54,0,28,34,74)
