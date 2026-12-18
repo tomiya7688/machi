@@ -788,6 +788,16 @@ for(const rx of RAILS)box(rx,.2325,-38,.03,.005,78,railHead)
 function clearOfSolids(x,y,z,r){
  return !solids.some(o=>o.y1>y+.02&&o.y0<y+3&&x>o.x0-r&&x<o.x1+r&&z>o.z0-r&&z<o.z1+r)
 }
+// Ground footprint without the height branches of floor() in game.js (world.js loads first, so floor() is not defined yet).
+// Plants with a base outside this footprint would stand on water and are removed in the flush step.
+function groundAt(X,Z){
+ if(Z<0&&Z>-77.65&&(Math.abs(X)<3.85||X>=3.8&&X<=9.2||X>9.2&&X<14.7))return true
+ if(X>-7&&X<=-3.85&&Z<-3&&Z>-75)return true
+ if(Z>=0&&Z<14&&X>-6.7&&X<14.7||Z>=14&&Z<41.5&&Math.abs(X)<=17)return true
+ if(X<-17&&X>=-37&&(Math.abs(Z-28)<2.8||Math.abs(Z-22)<2.26||Math.abs(Z-34)<2.26))return true
+ if(X<-37&&X>=-71&&Z>-8.6&&Z<64.6)return true
+ return false
+}
 function overgrow(x0,x1,z0,z1,y,n,s=1){
  for(let i=0;i<n*G;i++){ const x=x0+rand()*(x1-x0); if(onTrack(x)&&rand()<.97)continue; const z=z0+rand()*(z1-z0); const sz=s*(.6+rand()*1.2); if(!clearOfSolids(x,y,z,.3*sz))continue; foliage(x,y,z,sz,s*(.5+rand()*.9),false,2) }
 }
@@ -986,7 +996,7 @@ function plantInStruct(m,a){ const e=m.elements
   for(const i of l){ const b=pvBoxes[i]; if(inSoil&&b[3]<=.12)continue; if(x>b[0]+.02&&x<b[1]-.02&&y>b[2]+.02&&y<b[3]-.02&&z>b[4]+.02&&z<b[5]-.02)return true } }
  return false }
 for(const {k,mat,items} of batches.values()){
- if(mat.alphaTest>0){ const g=shapes[k]; g.computeBoundingBox(); for(let i=items.length-1;i>=0;i--) if(!plantFree(items[i][0],g.boundingBox)||trackGround(items[i][0])||plantInStruct(items[i][0],vertsOf(k)))items.splice(i,1) } // alphaTest is used only by the plant leaf materials
+ if(mat.alphaTest>0){ const g=shapes[k]; g.computeBoundingBox(); for(let i=items.length-1;i>=0;i--) if(!plantFree(items[i][0],g.boundingBox)||trackGround(items[i][0])||plantInStruct(items[i][0],vertsOf(k))||(items[i][0].elements[13]<.5&&!groundAt(items[i][0].elements[12],items[i][0].elements[14])))items.splice(i,1) } // alphaTest is used only by the plant leaf materials
  const mesh=new T.InstancedMesh(shapes[k],mat,items.length)
  items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)})
  mesh.castShadow=mat!==glass;mesh.receiveShadow=true;scene.add(mesh)
