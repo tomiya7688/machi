@@ -459,7 +459,7 @@ function seats(x,y,z,count){
  const Z=z+j*.78
  box(x,y+.43,Z,.56,.105,.73,0x416274,true)
  box(x-.27,y+.82,Z,.1,.76,.73,0x385465)
- box(x,y+.23,Z,.08,.46,.075,steel)
+ box(x,y+.18875,Z,.08,.3775,.075,steel) // post top = cushion bottom (0.3775)
  box(x,y+.65,Z+.37,.52,.05,.045,aluminium)
  }
  box(x,y+.31,z+(count-1)*.39,.13,.1,count*.78,steel)
