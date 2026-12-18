@@ -161,7 +161,7 @@ function roof(cx,cz,w,d,y,h){
  for(let x of [cx-w/2,cx+w/2]){
  if(cx===-54&&x===-72||cx===-54&&z>=16&&z<=40||cx===-80&&z>=19&&z<=37||cx===0&&x<0&&z>=18&&z<=38)continue
  box(x,y+h/2,z,.34,h,.34,steel,true)
- box(x,y+h*.45,z+3,.05,h*.89,5.9,white,false,glass)
+ box(x,y+h*.445,z+3,.05,h*.89,5.9,white,false,glass)
  }
  }
  for(let x=cx-w/2;x<=cx+w/2;x+=3)box(x,y+h,cz,.14,.18,d,white)
@@ -279,7 +279,7 @@ function bench(x,y,z){
  }
  for(let i of [-1,1])box(x+.22,y+.23,z+i,.43,.46,.07,dark)
 }
-bench(.33,0,-10);bench(.33,0,-35);bench(12.4,0,-16)
+bench(.39,0,-10);bench(.33,0,-35);bench(12.4,0,-16)
 for(let [x,z,h] of [[7,-8,9],[10,-23,10],[-1,-21,8],[7,-47,12],[-7,2,8],[13,6,10],[4,-65,8]])tree(x,0,z,h)
 for(let i=0;i<200;i++){
  const x=[-3.9,3.97,9,14,0][i%5],z=-rand()*76
@@ -390,7 +390,7 @@ for(let s of [-1,1]){
  box(-5.6+s*1.535,1.62,-2.62,.04,.91,.5,0x172733)
  box(-5.6+s*1.54,.59,-2.5,.038,.29,.06,steel)
 }
-box(-5.6,1.08,-2.98,2.76,2.74,.27,white,true)
+box(-5.6,1.08,-2.90,2.76,2.74,.27,white,true)
 box(-5.6,-.13,-1.18,1.06,.49,.13,dark)
 box(-5.6,.01,-.98,.38,.27,.38,0x625544)
 for(let x of [-5.74,-5.46])beam(x,.05,-.89,x,.05,-.735,.115,steel)
@@ -404,7 +404,7 @@ tiles(0,0,28,34,28);roof(0,28,36,30,0,10)
 for(let x=-7;x<=14;x+=1.65){
  box(x,.48,12,.47,.96,2.05,steel,true)
  box(x,.96,12,.49,.12,2.1,dark)
- box(x,.59,11,.49,.24,.16,blue)
+ box(x,.59,10.895,.49,.24,.16,blue)
  box(x,1.036,11.4,.27,.038,.39,0x6acfd7)
 }
 box(0,.012,19,.36,.024,14,yellow)
@@ -503,7 +503,7 @@ for(let z=-8;z<65;z+=2){
 }
 for(let z of [-1,57]){
  for(let level of [0,5])tiles(-85,level,z,28,14)
- for(let end of [z-7,z+7])mullions(-85,0,end,28,10,.055)
+ for(let end of [z-7,z+7])mullions(-85.0275,0,end,27.875,10,.055)
  mullions(-99,0,z,.07,10,14)
  for(let x=-98;x<-71;x+=2){
  box(x,10.7,z,1.98,.14,14,white)
@@ -531,7 +531,7 @@ for(let z of [-1,57]){
 for(let z of [6,16,34,44]){
  seats(-53,0,z,6);seats(-47,0,z,6)
  box(-58,.52,z,1.5,1.04,3,white,true)
- box(-58,1.52,z,.21,.77,1.24,dark)
+ box(-58,1.425,z,.21,.77,1.24,dark)
 }
 for(let i=0;i<16;i++){
  const z=-7+i*4.6
@@ -542,7 +542,7 @@ for(let i=0;i<16;i++){
 for(let z=-6;z<64;z+=4)box(-54,12.6,z,30,.22,.22,white)
 for(let x=-68;x<=-40;x+=4)for(let z=-6;z<64;z+=8)beam(x,12.6,z,x+2,11.2,z+4,.1,white)
 for(let x=-68;x<=-40;x+=4)box(x,12.4,28,.12,.12,72,white)
-box(-54,13.2,28,6,.08,68,white,false,glass)
+box(-54,12.75,28,6,.08,68,white,false,glass)
 // Kiosk counters along the east glazing, after the reference photo's shop rows.
 for(const z of [-2,2,52,60]){
  box(-40,5.6,z,2,1.2,2.4,white,true)
@@ -566,7 +566,7 @@ for(let side of [-1,1]){
  for(let dx of [-.5,.5])beam(x+dx,8.35,z,x+dx,8.7,z,.032,steel)
  }
  box(-54.6,8.74,z,12.2,.26,1.93,white)
- for(let x of [-60,-49])box(x,6.88,z,.15,3.76,.15,steel,true)
+ for(let x of [-61,-49])box(x,6.88,z,.15,3.76,.15,steel,true)
  for(let k=0;k<3;k++){
  let X=-45-k*1.15
  for(let s of [-1,1]){
@@ -836,7 +836,7 @@ for(let z=-6;z<64;z+=3){ if(rand()<.2)continue; for(const [y,p] of [[5.4,1],[7.6
 // Ivy over the platform-side glazing, with gaps.
 for(let z=-6;z<12;z+=1.8){ if(rand()<.35)continue; foliage(-4.2,2+rand()*3,z,1.2,2.4+rand()*1.2,true,2) }
 // Hall trees stand on the 2F floor (y=5) and stay below the canopy; the outside tree stands on the ground.
-tree(-60,5,9,6);tree(-46,5,46,6);tree(-30,0,28,9)
+tree(-62,5,9,6);tree(-46,5,43.3,6);tree(-30,0,28,9)
 tree(-64,5,22,6)
 // Spalled concrete: rubble at the foot of the pillars, with exposed rebar.
 // Resting pieces: a loose piece sits on the highest low solid under its footprint (or the ground, y=0).
