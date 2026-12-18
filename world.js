@@ -93,7 +93,7 @@ const leaves=new T.MeshStandardMaterial({side:T.DoubleSide,alphaTest:.43,color:0
  for(let j=1;j<=18;j++){
  let u=j/18;c.save();c.translate(x+(X-x)*u,y+(Y-y)*u)
  c.rotate((j%2?1:-1)*(.5+rand())+(X-x)/300)
- c.fillStyle=['#83ab43','#426933','#bbd651','#598636','#264e34'][Math.floor(rand()*5)]
+ c.fillStyle=['#5a6b40','#34462c','#6a7449','#44552f','#1f3224'][Math.floor(rand()*5)]
  c.beginPath();c.moveTo(0,0);c.bezierCurveTo(-20,-20,-9,-34,0,-48);c.bezierCurveTo(17,-25,11,-11,0,0);c.fill();c.restore()
  }
  }
@@ -103,7 +103,7 @@ const grass=new T.MeshStandardMaterial({side:T.DoubleSide,alphaTest:.4,roughness
  c.clearRect(0,0,256,256)
  for(let i=0;i<170;i++){
   const x=rand()*256,L=70+rand()*160,lean=(rand()-.5)*70,w=2+rand()*4
-  c.fillStyle=['#6f8f3d','#4d6e2e','#9aab55','#b59a4f','#3d5a28'][Math.floor(rand()*5)]
+  c.fillStyle=['#4f5e3a','#3a4a2c','#66704a','#6e6446','#2b3a24'][Math.floor(rand()*5)]
   c.beginPath();c.moveTo(x-w,256);c.quadraticCurveTo(x+lean*.2,256-L*.5,x+lean,256-L);c.quadraticCurveTo(x+lean*.2+w*.3,256-L*.5,x+w,256);c.fill()
  }
 })})
@@ -116,7 +116,7 @@ const ivy=new T.MeshStandardMaterial({side:T.DoubleSide,alphaTest:.4,roughness:.
  for(let i=0;i<80;i++){
   const y=rand()*512,side=rand()<.5?-1:1,x=128+sin(y*.05)*18+side*(8+rand()*30),r=7+rand()*9
   c.save();c.translate(x,y);c.rotate(side*(.4+rand()*.8))
-  c.fillStyle=['#5f7f35','#3f5f2a','#7d9a45','#8f8a3a'][Math.floor(rand()*4)]
+  c.fillStyle=['#434f30','#2c3d24','#4f5d36','#5a5530'][Math.floor(rand()*4)]
   c.beginPath();c.moveTo(0,0);c.bezierCurveTo(-r,-r*.4,-r,-r*1.3,0,-r*1.2);c.bezierCurveTo(r,-r*1.3,r,-r*.4,0,0);c.fill();c.restore()
  }
 })})
@@ -657,18 +657,18 @@ function reclaimStation(){
   side:T.DoubleSide,alphaTest:.42,roughness:.78,
   map:texture(128,128,c=>{
    const g=c.createLinearGradient(0,0,115,95)
-   g.addColorStop(0,'#779247');g.addColorStop(.55,'#e2efaa');g.addColorStop(1,'#779758')
+   g.addColorStop(0,'#4c5c30');g.addColorStop(.55,'#7d8557');g.addColorStop(1,'#4f5f3a')
    c.fillStyle=g;c.beginPath();c.moveTo(64,17)
    c.quadraticCurveTo(44,-3,13,8);c.lineTo(23,35);c.lineTo(2,55)
    c.quadraticCurveTo(46,57,64,126);c.quadraticCurveTo(81,58,126,55)
    c.lineTo(105,35);c.lineTo(115,8);c.quadraticCurveTo(84,-3,64,17);c.fill()
-   c.strokeStyle='#f1efa3ac';c.lineWidth=2
+   c.strokeStyle='#9a9a70aa';c.lineWidth=2
    for(const [u,v] of [[64,119],[10,54],[118,54],[17,10],[111,10]]){
     c.beginPath();c.moveTo(64,17);c.lineTo(u,v);c.stroke()
    }
   })
  })
- const greens=[0x537b37,0x749641,0x98b646,0x426c34,0x345e2b,0xb1c954]
+ const greens=[0x3d5a2c,0x4f6a36,0x5c6e3e,0x2f4a28,0x2a4426,0x6b7040]
  function trail(path,width,size){
   const steps=Math.ceil(path.getLength()/.115)
   let prev=path.getPoint(0)
