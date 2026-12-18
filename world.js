@@ -737,18 +737,17 @@ function reclaimStation(){
   for(let x of [-3.68,3.68,9.32]){
    const front=z===-3
    if(!front&&rand()<.25)continue
-   garland(new V(x,4.44,z+2.8),new V(x,4.44,z-3.2),.6+rand()*.84,front?21:11,2.9)
-   if(front||rand()<.4)garland(new V(x,3.23,z+2.7),new V(x,3.23,z-1),.3,10,1.94)
+   garland(new V(x,4.44,z+2.8),new V(x,4.44,z-3.2),.6+rand()*.84,4,2.9)
+   if(front||rand()<.4)garland(new V(x,3.23,z+2.7),new V(x,3.23,z-1),.3,4,1.94)
   }
-  if(z===-3||rand()<.58)garland(new V(-3.8,4.51,z),new V(3.8,4.51,z),1.06,17,1.03)
+  if(z===-3||rand()<.58)garland(new V(-3.8,4.51,z),new V(3.8,4.51,z),1.06,4,1.03)
  }
- garland(new V(-7,3.39,-.14),new V(-3.84,3.39,-.14),.33,19,1.08)
- garland(new V(3.84,3.39,-.14),new V(9.17,3.39,-.14),.78,24,2.35)
+ garland(new V(-7,3.39,-.14),new V(-3.84,3.39,-.14),.33,4,1.08)
+ garland(new V(3.84,3.39,-.14),new V(9.17,3.39,-.14),.78,4,2.35)
  for(let i=0;i<9;i++)hang(new V(-6.95+rand()*.64,2.8,-1.51),1+rand()*1.7)
- for(let i=0;i<6;i++)hang(new V(-4.48+rand()*.24,2.8,-1.54),.5+rand()*1.43)
- for(let z=-7;z>-74;z-=18){
-  garland(new V(-4,2.81,z),new V(-4,2.81,z-10),.46,18,1.77)
-  garland(new V(-6.8,2.52,z),new V(-6.8,2.52,z-8),.35,11,1.39)
+  for(let z=-7;z>-74;z-=18){
+  garland(new V(-4,2.81,z),new V(-4,2.81,z-10),.46,4,1.77)
+  garland(new V(-6.8,2.52,z),new V(-6.8,2.52,z-8),.35,4,1.39)
  }
  for(let x=-7;x<14;x+=6)garland(new V(x,4.51,11),new V(x+6,4.51,11),1.07,17,1.17)
  // Runners spread from column bases and along the broken end screen.
