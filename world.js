@@ -430,6 +430,12 @@ tiles(-27,0,28,20,6)
 for(let z of [22,34]){
  incline(-17,z,0,20,5)
 }
+// Piers under each link ramp: the ramp is a wedge with nothing under it, so it floats over the water without these.
+// The ramp rises from y=0 at x=-17 to y=5 at x=-37, so its height at x is (-17-x)/4 (game.js floor()). Piers go down to y=-4, below the water plane (-1.8).
+for(const z of [22,34])for(const x of [-20,-24,-28,-32,-36]){
+ const top=(-17-x)/4-.3
+ box(x,(top-4)/2,z,.9,top+4,.9,0x6f7470)
+}
 tiles(-54,0,28,34,74)
 tiles(-54,5,28,34,74)
 roof(-54,28,36,72,0,15)
