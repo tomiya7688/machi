@@ -188,8 +188,9 @@ function boatUpdate(now){
  if(boat.on)boat.mesh.rotation.set(sin(now*.0013)*.02,boat.auto&&boat.heading!=null?boat.heading:yaw+Math.PI/2,0,'YXZ')
 }
 function move(X,Z){
- const doorDistance=Math.abs((Z+7.1)-9.8*Math.round((Z+7.1)/9.8))
- if(Z<0 && X < -3.71 && X>-4.28 && doorDistance>.65)return
+ let doorNear=1e9
+ for(let c=0;c<4;c++)for(const d of [-5,5])doorNear=Math.min(doorNear,Math.abs(Z-(-12-c*19.6+d)))
+ if(Z<0 && X < -3.71 && X>-4.28 && doorNear>.5)return
  if(Z<0 && X>3.55 && X<9.45)return
  let Y=floor(X,Z)
  // While airborne the 0.25 step limit is skipped; walls still block using the ground height under the target, so a jump cannot pass through them
