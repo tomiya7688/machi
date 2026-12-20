@@ -633,15 +633,19 @@ for(let s of [-1,1]){
  }
  for(let i=0;i<12;i++)foliage(-82+rand()*4,10.4,28+s*21,1.6,1.4)
 }
-for(let j=0;j<300;j++){
+for(let j=0;j<600;j++){
  box(-89.25-j*.5,9.88,28,.48,.24,14,0x996a46)
  if(j%4===0)for(let z of [21,35])box(-89-j*.5,10.59,z,.09,1.18,.09,steel)
 }
+// Sky Deck piers for x -241 to -389 (estimate: link-ramp pier form and 4 m spacing). Two rows at z 22 and 34, from the deck underside (9.76) down to y -4 on the sea bed.
+for(let x=-241;x>=-389;x-=4)for(const z of [22,34])box(x,(9.76-4)/2,z,.9,9.76+4,.9,0x6f7470)
+// Sky Deck piers for x -93 to -237 (same form and spacing as above), so the deck is carried from x -93 to -237 too.
+for(let x=-93;x>=-237;x-=4)for(const z of [22,34])box(x,(9.76-4)/2,z,.9,9.76+4,.9,0x6f7470)
 for(let h of [10.4,10.8,11.2]){
- for(let z of [21,35])box(-164,h,z,150,.06,.06,steel)
- box(-239,h,28,.08,.07,14,steel)
+ for(let z of [21,35])box(-239,h,z,300,.06,.06,steel)
+ box(-389,h,28,.08,.07,14,steel)
 }
-for(let i=0;i<60;i++)foliage(-89-rand()*149,10.4,i%2?21:35,1.3,1.3,false,3)
+for(let i=0;i<60;i++)foliage(-89-rand()*299,10.4,i%2?21:35,1.3,1.3,false,3)
 for(let i of [-1,1]){
  let z=28+i*39
  piece(1,-136,2,z,5,42,5,white,metal,new T.Quaternion().setFromAxisAngle(new V(0,0,1),pi/2))
@@ -984,7 +988,7 @@ for(let i=0,n=0;n<3&&i<40;i++){
  drawStem(pts,0x7f9a4a)
 }
 // Deck and forecourt plants: grass in the gaps of the sky deck and along the seawall.
-for(let i=0;i<120*G;i++)foliage(-89-rand()*149,10.45,14+rand()*28,.9,.9,false,2)
+for(let i=0;i<120*G;i++)foliage(-89-rand()*299,10.45,14+rand()*28,.9,.9,false,2)
 for(let z=-112;z<18;z+=2.2){ for(const x of [-22,24]) foliage(x+rand()*4-2,.12,z,1.1,.9,false,2) }
 reclaimStation()
 // Final check, after every solid exists: a plant instance whose real extent overlaps a solid rising above its lowest point is dropped.
