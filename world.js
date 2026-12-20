@@ -792,7 +792,9 @@ function vine(x,y,z,len,ax=0,az=0,sag=.22){
 // Track bed: ballast, two rails and sleepers. Plants and rubble keep clear of the rails.
 // Gauge 1,067 mm (rail centre spacing 1.067 m), centred on the 6.7 m bed centre. Track bed TRACK unchanged.
 const RAILS=[6.7-.5335,6.7+.5335], TRACK=[3.9,9.1]
-const onTrack=x=>x>TRACK[0]&&x<TRACK[1]
+// Platform 1 track under the train: centre -5.6 (train centre), gauge 1.067 m. Rail top at y -.5, just under the car floor (bottom -.46).
+const TRACK1=[-5.6-.5335,-5.6+.5335]
+const onTrack=x=>(x>TRACK[0]&&x<TRACK[1])||(x>TRACK1[0]-.6&&x<TRACK1[1]+.6)
 const soilRects=[] // [x0,x1,z0,z1] of soil areas: the only places where plant roots may reach below ground
 box(6.5,-.22,-38,5.4,.44,78,0x2e3432)
 soilRects.push([3.8,9.2,-77,1]) // ballast bed: soil, so roots may reach into it
@@ -803,6 +805,9 @@ for(let z=-76;z<=0;z+=.6){box(6.7,.02,z,3.4,.1,.26,0x4a3a2c);solids.push({x0:5,x
 const railSteel=0xa3b8c2,railHead=0xd8e8ee
 for(const rx of RAILS)box(rx,.15,-38,.07,.16,78,railSteel,true)  // rail foot sits on the sleeper top (y=.07)
 for(const rx of RAILS)box(rx,.2325,-38,.03,.005,78,railHead)
+box(-5.7,-1.15,-40,3.4,.8,80,0x2e3432)
+for(const rx of TRACK1){box(rx,-.58,-40,.07,.16,80,railSteel,true);box(rx,-.5,-40,.03,.005,80,railHead)}
+for(let z=-80;z<=0;z+=.6)box(-5.6,-.7,z,2.4,.1,.26,0x4a3a2c)
 // A plant base must not sit inside a solid that rises above it (pillars, sleepers above the base, walls). Plants never pass through solids.
 function clearOfSolids(x,y,z,r){
  return !solids.some(o=>o.y1>y+.02&&o.y0<y+3&&x>o.x0-r&&x<o.x1+r&&z>o.z0-r&&z<o.z1+r)
