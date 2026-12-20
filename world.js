@@ -790,7 +790,8 @@ function vine(x,y,z,len,ax=0,az=0,sag=.22){
  }
 }
 // Track bed: ballast, two rails and sleepers. Plants and rubble keep clear of the rails.
-const RAILS=[5.6,7.8], TRACK=[3.9,9.1]
+// Gauge 1,067 mm (rail centre spacing 1.067 m), centred on the 6.7 m bed centre. Track bed TRACK unchanged.
+const RAILS=[6.7-.5335,6.7+.5335], TRACK=[3.9,9.1]
 const onTrack=x=>x>TRACK[0]&&x<TRACK[1]
 const soilRects=[] // [x0,x1,z0,z1] of soil areas: the only places where plant roots may reach below ground
 box(6.5,-.22,-38,5.4,.44,78,0x2e3432)
