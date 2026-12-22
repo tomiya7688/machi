@@ -84,7 +84,7 @@ const atmo=(()=>{
   for(const key of ['fog','sun','hemi','dist','shaft','rain'])o[key]=prev[key]+(cur[key]-prev[key])*k
   return o
  }
- // rain: 1500 short streaks (0.9 m) in a 40 m x 14 m box that follows the camera x/z (y 0..14 m).
+ // rain: 1500 short streaks (0.9 m) in a 40 m x 40 m box (x and z) that follows the camera x/z (y 0..14 m).
  // Own RNG so the world seed is not advanced.
  const RN=1500,RH=14,RB=20
  let rs=7
