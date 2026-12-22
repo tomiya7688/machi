@@ -42,8 +42,64 @@ const atmo=(()=>{
   const l=new T.PointLight(0xffb868,.45,10,2);l.position.set(...p);scene.add(l)
   return {l,base:.45,p:i*1.7}
  })
+ // weather: a random sequence of 4 states. Each state blends in over 40 s (smoothstep).
+ // Targets are ESTIMATES (tune by screenshot). Palette stays dark and muted.
+ // The sequence is random per page load (Math.random); no save yet. A save system must store
+ // the current state name and its remaining time (curStart, curDur) later.
+ // w: pick weight, lo/hi: duration range in minutes (ESTIMATES). The same state never repeats in a row.
+ const WX=[
+  {name:'薄曇り',w:.35,lo:4,hi:9,fog:.018,sun:1,hemi:1,dist:1,shaft:1,rain:0},
+  {name:'霧',w:.2,lo:3,hi:6,fog:.09,sun:.3,hemi:.7,dist:1,shaft:1,rain:0},
+  {name:'雨',w:.25,lo:3,hi:8,fog:.06,sun:.2,hemi:.65,dist:2.2,shaft:1,rain:1},
+  {name:'雨上がり',w:.2,lo:2,hi:4,fog:.01,sun:1.6,hemi:1.05,dist:1,shaft:2.2,rain:0}
+ ]
+ const MIN=6e4,FADE=4e4
+ const SUN0=sun.intensity
+ const HEMI=scene.children.find(o=>o.isHemisphereLight),HEMI0=HEMI.intensity
+ const WD=water.material.uniforms.distortionScale,WD0=WD?WD.value:0
+ let forced=null
+ function smooth(x){x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)}
+ function byName(n){return WX.find(s=>s.name===n)}
+ function dur(s){return (s.lo+(s.hi-s.lo)*Math.random())*MIN}
+ // next state: weighted random, excluding the previous state (so no immediate repeat)
+ function pickNext(prevName){
+  const p=byName(prevName)
+  let tot=0
+  for(const s of WX)if(s!==p)tot+=s.w
+  let r=Math.random()*tot
+  for(const s of WX){
+   if(s===p)continue
+   r-=s.w
+   if(r<0)return s.name
+  }
+  return WX.find(s=>s!==p).name
+ }
+ let cur=WX[0],prev=WX[3],curStart=0,curDur=dur(cur)
+ function weather(now){
+  if(forced){cur=prev=forced;curStart=now-FADE;curDur=dur(cur);return forced}
+  while(now>=curStart+curDur){
+   curStart+=curDur;prev=cur;cur=byName(pickNext(cur.name));curDur=dur(cur)
+  }
+  const k=smooth((now-curStart)/FADE),o={}
+  for(const key of ['fog','sun','hemi','dist','shaft','rain'])o[key]=prev[key]+(cur[key]-prev[key])*k
+  return o
+ }
+ // rain: 1500 short streaks (0.9 m) in a 40 m x 14 m box that follows the camera x/z (y 0..14 m).
+ // Own RNG so the world seed is not advanced.
+ const RN=1500,RH=14,RB=20
+ let rs=7
+ const rr=()=>((rs=(Math.imul(1664525,rs)+1013904223)>>>0)/4294967296)
+ const rx=new Float32Array(RN),rz=new Float32Array(RN),ry=new Float32Array(RN),rp=new Float32Array(RN*6)
+ for(let i=0;i<RN;i++){rx[i]=(rr()*2-1)*RB;rz[i]=(rr()*2-1)*RB;ry[i]=rr()*RH}
+ const rainGeo=new T.BufferGeometry()
+ rainGeo.setAttribute('position',new T.BufferAttribute(rp,3))
+ const rainMat=new T.LineBasicMaterial({color:0x9fb3b8,transparent:true,opacity:0,depthWrite:false,fog:true})
+ const rain=new T.LineSegments(rainGeo,rainMat);rain.frustumCulled=false;scene.add(rain)
+ let lastT=null
  return {update(now,cam){
   const t=now*.001
+  const w=weather(now)
+  const dtS=lastT==null?0:Math.min(.1,(now-lastT)*.001);lastT=now
   dust.position.copy(cam.position)
   const a=geo.attributes.position.array
   for(let i=0;i<N;i++){
@@ -54,7 +110,27 @@ const atmo=(()=>{
   }
   geo.attributes.position.needsUpdate=true
   dustMat.opacity=.3+.06*sin(t*.4)
-  for(const s of shafts)s.m.material.opacity=s.op*(.75+.25*sin(t*s.s+s.p))
+  for(const s of shafts)s.m.material.opacity=s.op*(.75+.25*sin(t*s.s+s.p))*w.shaft
   for(const o of lamps)o.l.intensity=o.base*(.95+.03*sin(t*.7+o.p))
- }}
+  scene.fog.density=w.fog
+  sun.intensity=SUN0*w.sun
+  HEMI.intensity=HEMI0*w.hemi
+  if(WD)WD.value=WD0*w.dist
+  // rain is hidden inside the station hall. ESTIMATE of the hall in world x/z (not measured): x -40..10, z -20..40
+  const p=cam.position,inHall=p.x>-40&&p.x<10&&p.z>-20&&p.z<40
+  rain.position.set(p.x,0,p.z)
+  for(let i=0;i<RN;i++){
+   ry[i]-=9*dtS;if(ry[i]<0)ry[i]+=RH
+   const j=i*6
+   rp[j]=rx[i];rp[j+1]=ry[i];rp[j+2]=rz[i]
+   rp[j+3]=rx[i];rp[j+4]=ry[i]-.9;rp[j+5]=rz[i]
+  }
+  rainGeo.attributes.position.needsUpdate=true
+  rainMat.opacity=.6*w.rain*(inHall?0:1)
+ },
+ // SCREENSHOTS ONLY: pins one weather state by name ('薄曇り','霧','雨','雨上がり'); null resumes the random sequence
+ forceWeather(name){forced=WX.find(s=>s.name===name)||null},
+ // TEST ONLY: returns the next state name after prevName (used by the shoot script to check the sequence rules)
+ pickNext
+}
 })()
