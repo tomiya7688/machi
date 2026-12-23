@@ -84,17 +84,19 @@ function crackPlant(c){
  }
 }
 for(const c of cracks){ if(rand()<.5)continue; crackPlant(c) }
-// Stems out of the concourse floor cracks: they angle diagonally around walls and rubble.
-for(let i=0,n=0;n<3&&i<40;i++){
- const start=new V(-68+rand()*26,0,-2+rand()*58)
- if(!stemClear(start,.012))continue
- n++
- const pts=growStem(start,new V((rand()-.5)*.9,1,(rand()-.5)*.9),1.2,9,.1)
- drawStem(pts,0x7f9a4a)
+// Deck and forecourt tufts: each one stands in a drawn dark crack with a small rubble stone at its base, never on bare concrete.
+for(let i=0;i<120*G;i++){
+ const x=-89-rand()*299, z=14+rand()*28
+ box(x,10.455,z,.08,.012,.5,0x2b302d)
+ box(x+.18,10.45+.03,z+.1,.12,.06,.1,0x8a8670)
+ foliage(x,10.45,z,.9,.9,false,2)
 }
-// Deck and forecourt plants: grass in the gaps of the sky deck and along the seawall.
-for(let i=0;i<120*G;i++)foliage(-89-rand()*299,10.45,14+rand()*28,.9,.9,false,2)
-for(let z=-112;z<18;z+=2.2){ for(const x of [-22,24]) foliage(x+rand()*4-2,.12,z,1.1,.9,false,2) }
+for(let z=-112;z<18;z+=2.2){ for(const x of [-22,24]){
+ const fx=x+rand()*4-2
+ box(fx,.125,z,.08,.012,.5,0x2b302d)
+ box(fx+.18,.12+.03,z+.1,.12,.06,.1,0x8a8670)
+ foliage(fx,.12,z,1.1,.9,false,2)
+}}
 reclaimStation()
 // Final check, after every solid exists: a plant instance whose real extent overlaps a solid rising above its lowest point is dropped.
 // The extent is the shape's bounding box transformed by the instance matrix (conservative AABB of the 8 corners).
