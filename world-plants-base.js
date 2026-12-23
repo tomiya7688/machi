@@ -58,14 +58,31 @@ function tree(x,y,z,h){
  beam(x,y+.58,z,x+sin(i)*1.2,y,z+cos(i)*1.2,.14,0x524132)
  }
 }
-// A vine hangs from an anchor on a real edge: it sags under gravity and its tip falls, so it never floats.
-function vine(x,y,z,len,ax=0,az=0,sag=.22){
- const n=Math.max(2,Math.ceil(len/.5))
+// Hanging curtain: a dark, muted leaf mass that fills each card. Its own PRNG, so the world rand() sequence is not advanced.
+let vineSeed=7351
+const vineRand=()=>{vineSeed=(Math.imul(1103515245,vineSeed)+12345)>>>0;return vineSeed/4294967296}
+const vineMat=new T.MeshStandardMaterial({side:T.DoubleSide,alphaTest:.35,roughness:.9,color:0xc2c9b4,map:texture(256,256,c=>{
+ c.clearRect(0,0,256,256)
+ const cols=['#262f20','#303c29','#3b4832','#465539','#1f2819']
+ for(let i=0;i<230;i++){
+  const x=14+vineRand()*228,y=14+vineRand()*228,r=9+vineRand()*24
+  c.save();c.translate(x,y);c.rotate(vineRand()*pi*2)
+  c.fillStyle=cols[Math.floor(vineRand()*cols.length)]
+  c.beginPath();c.moveTo(0,0);c.bezierCurveTo(-r,-r*.4,-r,-r*1.3,0,-r*1.2);c.bezierCurveTo(r,-r*1.3,r,-r*.4,0,0);c.fill();c.restore()
+ }
+})})
+// A vine hangs from an anchor on a real edge as a curtain: one wide card every 0.5 m, so the cards overlap into a mass.
+// It sags under gravity and its tip falls, so it never floats. The lower end stays above y=2.4 (card bottom) so people can walk under.
+// rand() use is unchanged: 2 calls per card, one card per 0.5 m of length, as the old ivy strand.
+function vineCurtain(x,y,z,len,ax=0,az=0,sag=.22){
+ const n=Math.max(2,Math.ceil(len/.5)), L=Math.min(len,Math.max(.5,y-3))
  for(let i=0;i<n;i++){
-  const t=i/n,o=sag*t*t
-  foliage(x+ax*o,y-i*len/n,z+az*o,.5,.55,true,1)
+  const t=i/n,o=sag*t*t, px=x+ax*o, py=y-i*L/n, pz=z+az*o
+  if(!plantClear(px,py,pz,1.8,1.1))continue
+  piece(2,px,py,pz,1.8,1.1,1,0xffffff,vineMat,new T.Quaternion().setFromEuler(new T.Euler(rand()*.9-.45,(i%3-1)*.35+rand()*.6,pi,'YXZ')))
  }
 }
+function vine(x,y,z,len,ax=0,az=0,sag=.22){ vineCurtain(x,y,z,len,ax,az,sag) }
 function roof(cx,cz,w,d,y,h){
  for(let z=cz-d/2;z<=cz+d/2;z+=6){
  box(cx,y+h,z,w,.27,.27,steel)
