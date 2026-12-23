@@ -142,7 +142,7 @@ cabin.position.set(-.25,.55,0);hull.castShadow=cabin.castShadow=true
 boat.mesh.add(hull,cabin)
 // Hull bottom 0.1 m above the water plane (WATER_Y in world.js), so the boat floats
 boat.mesh.position.set(boat.x,WATER_Y+.1,boat.z);scene.add(boat.mesh)
-function onWater(X,Z){ return Math.abs(X+90)<340&&Math.abs(Z)<330&&floor(X,Z)===undefined&&!walls.some(([a,b,c,d,lo,hi])=>X>a&&X<b&&Z>c&&Z<d&&lo<WATER_Y+1.2&&hi>WATER_Y) }
+function onWater(X,Z){ return Math.abs(X+90)<340&&Math.abs(Z)<330&&floor(X,Z)===undefined&&!walls.some(([a,b,c,d,lo,hi])=>X>a&&X<b&&Z>c&&Z<d&&lo<waterY+1.2&&hi>waterY) }
 function dockHint(){
  if(!boat.on){ for(const d of DOCKS) if(Math.hypot(x-d.land[0],z-d.land[1])<2.4&&floor(x,z)===0)return '乗る' }
  else for(const d of DOCKS) if(Math.hypot(boat.x-d.water[0],boat.z-d.water[1])<2.6)return boat.auto?'渡航中':'降りる（Qで対岸へ）'
@@ -172,7 +172,7 @@ function sailStep(dt){
  else { boat.x+=dx/d*sp; boat.z+=dz/d*sp; boat.heading=Math.atan2(-dz,dx) }
 }
 function boatStep(f,r,dt){
- if(boat.auto){ sailStep(dt); x=boat.x;z=boat.z;y=WATER_Y+.4;airborne=false;vx=vz=0; return }
+ if(boat.auto){ sailStep(dt); x=boat.x;z=boat.z;y=waterY+.4;airborne=false;vx=vz=0; return }
  const m=Math.hypot(f,r)
  if(m>0){
   const dx=(r*cos(yaw)-f*sin(yaw))/m, dz=(-f*cos(yaw)-r*sin(yaw))/m, sp=2.6*Math.min(1,m)*dt
@@ -181,10 +181,10 @@ function boatStep(f,r,dt){
   else if(onWater(X,boat.z))boat.x=X
   else if(onWater(boat.x,Z))boat.z=Z
  }
- x=boat.x;z=boat.z;y=WATER_Y+.4;airborne=false;vx=vz=0
+ x=boat.x;z=boat.z;y=waterY+.4;airborne=false;vx=vz=0
 }
 function boatUpdate(now){
- boat.mesh.position.set(boat.x,WATER_Y+.1+sin(now*.0017)*.025,boat.z)
+ boat.mesh.position.set(boat.x,waterY+.1+sin(now*.0017)*.025,boat.z)
  if(boat.on)boat.mesh.rotation.set(sin(now*.0013)*.02,boat.auto&&boat.heading!=null?boat.heading:yaw+Math.PI/2,0,'YXZ')
 }
 function move(X,Z){
@@ -199,6 +199,7 @@ function move(X,Z){
  x=X;z=Z;if(!airborne)y=Y
 }
 function locationName(){
+ if(boat.on)return '海上（船上）'
  if(x<-71&&y<7)return (z<28?'国内線':'国際線')+(y<2.5?'・手荷物受取所':'・搭乗待合室')
  if(x<-71&&y>9&&Math.abs(z-28)>5)return z<28?'レンガ通り':'ちょうちん横丁'
  if(x<-89)return 'スカイデッキ'
@@ -231,6 +232,8 @@ function guide(){
 let last=performance.now()
 function loop(now){
  const dt=Math.min(.1,(now-last)*.001);last=now
+ // Tide: move the water surface and shoreline foam to the current tide height (game time from the page clock)
+ waterY=tideY(performance.now()/1000);water.position.y=waterY;for(const f of foams)f.position.y=waterY+.02
  if(modal.open){clear();jumpQ=false;vx=vz=0;if(document.pointerLockElement)document.exitPointerLock();requestAnimationFrame(loop);return}
  const key=k=>Number(keys.has(k))
  yaw+=(key('ArrowLeft')-key('ArrowRight'))*dt*1.9
