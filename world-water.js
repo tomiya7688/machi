@@ -14,7 +14,14 @@ const TIDE_PERIOD=1800,TIDE_AMP=1.325
 let waterY=WATER_Y // current water height; updated every frame in game.js
 function tideY(sec){return WATER_Y+TIDE_AMP*cos(2*pi*sec/TIDE_PERIOD)}
 water.rotation.x=-pi/2;water.position.set(-90,WATER_Y,0);scene.add(water)
-// Pale shoreline foam along the quay edge at the water line.
-const foamM=new T.MeshBasicMaterial({color:0xcfd9d0,transparent:true,opacity:.5,depthWrite:false})
+// Narrow, subtle shoreline foam (0.35 m) on the water side of each quay edge in QUAY (world-quay.js).
+// The strips are moved every frame by game.js (foams[] y = waterY + .02).
+const foamM=new T.MeshBasicMaterial({color:0xb8c6c0,transparent:true,opacity:.28,depthWrite:false})
 const foams=[]
-for(const [x,w] of [[-5.5,3],[6.4,5.2]]){const f=new T.Mesh(new T.PlaneGeometry(w,89),foamM);f.rotation.x=-pi/2;f.position.set(x,WATER_Y+.02,-32.5);scene.add(f);foams.push(f)}
+for(const [a,p,lo,hi,side] of QUAY){
+ const len=hi-lo,c=(lo+hi)/2,off=-side*.175 // water lies on the opposite side of the land
+ const f=new T.Mesh(a==='x'?new T.PlaneGeometry(.35,len):new T.PlaneGeometry(len,.35),foamM)
+ f.rotation.x=-pi/2
+ if(a==='x')f.position.set(p+off,WATER_Y+.02,c);else f.position.set(c,WATER_Y+.02,p+off)
+ scene.add(f);foams.push(f)
+}
