@@ -59,42 +59,10 @@ for(let z=-76;z<0;z+=1.6){
  if(rand()<.35)continue
  const x=rand()<.5?9.5+rand()*1.6:2.3+rand()*1.3
  if(onTrack(x))continue
- const shrub=rand()<.2
- box(x,.05,z+.4,.9,.1,.9,0x4a3a26) // soil mound under the clump (0 to 0.1 m): the root base grows out of soil, not concrete
- soilRects.push([x-.45,x+.45,z+.4-.45,z+.4+.45])
+ cracks.push([x-.09,x+.09,z-.3,z+1.1,0]) // the clump grows from a crack in the platform, not from bare concrete
  for(let k=0;k<3;k++){const q=rand()*6.283,r=.5+rand()*.2,sx=x+Math.cos(q)*r,sz=z+.4+Math.sin(q)*r,w=.25+rand()*.1,d=.22+rand()*.1 // 3 stones on the floor (bottom y=0); larger and lighter than before so they read against the grey floor; draws kept fixed so other plants do not shift
-  if(!onTrack(sx))box(sx,.06,sz,w,.12,d,0x8a8670)}
- foliage(x,.02,z+rand()*.8,shrub?.9+rand()*.4:.45+rand()*.3,shrub?1.1+rand()*.5:.55+rand()*.4,false,2)
+  if(!onTrack(sx))box(sx,.03,sz,w*.6,.06,d*.6,0x77756a)}
 }
-// A plant defined from its root: the root starts at the bottom of a crack channel and stays inside it (6 cm deep, estimate).
-// The stem grows up from the root collar at the floor, and the foliage sits at the stem tip. Nothing is removed afterwards.
-const CRACK_DEPTH=.06
-function crackPlant(c){
- const inCh=(x,z)=>x>c[0]+.02&&x<c[1]-.02&&z>c[2]+.02&&z<c[3]-.02
- const ax=(c[0]+c[1])/2+(rand()-.5)*(c[1]-c[0])*.5, az=c[2]+.2+rand()*(c[3]-c[2]-.4)
- if(!inCh(ax,az)||onTrack(ax)||!clearOfSolids(ax,0,az,.1))return
- const pts=growStem(new V(ax,0,az),new V((rand()-.5)*.6,1,(rand()-.5)*.6),.6,6,.05,.012)
- if(pts.length<4||pts.some(p=>onTrack(p.x)))return // stem never reaches the track bed
- drawStem(pts,0x7f9a4a)
- const top=pts[pts.length-1]
- foliage(top.x,top.y,top.z,.6,.7,false,2)
- for(let k=0;k<3;k++){ // rootlets: down the channel, tips clamped inside it
-  const tx=Math.min(c[1]-.02,Math.max(c[0]+.02,ax+(rand()-.5)*.08)), tz=Math.min(c[3]-.02,Math.max(c[2]+.02,az+(rand()-.5)*.3))
-  beam(ax,-.01,az,tx,-CRACK_DEPTH,tz,.012,0x5a4c35)
- }
-}
-for(const c of cracks){ if(rand()<.5)continue; crackPlant(c) }
-// Stems out of the concourse floor cracks: they angle diagonally around walls and rubble.
-for(let i=0,n=0;n<3&&i<40;i++){
- const start=new V(-68+rand()*26,0,-2+rand()*58)
- if(!stemClear(start,.012))continue
- n++
- const pts=growStem(start,new V((rand()-.5)*.9,1,(rand()-.5)*.9),1.2,9,.1)
- drawStem(pts,0x7f9a4a)
-}
-// Deck and forecourt plants: grass in the gaps of the sky deck and along the seawall.
-for(let i=0;i<120*G;i++)foliage(-89-rand()*299,10.45,14+rand()*28,.9,.9,false,2)
-for(let z=-112;z<18;z+=2.2){ for(const x of [-22,24]) foliage(x+rand()*4-2,.12,z,1.1,.9,false,2) }
 reclaimStation()
 // Final check, after every solid exists: a plant instance whose real extent overlaps a solid rising above its lowest point is dropped.
 // The extent is the shape's bounding box transformed by the instance matrix (conservative AABB of the 8 corners).

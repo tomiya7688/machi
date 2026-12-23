@@ -58,17 +58,19 @@ function tree(x,y,z,h){
  beam(x,y+.58,z,x+sin(i)*1.2,y,z+cos(i)*1.2,.14,0x524132)
  }
 }
-// A vine hangs from an anchor on a real edge: it sags under gravity and its tip falls, so it never floats.
-function vine(x,y,z,len,ax=0,az=0,sag=.22){
- const n=Math.max(2,Math.ceil(len/.5))
- for(let i=0;i<n;i++){
-  const t=i/n,o=sag*t*t
-  foliage(x+ax*o,y-i*len/n,z+az*o,.5,.55,true,1)
- }
-}
+// Hanging vines are recorded as runs along real edges [ax,az,bx,bz,yTop,maxDrop,gap]; world-floor.js builds the curtains once every floor exists.
+const vineRuns=[]
+function vineRun(ax,az,bx,bz,y,drop,gap=0){ vineRuns.push([ax,az,bx,bz,y,drop,gap]) }
 function roof(cx,cz,w,d,y,h){
+ for(const x of [cx-w/2,cx+w/2])vineRun(x,cz-d/2,x,cz+d/2,y+h+.1,4.6,.16)
+ for(const z of [cz-d/2,cz+d/2])vineRun(cx-w/2,z,cx+w/2,z,y+h+.1,3.8,.16)
  for(let z=cz-d/2;z<=cz+d/2;z+=6){
+ // Rows on the roof edges already get the full-length edge run above, so their per-bay runs are skipped.
+ const edgeRow=Math.abs(z-(cz-d/2))<.01||Math.abs(z-(cz+d/2))<.01
+ // A curtain covers the bays a..b, centred in them (.3 m in from each bay end), and never passes the roof edge.
+ const bayVine=(a,b)=>{if(!edgeRow)vineRun(a+.3,z,Math.min(b,cx+w/2)-.3,z,y+h+.05,3.2)}
  box(cx,y+h,z,w,.27,.27,steel)
+ let run=null
  for(let x=cx-w/2;x<cx+w/2;x+=3){
  beam(x,y+h,z,x+1.5,y+h-.85,z,.106,white)
  beam(x+1.5,y+h-.85,z,x+3,y+h,z,.106,white)
@@ -77,8 +79,9 @@ function roof(cx,cz,w,d,y,h){
  if(bay<.22){}
  else if(bay<.5)box(x+1.5,y+h+.2,z+3,2.98,.1,5.94,white)
  else if(bay<.78)box(x+1.5,y+h+.2,z+3,2.94,.06,5.9,white,false,glass)
- if(rand()<.36)vine(x,y+h-.9,z,3+rand()*2.5)
+ if(rand()<.36){if(run===null)run=x}else if(run!==null){bayVine(run,x);run=null}
  }
+ if(run!==null)bayVine(run,cx+w/2)
  box(cx,y+h-.87,z,w,.1,.12,white)
  for(let x of [cx-w/2,cx+w/2]){
  if(cx===-54&&x===-72||cx===-54&&z>=16&&z<=40||cx===-80&&z>=19&&z<=37||cx===0&&x<0&&z>=18&&z<=38)continue

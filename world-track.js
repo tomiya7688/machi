@@ -39,4 +39,8 @@ function groundAt(X,Z){
 function overgrow(x0,x1,z0,z1,y,n,s=1){
  for(let i=0;i<n*G;i++){ const x=x0+rand()*(x1-x0); if(onTrack(x)&&rand()<.97)continue; const z=z0+rand()*(z1-z0); const sz=s*(.6+rand()*1.2); if(!clearOfSolids(x,y,z,.3*sz))continue; foliage(x,y,z,sz,s*(.5+rand()*.9),false,2) }
 }
-overgrow(-70,-40,-4,60,.3,600)   // concourse floor, ground level
+// Concourse floor cracks, pushed onto the shared `cracks` list (world-platform.js) and drawn by world-floor.js.
+for(let i=0;i<40;i++){
+ const w=.05+rand()*.15,l=1+rand()*2.2,x=-68+rand()*26,z=-2+rand()*58
+ cracks.push([x-w/2,x+w/2,z-l/2,z+l/2,0])
+}
