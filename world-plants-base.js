@@ -58,38 +58,15 @@ function tree(x,y,z,h){
  beam(x,y+.58,z,x+sin(i)*1.2,y,z+cos(i)*1.2,.14,0x524132)
  }
 }
-// Hanging curtain: a dark, muted leaf mass that fills each card. Its own PRNG, so the world rand() sequence is not advanced.
-let vineSeed=7351
-const vineRand=()=>{vineSeed=(Math.imul(1103515245,vineSeed)+12345)>>>0;return vineSeed/4294967296}
-const vineMat=new T.MeshStandardMaterial({side:T.DoubleSide,alphaTest:.35,roughness:.9,color:0xc2c9b4,map:texture(256,256,c=>{
- c.clearRect(0,0,256,256)
- const cols=['#262f20','#303c29','#3b4832','#465539','#1f2819']
- for(let i=0;i<230;i++){
-  const x=14+vineRand()*228,y=14+vineRand()*228,r=9+vineRand()*24
-  c.save();c.translate(x,y);c.rotate(vineRand()*pi*2)
-  c.fillStyle=cols[Math.floor(vineRand()*cols.length)]
-  c.beginPath();c.moveTo(0,0);c.bezierCurveTo(-r,-r*.4,-r,-r*1.3,0,-r*1.2);c.bezierCurveTo(r,-r*1.3,r,-r*.4,0,0);c.fill();c.restore()
- }
-})})
-// A vine hangs from an anchor on a real edge as a curtain: one wide card every 0.5 m, so the cards overlap into a mass.
-// It sags under gravity and its tip falls, so it never floats. The lower end stays above y=2.4 (card bottom) so people can walk under.
-// rand() use is unchanged: 2 calls per card, one card per 0.5 m of length, as the old ivy strand.
-// Each strand has its own card width (1.6-2.3 m), so neighbouring strands 1.25-1.6 m apart overlap sideways into one curtain.
-// Cards step 0.4-0.55 m down and each is nudged sideways by up to 0.15 m, so the edge is ragged rather than a grid of stickers.
-// Jitter comes from vineRand, so the world rand() sequence is unchanged.
-function vineCurtain(x,y,z,len,ax=0,az=0,sag=.22){
- const w=1.6+vineRand()*.7, step=.4+vineRand()*.15
- const n=Math.max(2,Math.ceil(len/step)), L=Math.min(len,Math.max(.5,y-3))
- for(let i=0;i<n;i++){
-  const t=i/n,o=sag*t*t, px=x+ax*o+(vineRand()-.5)*.3, py=y-i*L/n, pz=z+az*o
-  if(!plantClear(px,py,pz,w,1.1))continue
-  piece(2,px,py,pz,w,1.1,1,0xffffff,vineMat,new T.Quaternion().setFromEuler(new T.Euler(rand()*.9-.45,(i%3-1)*.35+rand()*.6,pi,'YXZ')))
- }
-}
-function vine(x,y,z,len,ax=0,az=0,sag=.22){ vineCurtain(x,y,z,len,ax,az,sag) }
+// Hanging vines are recorded as runs along real edges [ax,az,bx,bz,yTop,maxDrop,gap]; world-floor.js builds the curtains once every floor exists.
+const vineRuns=[]
+function vineRun(ax,az,bx,bz,y,drop,gap=0){ vineRuns.push([ax,az,bx,bz,y,drop,gap]) }
 function roof(cx,cz,w,d,y,h){
+ for(const x of [cx-w/2,cx+w/2])vineRun(x,cz-d/2,x,cz+d/2,y+h+.1,4.6,.16)
+ for(const z of [cz-d/2,cz+d/2])vineRun(cx-w/2,z,cx+w/2,z,y+h+.1,3.8,.16)
  for(let z=cz-d/2;z<=cz+d/2;z+=6){
  box(cx,y+h,z,w,.27,.27,steel)
+ let run=null
  for(let x=cx-w/2;x<cx+w/2;x+=3){
  beam(x,y+h,z,x+1.5,y+h-.85,z,.106,white)
  beam(x+1.5,y+h-.85,z,x+3,y+h,z,.106,white)
@@ -98,8 +75,9 @@ function roof(cx,cz,w,d,y,h){
  if(bay<.22){}
  else if(bay<.5)box(x+1.5,y+h+.2,z+3,2.98,.1,5.94,white)
  else if(bay<.78)box(x+1.5,y+h+.2,z+3,2.94,.06,5.9,white,false,glass)
- if(rand()<.36)vine(x,y+h-.9,z,3+rand()*2.5)
+ if(rand()<.36){if(run===null)run=x-1}else if(run!==null){vineRun(run,z,x-1.5,z,y+h+.05,3.2);run=null}
  }
+ if(run!==null)vineRun(run,z,cx+w/2,z,y+h+.05,3.2)
  box(cx,y+h-.87,z,w,.1,.12,white)
  for(let x of [cx-w/2,cx+w/2]){
  if(cx===-54&&x===-72||cx===-54&&z>=16&&z<=40||cx===-80&&z>=19&&z<=37||cx===0&&x<0&&z>=18&&z<=38)continue

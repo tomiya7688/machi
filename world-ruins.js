@@ -1,7 +1,7 @@
 // Ivy over the arrival-hall glazing, broken into sections where the vines have fallen away.
-for(let z=-2;z<62;z+=1.6){ if(rand()<.3)continue; vine(-63.6,13.4,z,4+rand()*4) }
+vineRun(-63.6,-2,-63.6,62,13.4,8,.22)
 // Vine curtains draping from the platform canopy edges, as on the elevated structures in the references.
-for(let z=-76;z<10;z+=1.3){ if(rand()<.12)continue; vine(-9.1,6.1,z,2.5+rand()*3.5); vine(15.1,6.1,z,2.5+rand()*3.5) }
+vineRun(-9.1,-76,-9.1,10,6.1,5,.08);vineRun(15.1,-76,15.1,10,6.1,5,.08)
 // Dense plant mass over the arrival-hall glazing: foliage forms the wall, not thin strands.
 // Clumps rise from the 2F floor (y=5.2) and thin out with height, as growth under gravity does.
 for(let z=-6;z<64;z+=3){ if(rand()<.2)continue; for(const [y,p] of [[5.4,1],[7.6,.7],[9.8,.4]]) if(rand()<p) foliage(-63.3,y+rand()*.4,z+rand()*1.5,2.6,2.4,false,3) }
