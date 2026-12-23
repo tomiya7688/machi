@@ -1,13 +1,21 @@
 // Floor cracks as surface strips [x0,x1,z0,z1]. The crack is a flat box; roots may grow only inside its footprint (see crackPlant). The 6 cm root depth is an estimate.
 const cracks=[]
+// Moss on paving: low rounded blobs (cylinders scaled to a flat ellipse), not flat boxes. Plain material; the colour is per instance.
+const mossMat=new T.MeshStandardMaterial({roughness:.95,color:0xffffff})
 function tiles(x,y,z,w,d,col=0xbbc1b7){
  box(x,y-.45,z,w,.85,d,steel)
  for(let i=0;i<w;i+=2)for(let j=0;j<d;j+=2)
  {
   const cx=x-w/2+i+1,cz=z-d/2+j+1
-  box(cx,y-.04,cz,1.986,.08,1.986,rand()<.075?0x909b86:col)
-  // Moss: 2-3 irregular flecks on the tile top (not whole tiles). Offsets keep each fleck inside the tile (half width 0.99).
-  if(rand()<.14)for(let k=2+Math.floor(rand()*2);k>0;k--)box(cx+(rand()-.5)*.9,y+.006,cz+(rand()-.5)*.9,.25+rand()*.6,.01,.2+rand()*.5,0x66774c)
+  box(cx,y-.04,cz,1.986,.08,1.986,col)
+  // Moss masses on about 1 tile in 7: a clump of 6-9 small irregular lumps (3-5 cm thick) scattered in a loose cluster. The ragged outline and the overlapping lumps avoid a single flat disc. Cluster centre and lump extents stay inside the tile (half width 0.99).
+  if(rand()<.14){
+   const mx=cx+(rand()-.5)*.9,mz=cz+(rand()-.5)*.9
+   for(let k=6+Math.floor(rand()*4);k>0;k--){
+    const a=rand()*6.283,d=rand()*.3,r=.05+rand()*.08,h=.025+rand()*.02
+    piece(1,mx+Math.cos(a)*d,y+h*.5,mz+Math.sin(a)*d,r*2,h,r*2*(.7+rand()*.6),rand()<.6?0x4a5a3a:0x5f6f4a,mossMat,new T.Quaternion().setFromEuler(new T.Euler(0,rand()*pi,0)))
+   }
+  }
   // Hairline dark cracks in the paving (about 6% of tiles), and moss flecks on the tile top.
   if(rand()<.06){const px=cx+rand()*1.6-.8,pz=cz+rand()*1.6-.8,cw=.05+rand()*.2,cl=1+rand()*2;box(px,y+.005,pz,cw,.012,cl,0x2b302d);cracks.push([px-cw/2,px+cw/2,pz-cl/2,pz+cl/2])}
  }

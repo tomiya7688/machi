@@ -74,12 +74,16 @@ const vineMat=new T.MeshStandardMaterial({side:T.DoubleSide,alphaTest:.35,roughn
 // A vine hangs from an anchor on a real edge as a curtain: one wide card every 0.5 m, so the cards overlap into a mass.
 // It sags under gravity and its tip falls, so it never floats. The lower end stays above y=2.4 (card bottom) so people can walk under.
 // rand() use is unchanged: 2 calls per card, one card per 0.5 m of length, as the old ivy strand.
+// Each strand has its own card width (1.6-2.3 m), so neighbouring strands 1.25-1.6 m apart overlap sideways into one curtain.
+// Cards step 0.4-0.55 m down and each is nudged sideways by up to 0.15 m, so the edge is ragged rather than a grid of stickers.
+// Jitter comes from vineRand, so the world rand() sequence is unchanged.
 function vineCurtain(x,y,z,len,ax=0,az=0,sag=.22){
- const n=Math.max(2,Math.ceil(len/.5)), L=Math.min(len,Math.max(.5,y-3))
+ const w=1.6+vineRand()*.7, step=.4+vineRand()*.15
+ const n=Math.max(2,Math.ceil(len/step)), L=Math.min(len,Math.max(.5,y-3))
  for(let i=0;i<n;i++){
-  const t=i/n,o=sag*t*t, px=x+ax*o, py=y-i*L/n, pz=z+az*o
-  if(!plantClear(px,py,pz,1.8,1.1))continue
-  piece(2,px,py,pz,1.8,1.1,1,0xffffff,vineMat,new T.Quaternion().setFromEuler(new T.Euler(rand()*.9-.45,(i%3-1)*.35+rand()*.6,pi,'YXZ')))
+  const t=i/n,o=sag*t*t, px=x+ax*o+(vineRand()-.5)*.3, py=y-i*L/n, pz=z+az*o
+  if(!plantClear(px,py,pz,w,1.1))continue
+  piece(2,px,py,pz,w,1.1,1,0xffffff,vineMat,new T.Quaternion().setFromEuler(new T.Euler(rand()*.9-.45,(i%3-1)*.35+rand()*.6,pi,'YXZ')))
  }
 }
 function vine(x,y,z,len,ax=0,az=0,sag=.22){ vineCurtain(x,y,z,len,ax,az,sag) }
