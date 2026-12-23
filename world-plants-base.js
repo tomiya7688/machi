@@ -65,6 +65,10 @@ function roof(cx,cz,w,d,y,h){
  for(const x of [cx-w/2,cx+w/2])vineRun(x,cz-d/2,x,cz+d/2,y+h+.1,4.6,.16)
  for(const z of [cz-d/2,cz+d/2])vineRun(cx-w/2,z,cx+w/2,z,y+h+.1,3.8,.16)
  for(let z=cz-d/2;z<=cz+d/2;z+=6){
+ // Rows on the roof edges already get the full-length edge run above, so their per-bay runs are skipped.
+ const edgeRow=Math.abs(z-(cz-d/2))<.01||Math.abs(z-(cz+d/2))<.01
+ // A curtain covers the bays a..b, centred in them (.3 m in from each bay end), and never passes the roof edge.
+ const bayVine=(a,b)=>{if(!edgeRow)vineRun(a+.3,z,Math.min(b,cx+w/2)-.3,z,y+h+.05,3.2)}
  box(cx,y+h,z,w,.27,.27,steel)
  let run=null
  for(let x=cx-w/2;x<cx+w/2;x+=3){
@@ -75,9 +79,9 @@ function roof(cx,cz,w,d,y,h){
  if(bay<.22){}
  else if(bay<.5)box(x+1.5,y+h+.2,z+3,2.98,.1,5.94,white)
  else if(bay<.78)box(x+1.5,y+h+.2,z+3,2.94,.06,5.9,white,false,glass)
- if(rand()<.36){if(run===null)run=x-1}else if(run!==null){vineRun(run,z,x-1.5,z,y+h+.05,3.2);run=null}
+ if(rand()<.36){if(run===null)run=x}else if(run!==null){bayVine(run,x);run=null}
  }
- if(run!==null)vineRun(run,z,cx+w/2,z,y+h+.05,3.2)
+ if(run!==null)bayVine(run,cx+w/2)
  box(cx,y+h-.87,z,w,.1,.12,white)
  for(let x of [cx-w/2,cx+w/2]){
  if(cx===-54&&x===-72||cx===-54&&z>=16&&z<=40||cx===-80&&z>=19&&z<=37||cx===0&&x<0&&z>=18&&z<=38)continue

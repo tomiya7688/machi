@@ -98,7 +98,7 @@ function reclaimStation(){
  }
  for(let i=0;i<6;i++)hang(new V(-6.96+rand()*.33,3.29,-.11),1.4+rand()*1.76)
 }
-// Floor plants are placed by crackPlant (world-roots.js) only, inside drawn cracks.
+// Floor plants are placed by the rail-side loop in world-roots.js, each rooted in a crack that world-floor.js draws.
 // Ivy along the pillars of the platform roof.
 for(let z=-74;z<0;z+=4){
  for(const x of [-3.2,3.2]) foliage(x,3.2+rand()*.6,z+rand()*2,1.1,2.2,true,2)

@@ -221,6 +221,7 @@ vineRuns.forEach(([ax,az,bx,bz,y,drop,gap],run)=>{
  }
 })
 moss.build(new T.MeshStandardMaterial({map:mossMap,color:0xb4bba0,roughness:1,transparent:true,alphaTest:.06,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2}),false,true)
+// Up-normals on purpose: the curtains take the flat-top light, which keeps them muted and even against the grey mist (same as moss).
 vines.build(new T.MeshStandardMaterial({map:vineMap,color:0xc4cbb6,roughness:.9,alphaTest:.4,side:T.DoubleSide}),true,true)
 const tuftMat=new T.MeshStandardMaterial({vertexColors:true,color:0xc8cdb8,roughness:.9,side:T.DoubleSide})
 for(const [key,list] of tufts){
