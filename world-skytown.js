@@ -57,6 +57,7 @@ for(let i=0;i<62;i++){
  for(let x of [-22,24]){
  box(x,-2.23,z,6,3.94,3,steel) // top stays at -.26, bottom at -4.2 (below the -3.125 low water)
  foliage(x,1,z,6,4)
+  cracks.push([x-.1+(x<0?1.5:-1.5),x+.1+(x<0?1.5:-1.5),z-1.4,z+1.4,-.26]);floors.push([x-3,x+3,z-1.5,z+1.5,-.26])
  if(i%5===0)tree(x,-.26,z,7+rand()*8) // trunk seated on the block top
  }
 }
