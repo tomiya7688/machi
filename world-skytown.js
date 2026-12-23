@@ -47,7 +47,7 @@ for(let i of [-1,1]){
  box(-154,5,z,6,7,.46,blue)
  for(let j=-14;j<14;j++)box(-136+j,2.6,z-i*2.38,.44,.51,.24,dark)
 }
-piece(1,-106,14,-25,5,30,5,white)
+piece(1,-106,12.4,-25,5,33.2,5,white) // column extended down to -4.2 (top kept at 29)
 piece(1,-106,29,-25,10,4,10,dark)
 piece(1,-106,31,-25,11,.4,11,white)
 for(let i=0;i<70;i++)foliage(rand()*32-16,.5,rand()*6+35,1.4,1.6)
@@ -55,15 +55,20 @@ for(let i=0;i<70;i++)foliage(rand()*32-16,.5,rand()*6+35,1.4,1.6)
 for(let i=0;i<62;i++){
  let z=-112+rand()*130
  for(let x of [-22,24]){
- box(x,-.76,z,6,1,3,steel)
+ box(x,-2.23,z,6,3.94,3,steel) // top stays at -.26, bottom at -4.2 (below the -3.125 low water)
  foliage(x,1,z,6,4)
- if(i%5===0)tree(x,0,z,7+rand()*8)
+ if(i%5===0)tree(x,-.26,z,7+rand()*8) // trunk seated on the block top
  }
 }
 for(let i=0;i<24;i++){
- let x=-50+rand()*100
- box(x,1,-110,6,rand()*13,5,steel)
+ let x=-50+rand()*100,h=rand()*13
+ let top=1+h/2,b=Math.min(top-h,-4.2) // keep the top; extend the bottom down to -4.2 when it is higher
+ box(x,(top+b)/2,-110,6,top-b,5,steel)
 }
 // Fallen debris slabs from the collapsed forecourt canopy, half-sunk in the shallows.
-for(let i=0;i<6;i++)box(-30+i*11+rand()*4,-1.1+rand()*.4,-100-rand()*8,5,.5,3,steel)
+for(let i=0;i<6;i++){
+ let x=-30+i*11+rand()*4,y=-1.1+rand()*.4,z=-100-rand()*8
+ box(x,y,z,5,.5,3,steel)
+ box(x,(y-.25-4.2)/2,z,5,y+3.95,3,steel) // base from the slab bottom down to -4.2, not solid
+}
 for(let i=0;i<16;i++)foliage(-7.6+rand()*2.6,.05,-2-rand()*22,1,.74)
