@@ -104,11 +104,47 @@ for(let i=0;i<16;i++){
  box(-54,4.41,z,33,.11,.27,aluminium)
  for(let x of [-59,-49,-39])box(x,4.33,z,2.4,.05,.32,white)
 }
-// Arrival hall canopy: a white steel lattice and a glazed skylight band, as in the reference photo (Commons, CC BY 3.0).
-for(let z=-6;z<64;z+=4)box(-54,12.6,z,30,.22,.22,white)
-for(let x=-68;x<=-40;x+=4)for(let z=-6;z<64;z+=8)beam(x,12.6,z,x+2,11.2,z+4,.1,white)
-for(let x=-68;x<=-40;x+=4)box(x,12.4,28,.12,.12,72,white)
-box(-54,12.75,28,6,.08,68,white,false,glass)
+// Arrival hall canopy, ruined and dark. Design: inv/t1_design.md (sections 0 and 8). All sizes are estimates (推定) unless noted.
+// Iron is a dark, muted grey-blue, so the canopy reads as old steel under a grey sky.
+const canopyIron=0x59696e
+// Local hash for this block. It does not use rand(), so the shared rand() sequence stays the same for the objects built after it.
+const cnH=(a,b=0)=>{const v=Math.sin(a*91.7+b*47.3+5.9)*43758.5453;return v-Math.floor(v)}
+// A plant mass rooted on the surface at y: leaf cards only, in dark muted tones. Cards are not rand()-based.
+// mass() lives in world-t1-gates.js, which loads later, so this is a local copy with the same card layout.
+const CANOPY_TONES=[0xffffff,0xc4cbc0,0x9ea99c,0x7f8b80]
+function canopyMass(x,y,z,r,h){
+ if(!plantClear(x,y,z,r,h))return
+ const id=Math.round(x*7.3+z*13.1), n=Math.round(6+r*r*8+h*3)
+ for(let i=0;i<n;i++){
+  const a=i*2.399+id*.37, t=cnH(id,i), q=Math.sqrt(cnH(i,id+5))*r*(1-t*.55), s=.34+cnH(i+3,id)*.34
+  piece(2,x+cos(a)*q,y+.12+t*h,z+sin(a)*q,s*1.25,s,1,CANOPY_TONES[(id+i)%4],leaves,new T.Quaternion().setFromEuler(new T.Euler(cnH(id+i,2)*1.6-.8,a+cnH(i,8),0,'YXZ')))
+ }
+}
+// Lattice rafters along z, across x -69..-39 (30 m wide, estimate), 4 m pitch.
+for(let z=-6;z<64;z+=4)box(-54,12.6,z,30,.22,.22,canopyIron)
+// Diagonal braces in 8 m bays. Some bays have lost their brace (ruined): cnH < .3 leaves the bay open.
+for(let x=-68;x<=-40;x+=4)for(let z=-6;z<64;z+=8){if(cnH(x,z)<.3)continue;beam(x,12.6,z,x+2,11.2,z+4,.1,canopyIron)}
+// Purlins along z at 12.4 (estimate).
+for(let x=-68;x<=-40;x+=4)box(x,12.4,28,.12,.12,72,canopyIron)
+// Skylight band in four pieces (estimate: 6 m wide). The gaps are torn panels, where light and plants come in.
+for(const [a,b] of [[-6,3],[9,21],[33,40],[52,62]])box(-54,12.75,(a+b)/2,6,.08,b-a,white,false,glass)
+// Steel columns from the hall floor (y 5) up to the rafters (y 12.4): 0.5 m square (estimate). One column at x -42, z 30 is cut short, top y 9.6 (estimate).
+// Not plant solids: a solid here would change plantClear() for the later foliage() calls and so the shared rand() sequence.
+// They block the player through walls[] only, as the info-screen posts do.
+for(const x of [-66,-42])for(const z of [-3,13,30,47]){
+ const top=x===-42&&z===30?9.6:12.4
+ box(x,(5+top)/2,z,.5,top-5,.5,canopyIron)
+ walls.push([x-.25,x+.25,z-.25,z+.25,5,top])
+}
+// Plants rooted on surfaces: on the hall floor at cracks by the columns, and on the rafters over the torn panels (estimates).
+canopyMass(-63.6,5,13,.9,1.1)
+canopyMass(-43.5,5,-3,.8,1)
+canopyMass(-54,12.71,6,.8,1.6)
+canopyMass(-61,12.71,34,.9,1.4)
+canopyMass(-46,12.71,54,1,1.8)
+// Vine curtains hanging from the canopy edges, top y 12.5, drop about 3 m (estimate), in segments so some edges are bare.
+for(const [z0,z1] of [[-6,14],[30,50]])vineRun(-68.8,z0,-68.8,z1,12.5,3.2,.3)
+for(const [z0,z1] of [[-6,6],[22,40],[50,62]])vineRun(-39.2,z0,-39.2,z1,12.5,3,.3)
 // Kiosk counters along the east glazing, after the reference photo's shop rows.
 for(const z of [-2,2,52,60]){
  box(-40,5.6,z,2,1.2,2.4,white,true)
