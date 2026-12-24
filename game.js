@@ -280,6 +280,8 @@ if(x<-89&&Math.abs(z-28)<6.65&&y>7)return 'スカイデッキ'
 if(x<-71&&x>=-89&&y>9&&Math.abs(z-28)>5)return z<28?'レンガ通り':'ちょうちん横丁'
  if(y>7)return 'スカイタウン'
  if(x<-37)return y>3?'第１ターミナル・出発':'第１ターミナル・到着'
+ // Airport island (the apron, hotels and Terminal 2 are south of the plaza, z beyond about 60 m; plaza tiles end near z 42).
+ if(z>60)return '空港島'
  if(z>14)return 'アクセスプラザ'
  if(z>8)return '改札口'
  if(z<-3&&x<-4)return 'ミュースカイ車内'

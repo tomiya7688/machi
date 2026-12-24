@@ -56,7 +56,7 @@ const BLD_FLOOR_H=3.4 // storey height used when a height is an estimate (推定
 const bldHash=(a,b=0)=>{const s=Math.sin(a*127.1+b*311.7+17.3)*43758.5453;return s-Math.floor(s)}
 const bldMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.93,metalness:.04,side:T.DoubleSide})
 const bldP=[],bldC=[]
-const BLD_COL={found:0x343b39,wall:0x5a605c,band:0x474e4b,window:0x1b2427,roof:0x3a4240,light:0x3f6a66,mass:0x3d4c3e,vine:0x394637,vineDeep:0x2f3b2f}
+const BLD_COL={found:0x343b39,wall:0x5a605c,band:0x474e4b,window:0x1b2427,roof:0x3a4240,light:0x3f6a66,mass:0x3d4c3e}
 function bldTri(a,b,c,col,jit=0){
  const k=1+(jit-.5)*.16, C=new T.Color(col).multiplyScalar(k)
  bldP.push(...a,...b,...c)
@@ -102,6 +102,79 @@ function bldMass(cx,y,cz,r,h,seed,col){
  const eq=[[cx+r*j(4),y+h*.4,cz],[cx,y+h*.45,cz+r*j(5)],[cx-r*j(6),y+h*.35,cz],[cx,y+h*.4,cz-r*j(7)]]
  for(let i=0;i<4;i++){const e0=eq[i],e1=eq[(i+1)%4];bldTri(top,e0,e1,col,bldHash(seed+10+i));bldTri(bot,e1,e0,col,bldHash(seed+20+i))}
 }
+// Overgrowth: plant masses over the roof, leaf clumps on the broken wall tops, and trees rising through the open roof holes.
+// Every piece rests on a real surface (roof plane, wall top, light panel). They add no solids, so boat channels stay clear.
+// Own xorshift RNG, seeded per building, so the shared rand() sequence is not changed.
+const OVG_COL={leaf:0x323c2f,leafB:0x2b3528,leafC:0x3a4236,trunk:0x2f2b27}
+function ovgRng(seed){let s=(seed>>>0)||2463534242;return()=>{s=(s^(s<<13))>>>0;s=(s^(s>>>17))>>>0;s=(s^(s<<5))>>>0;return s/4294967296}}
+// True when (x,z) is inside the polygon p and at least `inset` metres from its edges.
+function ovgInside(p,x,z,inset){
+ let inside=false
+ for(let i=0,j=p.length-1;i<p.length;j=i++){
+  const xi=p[i][0],zi=p[i][1],xj=p[j][0],zj=p[j][1]
+  if((zi>z)!==(zj>z)&&x<(xj-xi)*(z-zi)/(zj-zi)+xi)inside=!inside
+ }
+ if(!inside)return false
+ for(let i=0;i<p.length;i++){
+  const a=p[i],c=p[(i+1)%p.length]
+  const dx=c[0]-a[0],dz=c[1]-a[1],L2=dx*dx+dz*dz||1
+  const t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/L2))
+  const ex=a[0]+dx*t-x,ez=a[1]+dz*t-z
+  if(ex*ex+ez*ez<inset*inset)return false
+ }
+ return true
+}
+// Four-sided trunk from y0 up to y1, tapering a little toward the top. Rooted at y0.
+function ovgTrunk(x,y0,z,y1,r,col){
+ const d=[[1,0],[0,1],[-1,0],[0,-1]]
+ for(let i=0;i<4;i++){
+  const a=d[i],c=d[(i+1)%4]
+  bldQuad([x+a[0]*r,y0,z+a[1]*r],[x+c[0]*r,y0,z+c[1]*r],[x+c[0]*r*.7,y1,z+c[1]*r*.7],[x+a[0]*r*.7,y1,z+a[1]*r*.7],col,bldHash(x*3.1+i,z+y1))
+ }
+}
+function ovgBuild(b,bi,p,tops,ears){
+ const rng=ovgRng(bi*7919+12345)
+ const xs=p.map(v=>v[0]),zs=p.map(v=>v[1])
+ const x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs)
+ let area=0
+ for(let i=0;i<p.length;i++){const j=(i+1)%p.length;area+=p[i][0]*p[j][1]-p[j][0]*p[i][1]}
+ area=Math.abs(area)/2
+ const opens=[]
+ ears.forEach(([ia,ib,ic],ti)=>{if(bldHash(bi*17+ti,5)<.22)opens.push([p[ia],p[ib],p[ic]])})
+ // Roof cover: masses on a loose grid (about 25 cells at most), each kept inside the outline and off the open holes.
+ const step=Math.max(4,Math.sqrt(area/25))
+ const cols=[OVG_COL.leaf,OVG_COL.leafB,OVG_COL.leafC]
+ for(let x=x0+step/2;x<x1;x+=step)for(let z=z0+step/2;z<z1;z+=step){
+  const px=x+(rng()-.5)*step*.6, pz=z+(rng()-.5)*step*.6
+  const r=Math.min(6,step*(.6+.3*rng()))
+  if(!ovgInside(p,px,pz,r*.5))continue
+  if(opens.some(tri=>bldInTri([px,pz],tri[0],tri[1],tri[2])))continue
+  bldMass(px,b.h,pz,r,1+1.1*rng(),Math.floor(rng()*1e6),cols[Math.floor(rng()*3)])
+ }
+ // Ledges: on each broken wall top, a few leaf clumps sit on the cut line (base at the wall top, no air under them).
+ const sg=bldSign(p)
+ for(let i=0;i<p.length;i++){
+  if(tops[i]>b.h-.1||rng()<.35)continue
+  const a=p[i],c=p[(i+1)%p.length]
+  const L=Math.hypot(c[0]-a[0],c[1]-a[1]); if(L<.5)continue
+  const n=Math.max(1,Math.round(L/4))
+  for(let k=0;k<n;k++){
+   const t=(k+.5)/n+(rng()-.5)*.1
+   const r=.9+rng()*.9
+   bldMass(a[0]+(c[0]-a[0])*t,tops[i],a[1]+(c[1]-a[1])*t,r,.9+rng()*.8,Math.floor(rng()*1e6),OVG_COL.leafB)
+  }
+ }
+ // Trees: about 80% of the open holes have a trunk rising from the light panel (y b.h-.6) through the gap, with a crown above the roof.
+ for(const tri of opens){
+  if(rng()<.2)continue
+  const cx=(tri[0][0]+tri[1][0]+tri[2][0])/3,cz=(tri[0][1]+tri[1][1]+tri[2][1])/3
+  const tr=.12+rng()*.08
+  if(!ovgInside(tri,cx,cz,tr+.05))continue
+  const H=2.5+rng()*2
+  ovgTrunk(cx,b.h-.6,cz,b.h+H,tr,OVG_COL.trunk)
+  bldMass(cx,b.h+H-.4,cz,1.8+rng()*1.2,1.6+rng()*1,Math.floor(rng()*1e6),OVG_COL.leaf)
+ }
+}
 // Existing geometry as it was before this module ran. Buildings added here are not tested against each other (their outlines are disjoint).
 const BLD_BASE_SOLIDS=solids.slice(),BLD_BASE_WALLS=walls.slice()
 // The check against the existing geometry: returns a reason when the building's bounding box overlaps something already built.
@@ -114,8 +187,63 @@ function bldClashes(x0,x1,z0,z1,y0,y1){
  if(typeof acParts!=='undefined'&&acParts.some(o=>o.x0<x1&&o.x1>x0&&o.z0<z1&&o.z1>z0&&o.y0<y1&&o.y1>y0))return 'aircraft'
  return null
 }
+// Leaf curtains on the walls: the same technique as the wing growth in world-aircraft.js (leaf cards from one leaf-cluster
+// texture, alpha cut-out, both windings), in a darker, greyer green. Own PRNG (bdLeafRng), so rand() and the other seeded streams
+// keep their sequences. Card size grows with distance from the station (cards in view far away must still read as leaves).
+let bdLeafRng=(()=>{let s=8807;return()=>{s=(Math.imul(1664525,s)+1013904223)>>>0;return s/4294967296}})()
+const bdLeafR=(a,b)=>a+(b-a)*bdLeafRng()
+const bdLeafMap=texture(256,256,c=>{
+ c.clearRect(0,0,256,256)
+ const cols=['#1c2820','#223023','#29362a','#18221b','#2e3a2d','#33403a']
+ c.strokeStyle='#262a20';c.lineWidth=3
+ for(let i=0;i<9;i++){const a=i*.7+bdLeafRng();c.beginPath();c.moveTo(128,128);c.quadraticCurveTo(128+Math.cos(a+.5)*50,128+Math.sin(a+.5)*50,128+Math.cos(a)*100,128+Math.sin(a)*100);c.stroke()}
+ for(let i=0;i<230;i++){
+  const a=bdLeafRng()*6.283,d=Math.pow(bdLeafRng(),.65)*108,r=9+bdLeafRng()*9
+  c.save();c.translate(128+Math.cos(a)*d,128+Math.sin(a)*d);c.rotate(bdLeafRng()*6.283);c.fillStyle=cols[Math.floor(bdLeafRng()*cols.length)]
+  c.beginPath();c.moveTo(0,r*.6);c.bezierCurveTo(-r*1.1,r*.3,-r,-r*.9,0,-r*.4);c.bezierCurveTo(r,-r*.9,r*1.1,r*.3,0,r*.6);c.fill();c.restore()
+ }
+})
+// Lambert, not Standard: the cards are very dark, so the warm sun's specular (not tinted by the leaf colour) turned them tan.
+const bdLeafMat=new T.MeshLambertMaterial({map:bdLeafMap,alphaTest:.4,vertexColors:true})
+const bdLeafCards={pos:[],nor:[],uv:[],col:[]}
+let bdLeafCount=0
+// One card: centre c, size w x h, facing yaw, lean tilt; k = brightness.
+function bdCard(c,w,h,yaw,tilt,k){
+ const q=new T.Quaternion().setFromEuler(new T.Euler(tilt,yaw,bdLeafR(-.5,.5),'YXZ'))
+ const R=new V(w/2,0,0).applyQuaternion(q),U=new V(0,h/2,0).applyQuaternion(q)
+ const P=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>[c[0]+R.x*i+U.x*j,c[1]+R.y*i+U.y*j,c[2]+R.z*i+U.z*j])
+ const UV=[[0,0],[1,0],[1,1],[0,1]]
+ const N=new V(bdLeafR(-.3,.3),.8,bdLeafR(-.3,.3)).normalize()
+ for(const i of [0,1,2,0,2,3,0,2,1,0,3,2]){bdLeafCards.pos.push(...P[i]);bdLeafCards.uv.push(...UV[i]);bdLeafCards.nor.push(N.x,N.y,N.z);bdLeafCards.col.push(k*.62,k*bdLeafR(.96,1.04),k*.9)}
+ bdLeafCount++
+}
+// Card size for a building (metres): 2.1 m near the station, larger with distance (about 2.6 times at 500 m from the station, estimate).
+function bdLeafSize(p){
+ const cx=p.reduce((s,v)=>s+v[0],0)/p.length, cz=p.reduce((s,v)=>s+v[1],0)/p.length
+ return 2.1*Math.min(2.6,1+Math.hypot(cx,cz)/300)
+}
+// A curtain along the edge a..c (length L, outward normal nx,nz) hanging from height top: columns of cards, spaced about 0.85 card
+// widths apart, narrowing toward the hem. Each column starts on the ledge itself and each card overlaps the one above by about half,
+// so no clump floats. Cards face roughly out of the wall (edge-on cards would leave gaps). Each column hangs a different depth
+// (3.5 to 9.5 m, estimate). key seeds the depth; the cards use bdLeafRng. The hem stops at -0.4 m (the sea bed is -4.2 m).
+function bdLeafCurtain(a,c,L,nx,nz,top,sz,key){
+ const cols=Math.max(1,Math.round(L/(sz*.85)))
+ const face=Math.atan2(nx,nz)
+ for(let j=0;j<cols;j++){
+  const t=(j+.5)/cols+bdLeafR(-.2,.2)/cols
+  const off=.35+sz*.15*bldHash(key,j+40)
+  const D=3.5+6*bldHash(key,j)
+  for(let d=0;d<D;d+=sz*.5){
+   const y=top-d
+   if(y<-.4)break
+   const f=d/D, s=sz*bdLeafR(.95,1.15)*(1-.2*f)
+   const o=Math.min(off,.15+d*.5) // drapes from the wall top outward
+   bdCard([a[0]+(c[0]-a[0])*t+nx*o+bdLeafR(-.12,.12),y,a[1]+(c[1]-a[1])*t+nz*o+bdLeafR(-.12,.12)],s,s*1.1,face+bdLeafR(-.8,.8),bdLeafR(-.3,.3),1.7-.5*f+bdLeafR(-.15,.15))
+  }
+ }
+}
 function bldBuild(b,bi){
- const p=bldClean(b.p), n=p.length, sg=bldSign(p)
+ const p=bldClean(b.p), n=p.length, sg=bldSign(p), bdSz=bdLeafSize(p)
  const xs=p.map(v=>v[0]), zs=p.map(v=>v[1])
  const x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs)
  const clash=bldClashes(x0,x1,z0,z1,BLD_FOUND_Y,b.h)
@@ -153,22 +281,8 @@ function bldBuild(b,bi){
     bldQuad(P(t0,yb,.04),P(t1,yb,.04),P(t1,yt,.04),P(t0,yt,.04),BLD_COL.window,bldHash(bi+k,f+i))
    }
   }
-  // Vine curtain: hangs from the top of this edge, continuous along the edge, two layers (the outer one is thicker).
-  if(bldHash(bi*13+i,4)<.6){
-   const segs=Math.max(2,Math.round(L/1.5))
-   const drop=[]
-   for(let s=0;s<=segs;s++){drop.push(3.5+6*bldHash(bi*13+i,20+s))}
-   for(let layer=0;layer<2;layer++){
-    const off=.3+layer*.45, col=layer?BLD_COL.vineDeep:BLD_COL.vine, k=layer?.55:1
-    for(let s=0;s<segs;s++){
-     const t0=s/segs,t1=(s+1)/segs
-     const yt0=top-.2,yt1=top-.2
-     const d0=drop[s]*k,d1=drop[s+1]*k
-     const bot0=Math.max(-.6,yt0-d0),bot1=Math.max(-.6,yt1-d1)
-     bldQuad(P(t0,yt0,off),P(t1,yt1,off),P(t1,bot1,off),P(t0,bot0,off),col,bldHash(bi+s,layer+i))
-    }
-   }
-  }
+  // Leaf curtain: leaf cards hanging from the top of this edge, just outside the wall (see bdLeafCurtain). No flat sheet.
+  if(bldHash(bi*13+i,4)<.85)bdLeafCurtain(a,c,L,nx,nz,top,bdSz,bi*13+i)
  }
  // Roof: triangles of the outline. About 22% of them are open (the hole shows the light panel below), and some carry leaf masses.
  const ears=bldEars(p)
@@ -188,6 +302,7 @@ function bldBuild(b,bi){
    bldMass(cx,b.h,cz,r,1+1.2*bldHash(bi+ti,9),bi*50+ti,BLD_COL.mass)
   }
  }
+ ovgBuild(b,bi,p,tops,ears)
  // Solids and boat walls: each edge is cut into pieces of at most BLD_EDGE_PIECE metres, and each piece gets its own axis-aligned box
  // (thickened by .29 m, as world-tower.js does), from the sea bed up to the full height. A diagonal edge then blocks only a thin strip
  // of water, not the whole bounding rectangle of the edge.
@@ -214,5 +329,8 @@ function bldBuild(b,bi){
  const mesh=new T.Mesh(geo,bldMat)
  mesh.castShadow=true;mesh.receiveShadow=true
  scene.add(mesh)
- console.info('buildings: built',built,'of',BLD_DATA.length,'triangles',bldP.length/9)
+ const lg=new T.BufferGeometry()
+ for(const [k,a,n] of [['pos','position',3],['nor','normal',3],['uv','uv',2],['col','color',3]])lg.setAttribute(a,new T.Float32BufferAttribute(bdLeafCards[k],n))
+ const lm=new T.Mesh(lg,bdLeafMat);lm.castShadow=true;lm.receiveShadow=true;scene.add(lm)
+ console.info('buildings: built',built,'of',BLD_DATA.length,'triangles',bldP.length/9,'leaf cards',bdLeafCount,'leaf triangles',bdLeafCount*4)
 }
