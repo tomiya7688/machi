@@ -55,8 +55,10 @@ const patina=texture(512,512,(c,w)=>{
 const metal=new T.MeshStandardMaterial({map:patina,roughness:.74,metalness:.13})
 const glass=new T.MeshStandardMaterial({transparent:true,opacity:.23,color:0x80c7ce,depthWrite:false})
 const shapes=[new T.BoxGeometry(),new T.CylinderGeometry(.5,.5,1,10),new T.PlaneGeometry()]
+const cylLow=shapes.push(new T.CylinderGeometry(.5,.5,1,6))-1 // 6-sided cylinder for thin pieces (under 30 cm across). Estimate: about 2 px or less on screen; 24 instead of 40 triangles each.
 const batches=new Map(),dummy=new T.Object3D(),walls=[],solids=[]  // every solid box, for plant and object physics (full AABB)
 function piece(k,x,y,z,w,h,d,color,mat=metal,rot=null){
+ if(k===1&&Math.max(w,d)<.3)k=cylLow
  const key=mat.id+'-'+k+'-'+Math.floor(x/32)+'-'+Math.floor(z/32)
  if(!batches.has(key))batches.set(key,{k,mat,items:[]})
  dummy.position.set(x,y,z);dummy.scale.set(w,h,d);dummy.rotation.set(0,0,0)
@@ -84,3 +86,18 @@ function sign(x,y,z,w,h,text,sub,angle=0,bg='#103c58'){
  a.position.set(x,y,z);a.rotation.y=angle;a.scale.set(w,h,1);scene.add(a)
 }
 const white=0xd7ddda,steel=0x688085,dark=0x263e45,yellow=0xffc749
+// Distance culling per cell. A cell whose nearest point is past the fog cut-off is hidden for that render call.
+// At the cut-off the fog factor is about 0.992, so the cell would show as the fog colour anyway. Applies to the main pass and to the water reflection pass (both call renderer.render on the same scene).
+const cullable=[],_render=renderer.render.bind(renderer),_d=new V()
+function cullBy(o){
+ const s=o.isInstancedMesh?(o.computeBoundingSphere(),o.boundingSphere):(o.geometry.computeBoundingSphere(),o.geometry.boundingSphere)
+ if(s)cullable.push([o,s.center.clone(),s.radius])
+ return o
+}
+renderer.render=(s,c,...rest)=>{
+ if(s===scene&&cullable.length){
+  const cut=2.2/Math.max(scene.fog.density,1e-4)
+  for(const [o,p,r] of cullable)o.visible=_d.copy(c.position).distanceTo(p)-r<cut
+ }
+ return _render(s,c,...rest)
+}
