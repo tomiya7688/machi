@@ -93,7 +93,7 @@ const atmo=(()=>{
  for(let i=0;i<RN;i++){rx[i]=(rr()*2-1)*RB;rz[i]=(rr()*2-1)*RB;ry[i]=rr()*RH}
  const rainGeo=new T.BufferGeometry()
  rainGeo.setAttribute('position',new T.BufferAttribute(rp,3))
- const rainMat=new T.LineBasicMaterial({color:0x9fb3b8,transparent:true,opacity:0,depthWrite:false,fog:true})
+ const rainMat=new T.LineBasicMaterial({color:0x6a7b82,transparent:true,opacity:0,depthWrite:false,fog:true})
  const rain=new T.LineSegments(rainGeo,rainMat);rain.frustumCulled=false;scene.add(rain)
  let lastT=null
  return {update(now,cam){

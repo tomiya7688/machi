@@ -27,8 +27,15 @@ for(let s of [-1,1]){
  }
  for(let i=0;i<12;i++)foliage(-82+rand()*4,10.4,28+s*21,1.6,1.4)
 }
+// Weathered planks: grey-brown with per-board dirt variation (fixed hash of j, no rand()).
+const plankTone=j=>{
+ const v=Math.sin(j*12.9898+3.1)*43758.5453,f=v-Math.floor(v)
+ return (Math.round(0x44+f*0x12)<<16)|(Math.round(0x40+f*0x10)<<8)|Math.round(0x3a+f*0x0c)
+}
+// Dark underlay just under the boards, so the gaps between planks show dark instead of bright sea or sky.
+box(-238.75,9.7,28,300,.12,14,0x2e2a25)
 for(let j=0;j<600;j++){
- box(-89.25-j*.5,9.88,28,.48,.24,14,0x996a46)
+ box(-89.25-j*.5,9.88,28,.48,.24,14,plankTone(j))
  if(j%4===0)for(let z of [21,35])box(-89-j*.5,10.59,z,.09,1.18,.09,steel)
 }
 // Sky Deck piers for x -241 to -389 (estimate: link-ramp pier form and 4 m spacing). Two rows at z 22 and 34, from the deck underside (9.76) down to y -4 on the sea bed.
@@ -46,6 +53,9 @@ for(let i of [-1,1]){
  box(-136,2,z,9,.5,39,white)
  box(-154,5,z,6,7,.46,blue)
  for(let j=-14;j<14;j++)box(-136+j,2.6,z-i*2.38,.44,.51,.24,dark)
+ // Piers under the elevated girder (estimate: 6 m spacing, centres x -154..-118). Girder underside is y -0.5 (cylinder radius 2.5 at y 2).
+ // Each pier is a cap just under the girder (y -1.05..-0.45) on a shaft down to y -4.2. Not solid.
+ for(let x=-118;x>=-154;x-=6){box(x,-.75,z,2.4,.6,2.4,0x6f7470);box(x,-2.625,z,.9,3.15,.9,0x6f7470)}
 }
 piece(1,-106,12.4,-25,5,33.2,5,white) // column extended down to -4.2 (top kept at 29)
 piece(1,-106,29,-25,10,4,10,dark)
