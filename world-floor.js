@@ -5,7 +5,7 @@
 let seed=9127
 const R=()=>{seed=(Math.imul(1103515245,seed)+12345)>>>0;return seed/4294967296}
 const between=(a,b)=>a+R()*(b-a)
-const onFloor=(x,z,y,m=0)=>floors.some(f=>Math.abs(f[4]-y)<.01&&x>f[0]+m&&x<f[1]-m&&z>f[2]+m&&z<f[3]-m)
+const onFloor=(x,z,y,m=0)=>!(Math.abs(y-5)<.01&&inArrivalHole(x,z,m))&&floors.some(f=>Math.abs(f[4]-y)<.01&&x>f[0]+m&&x<f[1]-m&&z>f[2]+m&&z<f[3]-m)
 const onBed=(x,z,y)=>y>-.1&&y<3&&z<1&&onTrack(x)
 const blocked=(x,y,z,r=.02)=>solids.some(o=>o.y1>y+.03&&o.y0<y+.3&&x>o.x0-r&&x<o.x1+r&&z>o.z0-r&&z<o.z1+r)
 // Triangles collected per 32 m chunk, so off-screen chunks are culled.
