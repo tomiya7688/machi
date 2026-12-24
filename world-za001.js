@@ -21,12 +21,12 @@ const ZA_STAGE_D=5 // stage depth out from the wall (estimate)
 const ZA_CX=80, ZA_CZ=490
 acAirframe(ZA_CZ,ZA_CX,.9)
 acMergeAll()
-// Landing gear is solid for the player and for plants: one box per wheel pair (estimate, about 1.6 m square, 0 to 1.3 m high).
+// Landing gear is solid for the player and for plants: one box per wheel pair or bogie (AC_GEAR, 0 to 1.3 m high).
 {
- const gx=ZA_CX+28.36-5, mx=ZA_CX+28.36-30
- for(const [x,z] of [[gx,ZA_CZ],[mx,ZA_CZ-2.6],[mx,ZA_CZ+2.6]]){
-  walls.push([x-.8,x+.8,z-.8,z+.8,0,1.3])
-  solids.push({x0:x-.8,x1:x+.8,y0:0,y1:1.3,z0:z-.8,z1:z+.8})
+ for(const [u,v] of AC_GEAR){
+  const x=ZA_CX+28.36-u,z=ZA_CZ+v,hx=u>10?1.4:.6,hz=u>10?.95:.65
+  walls.push([x-hx,x+hx,z-hz,z+hz,0,1.3])
+  solids.push({x0:x-hx,x1:x+hx,y0:0,y1:1.3,z0:z-hz,z1:z+hz})
  }
 }
 
