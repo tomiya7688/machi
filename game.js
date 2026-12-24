@@ -243,8 +243,8 @@ function locationName(){
  if(ladder)return '岸壁のはしご'
  if(boat.on)return '海上（船上）'
  if(x<-71&&y<7)return (z<28?'国内線':'国際線')+(y<2.5?'・手荷物受取所':'・搭乗待合室')
- if(x<-71&&y>9&&Math.abs(z-28)>5)return z<28?'レンガ通り':'ちょうちん横丁'
  if(x<-89)return 'スカイデッキ'
+ if(x<-71&&y>9&&Math.abs(z-28)>5)return z<28?'レンガ通り':'ちょうちん横丁'
  if(y>7)return 'スカイタウン'
  if(x<-37)return y>3?'第１ターミナル・出発':'第１ターミナル・到着'
  if(z>14)return 'アクセスプラザ'
