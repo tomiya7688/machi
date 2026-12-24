@@ -47,18 +47,6 @@ for(let h of [10.4,10.8,11.2]){
  box(-389,h,28,.08,.07,14,steel)
 }
 for(let i=0;i<60;i++)foliage(-89-rand()*299,10.4,i%2?21:35,1.3,1.3,false,3)
-for(let i of [-1,1]){
- let z=28+i*39
- piece(1,-136,2,z,5,42,5,white,metal,new T.Quaternion().setFromAxisAngle(new V(0,0,1),pi/2))
- box(-136,2,z,9,.5,39,white)
- box(-154,5,z,6,7,.46,blue)
- for(let j=-14;j<14;j++)box(-136+j,2.6,z-i*2.38,.44,.51,.24,dark)
- // Concrete apron under the aircraft (estimate, 48 x 48 m). Top y -0.9, 0.4 m under the fuselage (its underside is y -0.5 at the
- // centreline); the slab goes down to y -4.2 on the sea bed. Not solid. It replaces the old girder piers, which it would overlap.
- box(-136,(-.9-4.2)/2,z,48,3.3,48,0x6f7470)
- // Landing gear: three struts on the centreline under the fuselage. Each wheel (bottom y -0.9) rests on the apron top.
- for(const gx of [-150,-136,-122]){box(gx,-.84,z,.5,.12,.5,dark);beam(gx,-.78,z,gx,-.45,z,.14,dark)}
-}
 piece(1,-106,12.4,-25,5,33.2,5,white) // column extended down to -4.2 (top kept at 29)
 piece(1,-106,29,-25,10,4,10,dark)
 piece(1,-106,31,-25,11,.4,11,white)
