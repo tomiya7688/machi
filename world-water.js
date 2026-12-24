@@ -26,3 +26,20 @@ for(const [a,p,lo,hi,side] of QUAY){
  if(a==='x')f.position.set(p+off,WATER_Y+.02,c);else f.position.set(c,WATER_Y+.02,p+off)
  scene.add(f);foams.push(f)
 }
+// Reflection cost: three.js Water draws the scene a second time through a virtual camera that sees layer 0 only.
+// Instanced batches of 40 triangles or fewer per instance (plant tufts and the batches built in world-flush.js) move to layer 1: the main camera also sees layer 1, so they still draw there, but the reflection pass skips them.
+// On the boat they stay on layer 0, because from the water the tower reflection shows them clearly (measured: the tower's reflection shortens without them).
+// The water itself and the foam strips stay on layer 0.
+camera.layers.enable(1)
+const reflSmall=[]
+scene.traverse(o=>{
+ if(!o.isInstancedMesh||o===water||o.material===foamM)return
+ const g=o.geometry,n=g.index?g.index.count:g.attributes.position.count
+ if(n/3<=40){o.layers.set(1);reflSmall.push(o)}
+})
+const waterBeforeRender=water.onBeforeRender
+water.onBeforeRender=function(r,s,c){
+ const L=boat.on?0:1
+ for(const o of reflSmall)o.layers.set(L)
+ waterBeforeRender.call(this,r,s,c)
+}
