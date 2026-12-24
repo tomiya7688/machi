@@ -35,6 +35,12 @@ for(let z=-77;z<12;z+=2){
  }
  }
 }
+// Five enamel ceiling panels had nothing above or beside them (physics audit). Each hangs on a steel rod from the nearest
+// roof row beam (rows at z = -78 + 6k, underside y 6.08). The rod ends at x 14.4 for the panels at x 15, to clear the roof column at x 15.
+for(const [px,pz] of [[13,-53],[15,-51],[-7,-75],[15,-73],[13,-31]]){
+ const rz=-78+6*Math.round((pz+78)/6),ex=Math.min(14.4,px)
+ beam(px,4.64,pz,ex,6.08,rz,.03,frame)
+}
 for(let z=-75;z<0;z+=6){
  for(let x of [0,12]){
  box(x,2.25,z,.66,4.5,.64,0xbbc2c1,true)

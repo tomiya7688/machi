@@ -1,3 +1,9 @@
+// Runs fn for its rand() draws only: every instance it adds to `batches` is removed again.
+function unbuilt(fn){
+ const before=new Map([...batches].map(([k,b])=>[k,b.items.length]))
+ fn()
+ for(const [k,b] of [...batches]){if(before.has(k))b.items.length=before.get(k);else batches.delete(k)}
+}
 // Ivy follows the building surfaces. Use the same instance batches as the station.
 function reclaimStation(){
  const stem=shapes.push(new T.CylinderGeometry(.48,.54,1,4,1,true))-1
@@ -75,7 +81,9 @@ function reclaimStation(){
  garland(new V(3.84,3.39,-.14),new V(9.17,3.39,-.14),.78,4,2.35)
  for(let i=0;i<9;i++)hang(new V(-6.95+rand()*.64,2.8,-1.51),1+rand()*1.7)
   for(let z=-7;z>-74;z-=18){
-  garland(new V(-4,2.81,z),new V(-4,2.81,z-10),.46,4,1.77)
+  // The garland at z -61 hung from nothing (physics audit). It still runs, so the rand() draws are unchanged, but nothing is built.
+  const hung=()=>garland(new V(-4,2.81,z),new V(-4,2.81,z-10),.46,4,1.77)
+  if(z===-61)unbuilt(hung);else hung()
   garland(new V(-6.8,2.52,z),new V(-6.8,2.52,z-8),.35,4,1.39)
  }
  for(let x=-7;x<14;x+=6)garland(new V(x,4.51,11),new V(x+6,4.51,11),1.07,17,1.17)
