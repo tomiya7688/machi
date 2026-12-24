@@ -119,6 +119,9 @@ const acAirframe=cz=>{
  for(const s of [-1,1]){
   const ez=cz+s*9
   acBody([[0,-2.3],[.85,-2.3],[1.15,-1.8],[1.4,-1],[1.5,0],[1.5,1.6],[1.42,2],[1.3,2.3],[0,2.3]],0x434d4e,AC_X+1.46,1.6,ez)
+  // Collision only (not in `solids`, so plants ignore it): a walker goes around the nacelle, north of Z -0.2 on the apron, instead of passing through it.
+  // Box X +-1.5, Z +-1.5, Y 0.1..3.1, grown by the same 0.29 margin as box(). Engine A on the walk line is at Z -2.
+  walls.push([AC_X+1.46-1.5-.29,AC_X+1.46+1.5+.29,ez-1.5-.29,ez+1.5+.29,.1,3.1])
   const wb=acWingY(9)-.22
   box(AC_X+1.46,(3.1+wb)/2,ez,3,wb-3.1,.5,0x3f4a4c)
  }
