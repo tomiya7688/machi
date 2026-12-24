@@ -434,15 +434,35 @@ function bldBuild(b,bi){
 {
  let built=0
  BLD_DATA.forEach((b,bi)=>{ if(bldBuild(b,bi))built++ })
- const geo=new T.BufferGeometry()
- geo.setAttribute('position',new T.Float32BufferAttribute(bldP,3))
- geo.setAttribute('color',new T.Float32BufferAttribute(bldC,3))
- geo.computeVertexNormals()
- const mesh=new T.Mesh(geo,bldMat)
- mesh.castShadow=true;mesh.receiveShadow=true
- scene.add(mesh)
- const lg=new T.BufferGeometry()
- for(const [k,a,n] of [['pos','position',3],['nor','normal',3],['uv','uv',2],['col','color',3]])lg.setAttribute(a,new T.Float32BufferAttribute(bdLeafCards[k],n))
- const lm=new T.Mesh(lg,bdLeafMat);lm.castShadow=true;lm.receiveShadow=true;scene.add(lm)
+ // Chunks: 160 m square cells (by triangle or card centroid), one mesh each, so cullBy hides the far ones.
+ // Same triangles, colours and normals as the old single mesh (normals are per face: the geometry is not indexed).
+ const BLD_CHUNK=160, bldChunks=new Map(), bdLeafChunks=new Map()
+ const chunkFor=(cx,cz,map)=>{const key=Math.floor(cx/BLD_CHUNK)+','+Math.floor(cz/BLD_CHUNK);if(!map.has(key))map.set(key,{P:[],C:[],pos:[],nor:[],uv:[],col:[]});return map.get(key)}
+ for(let t=0;t<bldP.length;t+=9){
+  const ch=chunkFor((bldP[t]+bldP[t+3]+bldP[t+6])/3,(bldP[t+2]+bldP[t+5]+bldP[t+8])/3,bldChunks)
+  for(let i=0;i<9;i++){ch.P.push(bldP[t+i]);ch.C.push(bldC[t+i])}
+ }
+ for(const ch of bldChunks.values()){
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(ch.P,3))
+  geo.setAttribute('color',new T.Float32BufferAttribute(ch.C,3))
+  geo.computeVertexNormals()
+  const mesh=new T.Mesh(geo,bldMat)
+  mesh.castShadow=true;mesh.receiveShadow=true
+  scene.add(mesh);cullBy(mesh)
+ }
+ // Leaf cards: 12 vertices per card (pos, nor, col: 3 floats each; uv: 2 floats each). A card goes to the chunk of its vertex average.
+ const LV=12
+ for(let c=0;c<bdLeafCount;c++){
+  let sx=0,sz=0;for(let v=0;v<LV;v++){sx+=bdLeafCards.pos[(c*LV+v)*3];sz+=bdLeafCards.pos[(c*LV+v)*3+2]}
+  const ch=chunkFor(sx/LV,sz/LV,bdLeafChunks)
+  for(let i=0;i<LV*3;i++){const j=c*LV*3+i;ch.pos.push(bdLeafCards.pos[j]);ch.nor.push(bdLeafCards.nor[j]);ch.col.push(bdLeafCards.col[j])}
+  for(let i=0;i<LV*2;i++)ch.uv.push(bdLeafCards.uv[c*LV*2+i])
+ }
+ for(const ch of bdLeafChunks.values()){
+  const lg=new T.BufferGeometry()
+  for(const [k,a,n] of [['pos','position',3],['nor','normal',3],['uv','uv',2],['col','color',3]])lg.setAttribute(a,new T.Float32BufferAttribute(ch[k],n))
+  const lm=new T.Mesh(lg,bdLeafMat);lm.castShadow=true;lm.receiveShadow=true;scene.add(lm);cullBy(lm)
+ }
  console.info('buildings: built',built,'of',BLD_DATA.length,'triangles',bldP.length/9,'leaf cards',bdLeafCount,'leaf triangles',bdLeafCount*4)
 }
