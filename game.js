@@ -287,13 +287,18 @@ function guide(){
 // Tide gauge: level bar (scale -3.125 .. -0.475, from world-water.js), rising or falling, minutes to the next low tide.
 // Game time is the page clock (tideY uses performance.now()), so 1 game second = 1 real second.
 const tideFill=$('#tideFill'),tideTxt=$('#tideTxt'),TIDE_MIN=-3.125,TIDE_MAX=-.475
+const TIDE_SLACK_S=60 // within 60 s of a low or high the water is at slack (潮どまり); this window is an estimate
 let tideShown=''
 function tideHUD(){
  const t=performance.now()/1000,ph=t%TIDE_PERIOD
  const rising=Math.sin(2*pi*t/TIDE_PERIOD)<0 // waterY = mean + amp*cos(...), so it rises when the sine is negative
  const toLow=(TIDE_PERIOD/2-ph+TIDE_PERIOD)%TIDE_PERIOD
  const mins=Math.max(1,Math.ceil(toLow/60))
- const s='潮位 '+waterY.toFixed(2)+'（推定）　'+(rising?'上げ潮':'下げ潮')+'\n干潮まで約 '+mins+' 分'
+ const dLow=Math.min(toLow,TIDE_PERIOD-toLow),dHigh=Math.min(ph,TIDE_PERIOD-ph) // seconds from the nearest low / high
+ const lvl='潮位 '+waterY.toFixed(2)+'（推定）　'
+ const s=dLow<=TIDE_SLACK_S?lvl+'干潮\n潮どまり（推定）'
+  :dHigh<=TIDE_SLACK_S?lvl+'満潮\n潮どまり（推定）'
+  :lvl+(rising?'上げ潮':'下げ潮')+'\n干潮まで約 '+mins+' 分'
  if(s!==tideShown){tideShown=s;tideTxt.textContent=s}
  tideFill.style.height=(Math.max(0,Math.min(1,(waterY-TIDE_MIN)/(TIDE_MAX-TIDE_MIN)))*100).toFixed(1)+'%'
 }
