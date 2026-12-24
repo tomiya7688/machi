@@ -255,7 +255,8 @@ function bdLeafCurtain(a,c,L,nx,nz,top,sz,key){
    if(y<-.4)break
    const f=d/D, s=sz*bdLeafR(.95,1.15)*(1-.2*f)
    const o=Math.min(off,.15+d*.5) // drapes from the wall top outward
-   bdCard([a[0]+(c[0]-a[0])*t+nx*o+bdLeafR(-.12,.12),y,a[1]+(c[1]-a[1])*t+nz*o+bdLeafR(-.12,.12)],s,s*1.1,face+bdLeafR(-.8,.8),bdLeafR(-.3,.3),1.7-.5*f+bdLeafR(-.15,.15))
+   // a and c are [x,y,z] points from P() in bldBuild, so the ground position is index 0 (x) and index 2 (z); index 1 is the height.
+   bdCard([a[0]+(c[0]-a[0])*t+nx*o+bdLeafR(-.12,.12),y,a[2]+(c[2]-a[2])*t+nz*o+bdLeafR(-.12,.12)],s,s*1.1,face+bdLeafR(-.8,.8),bdLeafR(-.3,.3),1.7-.5*f+bdLeafR(-.15,.15))
   }
  }
 }
