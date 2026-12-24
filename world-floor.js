@@ -5,10 +5,28 @@
 let seed=9127
 const R=()=>{seed=(Math.imul(1103515245,seed)+12345)>>>0;return seed/4294967296}
 const between=(a,b)=>a+R()*(b-a)
-const onFloor=(x,z,y,m=0)=>floors.some(f=>Math.abs(f[4]-y)<.01&&x>f[0]+m&&x<f[1]-m&&z>f[2]+m&&z<f[3]-m)
+// Spatial index for floors and solids: a 4 m grid. Each entry is registered in every cell its box touches, grown by 1 m,
+// so any query point within 1 m of the box finds it. Every predicate below keeps its original test; the grid only limits the candidates.
+// Margins used by the callers are at most .3 m, so the index is exact.
+const GRID=4,cellKey=(cx,cz)=>cx+','+cz
+function gridOf(list,box){
+ const g=new Map()
+ for(const o of list){
+  const [x0,x1,z0,z1]=box(o)
+  for(let cx=Math.floor((x0-1)/GRID);cx<=Math.floor((x1+1)/GRID);cx++)for(let cz=Math.floor((z0-1)/GRID);cz<=Math.floor((z1+1)/GRID);cz++){
+   const k=cellKey(cx,cz);if(!g.has(k))g.set(k,[]);g.get(k).push(o)
+  }
+ }
+ return g
+}
+const nearby=(g,x,z)=>g.get(cellKey(Math.floor(x/GRID),Math.floor(z/GRID)))||[]
+const floorGrid=gridOf(floors,f=>[f[0],f[1],f[2],f[3]]),solidGrid=gridOf(solids,o=>[o.x0,o.x1,o.z0,o.z1])
+const onFloor=(x,z,y,m=0)=>nearby(floorGrid,x,z).some(f=>Math.abs(f[4]-y)<.01&&x>f[0]+m&&x<f[1]-m&&z>f[2]+m&&z<f[3]-m)
 const onBed=(x,z,y)=>y>-.1&&y<3&&z<1&&onTrack(x)
-const blocked=(x,y,z,r=.02)=>solids.some(o=>o.y1>y+.03&&o.y0<y+.3&&x>o.x0-r&&x<o.x1+r&&z>o.z0-r&&z<o.z1+r)
+const blocked=(x,y,z,r=.02)=>nearby(solidGrid,x,z).some(o=>o.y1>y+.03&&o.y0<y+.3&&x>o.x0-r&&x<o.x1+r&&z>o.z0-r&&z<o.z1+r)
 // Triangles collected per 32 m chunk, so off-screen chunks are culled.
+const colorCache=new Map()
+function colorOf(hex){let c=colorCache.get(hex);if(!c){c=new T.Color(hex);colorCache.set(hex,c)}return c}
 function collector(){
  const parts=new Map()
  return {
@@ -16,7 +34,7 @@ function collector(){
    const k=Math.floor(a[0]/32)+','+Math.floor(a[2]/32)
    if(!parts.has(k))parts.set(k,{p:[],c:[],u:[]})
    const t=parts.get(k);t.p.push(...a,...b,...c)
-   if(ca){const col=new T.Color(ca);for(let i=0;i<3;i++)t.c.push(col.r,col.g,col.b)}
+   if(ca){const col=colorOf(ca);for(let i=0;i<3;i++)t.c.push(col.r,col.g,col.b)}
    if(uv)t.u.push(...uv[0],...uv[1],...uv[2])
   },
   build(mat,cast,up){
@@ -190,8 +208,8 @@ const noise=s=>{const i=Math.floor(s),f=s-i,a=knots[((i%997)+997)%997],b=knots[(
 // Lowest point a curtain may reach: 2.5 m above any floor below the edge, and above any solid under it.
 function lowest(x,z,y){
  let low=-1
- for(const f of floors)if(x>f[0]-.3&&x<f[1]+.3&&z>f[2]-.3&&z<f[3]+.3&&f[4]<y-1)low=Math.max(low,f[4]+2.5)
- for(const o of solids)if(o.y1<y-.5&&x>o.x0-.1&&x<o.x1+.1&&z>o.z0-.1&&z<o.z1+.1)low=Math.max(low,o.y1+.05)
+ for(const f of nearby(floorGrid,x,z))if(x>f[0]-.3&&x<f[1]+.3&&z>f[2]-.3&&z<f[3]+.3&&f[4]<y-1)low=Math.max(low,f[4]+2.5)
+ for(const o of nearby(solidGrid,x,z))if(o.y1<y-.5&&x>o.x0-.1&&x<o.x1+.1&&z>o.z0-.1&&z<o.z1+.1)low=Math.max(low,o.y1+.05)
  return low
 }
 vineRuns.forEach(([ax,az,bx,bz,y,drop,gap],run)=>{
