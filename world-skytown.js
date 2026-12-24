@@ -47,9 +47,6 @@ for(let h of [10.4,10.8,11.2]){
  box(-389,h,28,.08,.07,14,steel)
 }
 for(let i=0;i<60;i++)foliage(-89-rand()*299,10.4,i%2?21:35,1.3,1.3,false,3)
-piece(1,-106,12.4,-25,5,33.2,5,white) // column extended down to -4.2 (top kept at 29)
-piece(1,-106,29,-25,10,4,10,dark)
-piece(1,-106,31,-25,11,.4,11,white)
 for(let i=0;i<70;i++)foliage(rand()*32-16,.5,rand()*6+35,1.4,1.6)
 // Weathered seawall, distant silhouettes, overgrown railway approach.
 for(let i=0;i<62;i++){
