@@ -31,7 +31,9 @@ for(let x=-36;x<-17;x+=2){
  box(x,9.1,28,.13,.22,18,frame)
  box(x,9.22,28,1.94,.055,18,white,false,glass)
 }
-for(let z of [-8.9,64.9])mullions(-54,0,z,34,14,.06)
+for(let z of [-8.9])mullions(-54,0,z,34,14,.06)
+// South glazed wall (z 64.9), cut for the pier doors in world-t1-gates.js: solid segments x -71..-68, -56..-48, -40..-37.
+for(const [a,b] of [[-71,-68],[-56,-48],[-40,-37]])mullions((a+b)/2,0,64.9,b-a,14,.06)
 for(let z of [5,51])mullions(-37,0,z,.06,14,27)
 for(let z of [-2,10,20,36,46,58]){
  for(let x of [-42,-63]){
