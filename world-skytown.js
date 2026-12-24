@@ -59,9 +59,6 @@ for(let i of [-1,1]){
  // Landing gear: three struts on the centreline under the fuselage. Each wheel (bottom y -0.9) rests on the apron top.
  for(const gx of [-150,-136,-122]){box(gx,-.84,z,.5,.12,.5,dark);beam(gx,-.78,z,gx,-.45,z,.14,dark)}
 }
-piece(1,-106,12.4,-25,5,33.2,5,white) // column extended down to -4.2 (top kept at 29)
-piece(1,-106,29,-25,10,4,10,dark)
-piece(1,-106,31,-25,11,.4,11,white)
 for(let i=0;i<70;i++)foliage(rand()*32-16,.5,rand()*6+35,1.4,1.6)
 // Weathered seawall, distant silhouettes, overgrown railway approach.
 for(let i=0;i<62;i++){
