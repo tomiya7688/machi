@@ -101,6 +101,8 @@ const atmo=(()=>{
   const w=weather(now)
   const dtS=lastT==null?0:Math.min(.1,(now-lastT)*.001);lastT=now
   dust.position.copy(cam.position)
+  // The sky dome (world-core.js, radius 380 at the origin) follows the camera. Left at the origin, it is cut by the far plane (480) once the camera is about 100 m or more from the origin, and the flat background colour shows through as a grey disc.
+  sky.position.copy(cam.position)
   const a=geo.attributes.position.array
   for(let i=0;i<N;i++){
    const j=i*3,s=ph[j+1],k=ph[j+2]
