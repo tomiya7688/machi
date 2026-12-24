@@ -53,10 +53,24 @@ const BLD_DATA=[
 const BLD_FOUND_Y=-4.2
 const BLD_EDGE_PIECE=1 // longest piece of a building edge that gets its own box (m)
 const BLD_FLOOR_H=3.4 // storey height used when a height is an estimate (推定)
+// Special cuts (ZA001 work, see world-za001.js). The outlines are unchanged; only how the building is cut differs.
+// clip: the building is not skipped on a clash. Edge pieces and roof triangles that touch a zone below, a solid or a wall are left out.
+//   BLD_CLIP_ZONES are copies of the basin and boat channel A (ISLAND_DREDGE in world-island.js, which loads later). world-za001.js checks they still match.
+// door: a ground-floor opening on edge a -> b, between t0 and t1 along it (estimate). Above BLD_DOOR_H the wall stays as a lintel.
+// nf: storey count. Flight of Dreams is 24 m and 4 storeys (aviationwire.jp, see scratchpad/inv/flight_of_dreams.md); 24 / 3.4 would give 7.
+const BLD_DOOR_H=3.2 // door opening height (estimate)
+const BLD_CLIP_ZONES=[
+ [[-10,-36],[-10,-90],[18.5,-90],[18.5,-36],[14.75,-36],[14.75,-77.8],[-7,-77.8],[-7,-36]], // basin
+ [[16.5,-47],[15.5,-47.8],[15.3,-44.7],[63.9,3.8],[67.9,3.8],[70.9,6.8],[83.9,6.8],[86.9,9.8],[202.9,9.8],[206.9,13.8],[312,14],[312,8],[209.1,8.2],[205.1,4.2],[89.1,4.2],[86.1,1.2],[73.1,1.2],[70.1,-1.8],[66.1,-1.8],[20.7,-47.3],[19.5,-52.2],[16.5,-53]] // boat channel A
+]
+const BLD_SPECIAL={
+ 'way/507027868':{clip:true},
+ 'way/729350764':{nf:4,door:{a:[52.6,543.2],b:[39.1,472.4],t0:.408,t1:.492}}
+}
 const bldHash=(a,b=0)=>{const s=Math.sin(a*127.1+b*311.7+17.3)*43758.5453;return s-Math.floor(s)}
 const bldMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.93,metalness:.04,side:T.DoubleSide})
 const bldP=[],bldC=[]
-const BLD_COL={found:0x343b39,wall:0x5a605c,band:0x474e4b,window:0x1b2427,roof:0x3a4240,light:0x3f6a66,mass:0x3d4c3e}
+const BLD_COL={found:0x343b39,wall:0x5a605c,band:0x474e4b,window:0x1b2427,roof:0x3a4240,light:0x3f6a66,mass:0x3d4c3e,floor:0x3d4441}
 function bldTri(a,b,c,col,jit=0){
  const k=1+(jit-.5)*.16, C=new T.Color(col).multiplyScalar(k)
  bldP.push(...a,...b,...c)
@@ -149,6 +163,7 @@ function ovgBuild(b,bi,p,tops,ears){
   const r=Math.min(6,step*(.6+.3*rng()))
   if(!ovgInside(p,px,pz,r*.5))continue
   if(opens.some(tri=>bldInTri([px,pz],tri[0],tri[1],tri[2])))continue
+  if(bldBlockFn&&bldBlockFn(px,pz))continue
   bldMass(px,b.h,pz,r,1+1.1*rng(),Math.floor(rng()*1e6),cols[Math.floor(rng()*3)])
  }
  // Ledges: on each broken wall top, a few leaf clumps sit on the cut line (base at the wall top, no air under them).
@@ -160,6 +175,7 @@ function ovgBuild(b,bi,p,tops,ears){
   const n=Math.max(1,Math.round(L/4))
   for(let k=0;k<n;k++){
    const t=(k+.5)/n+(rng()-.5)*.1
+   if(bldBlockFn&&bldBlockFn(a[0]+(c[0]-a[0])*t,a[1]+(c[1]-a[1])*t))continue
    const r=.9+rng()*.9
    bldMass(a[0]+(c[0]-a[0])*t,tops[i],a[1]+(c[1]-a[1])*t,r,.9+rng()*.8,Math.floor(rng()*1e6),OVG_COL.leafB)
   }
@@ -168,6 +184,7 @@ function ovgBuild(b,bi,p,tops,ears){
  for(const tri of opens){
   if(rng()<.2)continue
   const cx=(tri[0][0]+tri[1][0]+tri[2][0])/3,cz=(tri[0][1]+tri[1][1]+tri[2][1])/3
+  if(bldBlockFn&&bldBlockFn(cx,cz))continue
   const tr=.12+rng()*.08
   if(!ovgInside(tri,cx,cz,tr+.05))continue
   const H=2.5+rng()*2
@@ -242,37 +259,76 @@ function bdLeafCurtain(a,c,L,nx,nz,top,sz,key){
   }
  }
 }
+// Clipped and opened buildings (see BLD_SPECIAL). bldBlockFn is set only while such a building is built: (x,z) -> true where nothing may be built.
+let bldBlockFn=null
+function bldInPoly(P,x,z){
+ let inside=false
+ for(let i=0,j=P.length-1;i<P.length;j=i++){const xi=P[i][0],zi=P[i][1],xj=P[j][0],zj=P[j][1];if((zi>z)!==(zj>z)&&x<(xj-xi)*(z-zi)/(zj-zi)+xi)inside=!inside}
+ return inside
+}
 function bldBuild(b,bi){
  const p=bldClean(b.p), n=p.length, sg=bldSign(p), bdSz=bdLeafSize(p)
+ const sp=BLD_SPECIAL[b.id]||{}
  const xs=p.map(v=>v[0]), zs=p.map(v=>v[1])
  const x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs)
- const clash=bldClashes(x0,x1,z0,z1,BLD_FOUND_Y,b.h)
- if(clash){console.warn('buildings: skipped',b.id,b.n,'overlaps',clash);return false}
- const nf=Math.max(1,Math.round(b.h/BLD_FLOOR_H)), fh=b.h/nf
+ // Clipped buildings are not skipped: whatever touches a boat channel, the basin or a solid is left out (see pieceState).
+ const blockedAt=(x,z)=>BLD_CLIP_ZONES.some(Q=>bldInPoly(Q,x,z))
+  ||BLD_BASE_SOLIDS.some(o=>x>o.x0-.3&&x<o.x1+.3&&z>o.z0-.3&&z<o.z1+.3&&o.y0<b.h&&o.y1>BLD_FOUND_Y)
+  ||BLD_BASE_WALLS.some(([a,c,d,e,lo,hi])=>x>a&&x<c&&z>d&&z<e&&lo<b.h&&hi>BLD_FOUND_Y)
+ // Box version (x0..x1, z0..z1 already thickened): a 4x4 grid of points, the zone corners, and the solids and walls it overlaps.
+ const boxBlocked=(x0,x1,z0,z1)=>{
+  for(let u=0;u<=3;u++)for(let v=0;v<=3;v++)if(blockedAt(x0+(x1-x0)*u/3,z0+(z1-z0)*v/3))return true
+  return BLD_CLIP_ZONES.some(Q=>Q.some(([x,z])=>x>x0&&x<x1&&z>z0&&z<z1))
+ }
+ if(!sp.clip){const clash=bldClashes(x0,x1,z0,z1,BLD_FOUND_Y,b.h);if(clash){console.warn('buildings: skipped',b.id,b.n,'overlaps',clash);return false}}
+ const nf=sp.nf||Math.max(1,Math.round(b.h/BLD_FLOOR_H)), fh=b.h/nf
+ const near=(u,v)=>Math.abs(u[0]-v[0])<.05&&Math.abs(u[1]-v[1])<.05
+ const doorEdge=sp.door?p.findIndex((v,i)=>near(v,sp.door.a)&&near(p[(i+1)%n],sp.door.b)):-1
+ if(sp.door&&doorEdge<0){console.warn('buildings: door edge not found',b.id);return false}
+ // State of the piece [ta,tb] of edge i (t runs 0..1 from the edge start): 'door' inside the opening, 'none' when clipped, else 'full'.
+ const pieceState=(i,ta,tb)=>{
+  const tm=(ta+tb)/2
+  if(i===doorEdge&&tm>=sp.door.t0&&tm<=sp.door.t1)return 'door'
+  if(sp.clip){ // the piece's wall box (with its .29 m thickness) must not touch a zone, a solid or a wall
+   const a=p[i],c=p[(i+1)%n],X=[a[0]+(c[0]-a[0])*ta,a[0]+(c[0]-a[0])*tb],Z=[a[1]+(c[1]-a[1])*ta,a[1]+(c[1]-a[1])*tb]
+   if(boxBlocked(Math.min(...X)-.29,Math.max(...X)+.29,Math.min(...Z)-.29,Math.max(...Z)+.29))return 'none'
+  }
+  return 'full'
+ }
+ bldBlockFn=sp.clip?blockedAt:null
  // Each edge: a wall from the sea bed to a top that is sometimes broken down (ruin).
  const tops=[]
  for(let i=0;i<n;i++){
   const hv=bldHash(bi*100+i,1)
   tops.push(hv<.4?b.h*(.62+.3*bldHash(bi*100+i,2)):b.h)
  }
+ const special=!!(sp.clip||sp.door) // special buildings are cut in pieces of BLD_EDGE_PIECE; ordinary ones use one piece per edge
  for(let i=0;i<n;i++){
   const a=p[i],c=p[(i+1)%n]
   const dx=c[0]-a[0],dz=c[1]-a[1],L=Math.hypot(dx,dz); if(L<.05)continue
   const nx=sg*dz/L,nz=-sg*dx/L // outward normal
   const top=tops[i]
   const P=(t,y,off=0)=>[a[0]+dx*t+nx*off,y,a[1]+dz*t+nz*off]
-  // Walls: foundation below y 0 in a darker colour, wall above it.
-  bldQuad(P(0,BLD_FOUND_Y),P(1,BLD_FOUND_Y),P(1,0),P(0,0),BLD_COL.found,bldHash(bi,i))
-  bldQuad(P(0,0),P(1,0),P(1,top),P(0,top),BLD_COL.wall,bldHash(bi+.5,i))
-  // Storey bands (a thin ledge on each floor line), only where there is more than one storey.
-  for(let f=1;f<nf;f++){
-   const y=f*fh
-   if(y>=top-.1)break
-   bldQuad(P(0,y-.12,.25),P(1,y-.12,.25),P(1,y+.12,.25),P(0,y+.12,.25),BLD_COL.band,bldHash(bi+f,i))
+  const ns=special?Math.max(1,Math.ceil(L/BLD_EDGE_PIECE)):1
+  for(let s=0;s<ns;s++){
+   const ta=s/ns,tb=(s+1)/ns,st=pieceState(i,ta,tb)
+   if(st==='none')continue
+   // Foundation below y 0 in a darker colour; wall above it (above the door opening only a lintel stays).
+   bldQuad(P(ta,BLD_FOUND_Y),P(tb,BLD_FOUND_Y),P(tb,0),P(ta,0),BLD_COL.found,bldHash(bi,i))
+   if(st==='door')bldQuad(P(ta,BLD_DOOR_H),P(tb,BLD_DOOR_H),P(tb,top),P(ta,top),BLD_COL.wall,bldHash(bi+.5,i))
+   else bldQuad(P(ta,0),P(tb,0),P(tb,top),P(ta,top),BLD_COL.wall,bldHash(bi+.5,i))
+   // Storey bands (a thin ledge on each floor line), only where there is more than one storey.
+   if(st==='full')for(let f=1;f<nf;f++){
+    const y=f*fh
+    if(y>=top-.1)break
+    bldQuad(P(ta,y-.12,.25),P(tb,y-.12,.25),P(tb,y+.12,.25),P(ta,y+.12,.25),BLD_COL.band,bldHash(bi+f,i))
+   }
   }
-  // Windows: bays of about 4 m (estimate), per storey; about 30% are missing and left as wall.
+  // Windows: bays of about 4 m (estimate), per storey; about 30% are missing and left as wall. Bays in the door or in a clipped piece are left out.
   const bays=Math.max(1,Math.floor(L/4)), bw=L/bays
   for(let k=0;k<bays;k++){
+   const cen=(k+.5)/bays
+   if(pieceState(i,cen,cen)!=='full')continue
    for(let f=0;f<nf;f++){
     if(bldHash(bi*7+i*31+k*3+f*5,3)<.3)continue
     const t0=(k+.2)/bays,t1=(k+.8)/bays
@@ -282,13 +338,18 @@ function bldBuild(b,bi){
    }
   }
   // Leaf curtain: leaf cards hanging from the top of this edge, just outside the wall (see bdLeafCurtain). No flat sheet.
-  if(bldHash(bi*13+i,4)<.85)bdLeafCurtain(a,c,L,nx,nz,top,bdSz,bi*13+i)
+  if(bldHash(bi*13+i,4)<.85)for(let s=0;s<ns;s++){
+   const ta=s/ns,tb=(s+1)/ns
+   if(pieceState(i,ta,tb)!=='full')continue
+   bdLeafCurtain(P(ta,0),P(tb,0),L*(tb-ta),nx,nz,top,bdSz,ns>1?bi*13+i+s*101:bi*13+i)
+  }
  }
  // Roof: triangles of the outline. About 22% of them are open (the hole shows the light panel below), and some carry leaf masses.
  const ears=bldEars(p)
  for(let ti=0;ti<ears.length;ti++){
   const [ia,ib,ic]=ears[ti]
   const A=p[ia],B=p[ib],C=p[ic], hv=bldHash(bi*17+ti,5)
+  if(sp.clip&&[A,B,C,[(A[0]+B[0]+C[0])/3,(A[1]+B[1]+C[1])/3]].some(q=>blockedAt(q[0],q[1])))continue
   const tri=[[A[0],b.h,A[1]],[B[0],b.h,B[1]],[C[0],b.h,C[1]]]
   if(hv<.22){
    // Open roof: a muted blue-green light panel just under the hole.
@@ -302,10 +363,17 @@ function bldBuild(b,bi){
    bldMass(cx,b.h,cz,r,1+1.2*bldHash(bi+ti,9),bi*50+ti,BLD_COL.mass)
   }
  }
+ // Opened building: the ground floor is a slab at y 0 (the walkable floor of world-za001.js), with a few plant clumps rooted in it.
+ if(sp.door)for(let ti=0;ti<ears.length;ti++){
+  const [ia,ib,ic]=ears[ti],A=p[ia],B=p[ib],C=p[ic]
+  bldTri([A[0],0,A[1]],[B[0],0,B[1]],[C[0],0,C[1]],BLD_COL.floor,bldHash(bi+ti,11))
+  if(bldHash(bi*31+ti,12)<.3)bldMass((A[0]+B[0]+C[0])/3,0,(A[1]+B[1]+C[1])/3,1.2+1.4*bldHash(bi*31+ti,13),1+.8*bldHash(bi*31+ti,14),bi*90+ti,OVG_COL.leafB)
+ }
  ovgBuild(b,bi,p,tops,ears)
+ bldBlockFn=null
  // Solids and boat walls: each edge is cut into pieces of at most BLD_EDGE_PIECE metres, and each piece gets its own axis-aligned box
  // (thickened by .29 m, as world-tower.js does), from the sea bed up to the full height. A diagonal edge then blocks only a thin strip
- // of water, not the whole bounding rectangle of the edge.
+ // of water, not the whole bounding rectangle of the edge. A door piece gets solid parts only below the door and above the lintel.
  for(let i=0;i<n;i++){
   const a=p[i],c=p[(i+1)%n]
   const pieces=Math.max(1,Math.ceil(Math.hypot(c[0]-a[0],c[1]-a[1])/BLD_EDGE_PIECE))
@@ -313,6 +381,13 @@ function bldBuild(b,bi){
    const t0=s/pieces,t1=(s+1)/pieces
    const x0=a[0]+(c[0]-a[0])*t0,x1=a[0]+(c[0]-a[0])*t1,z0=a[1]+(c[1]-a[1])*t0,z1=a[1]+(c[1]-a[1])*t1
    const ex0=Math.min(x0,x1),ex1=Math.max(x0,x1),ez0=Math.min(z0,z1),ez1=Math.max(z0,z1)
+   const st=pieceState(i,t0,t1)
+   if(st==='none')continue
+   if(st==='door'){
+    walls.push([ex0-.29,ex1+.29,ez0-.29,ez1+.29,BLD_FOUND_Y,0]);solids.push({x0:ex0,x1:ex1,y0:BLD_FOUND_Y,y1:0,z0:ez0,z1:ez1})
+    walls.push([ex0-.29,ex1+.29,ez0-.29,ez1+.29,BLD_DOOR_H,b.h]);solids.push({x0:ex0,x1:ex1,y0:BLD_DOOR_H,y1:b.h,z0:ez0,z1:ez1})
+    continue
+   }
    walls.push([ex0-.29,ex1+.29,ez0-.29,ez1+.29,BLD_FOUND_Y,b.h])
    solids.push({x0:ex0,x1:ex1,y0:BLD_FOUND_Y,y1:b.h,z0:ez0,z1:ez1})
   }

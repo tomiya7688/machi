@@ -36,7 +36,7 @@ function acSheet(P,off,color){
 }
 // A wheel with its axis along z (disc seen from the side). Bottom at y -0.9 (apron top).
 const acQuatX=new T.Quaternion().setFromAxisAngle(new V(1,0,0),pi/2)
-const acWheel=(x,z)=>piece(1,x,-.25,z,1.3,.5,1.3,0x263e45,metal,acQuatX)
+const acWheel=(x,z,oy=0)=>piece(1,x,-.25+oy,z,1.3,.5,1.3,0x263e45,metal,acQuatX)
 // Wing planform point: u = distance aft of the nose, v = spanwise distance from the centreline.
 const AC_WING_Y0=3.7, AC_DIHEDRAL=.0437 // dihedral about 2.5 degrees (estimate)
 const acWingY=v=>AC_WING_Y0+v*AC_DIHEDRAL
@@ -151,48 +151,49 @@ function acMergeAll(){
  }
  acList=[]
 }
-const acAirframe=cz=>{
- const X=u=>AC_NOSE-u
+// ox, oy: origin of the airframe (default: the outdoor apron position). Indoor (world-za001.js) passes its own centre and height.
+const acAirframe=(cz,ox=AC_X,oy=0)=>{
+ const X=u=>ox+28.36-u, YA=AC_YA+oy, WY=v=>acWingY(v)+oy
  // Fuselage: nose tapers from t 25 to 28.36, tail cone from t -28.36 to -16. Radius 2.885 (diameter 5.77 m, estimate).
- acBody(AC_PROF,0x7d8580,AC_X,AC_YA,cz)
+ acBody(AC_PROF,0x7d8580,ox,YA,cz)
  // Passenger windows along both sides (about 25 % skipped, as if broken), and two cockpit windows.
  for(let t=-12;t<=16;t+=1.3){
   if(acPRNG()<.25)continue
-  for(const s of [-1,1])box(AC_X+t,AC_YA+.5,cz+s*2.82,.45,.32,.06,0x263e45)
+  for(const s of [-1,1])box(ox+t,YA+.5,cz+s*2.82,.45,.32,.06,0x263e45)
  }
- for(const s of [-1,1])box(AC_X+25.2,AC_YA+1.3,cz+s*1.5,.5,.35,.06,0x263e45)
+ for(const s of [-1,1])box(ox+25.2,YA+1.3,cz+s*1.5,.5,.35,.06,0x263e45)
  // Wings: planform (u,v) = (22,0),(40.75,30),(42.95,30),(34,0), swept about 32 degrees. Two sheets, +-0.22 m.
  for(const s of [-1,1]){
-  const P=[[22,0],[40.75,30],[42.95,30],[34,0]].map(([u,v])=>[X(u),acWingY(v),cz+s*v])
+  const P=[[22,0],[40.75,30],[42.95,30],[34,0]].map(([u,v])=>[X(u),WY(v),cz+s*v])
   acSheet(P,[0,.22,0],0x636e69)
  }
  // Engines: nacelle centre at u 26.9, spanwise 9 m, centre height 1.6 (ground clearance about 1 m, estimate). Pylon under the wing.
  for(const s of [-1,1]){
   const ez=cz+s*9
-  acBody([[0,-2.3],[.85,-2.3],[1.15,-1.8],[1.4,-1],[1.5,0],[1.5,1.6],[1.42,2],[1.3,2.3],[0,2.3]],0x434d4e,AC_X+1.46,1.6,ez)
+  acBody([[0,-2.3],[.85,-2.3],[1.15,-1.8],[1.4,-1],[1.5,0],[1.5,1.6],[1.42,2],[1.3,2.3],[0,2.3]],0x434d4e,ox+1.46,1.6+oy,ez)
   // Collision only (not in `solids`, so plants ignore it): a walker goes around the nacelle, north of Z -0.2 on the apron, instead of passing through it.
   // Box X +-1.5, Z +-1.5, Y 0.1..3.1, grown by the same 0.29 margin as box(). Engine A on the walk line is at Z -2.
-  walls.push([AC_X+1.46-1.5-.29,AC_X+1.46+1.5+.29,ez-1.5-.29,ez+1.5+.29,.1,3.1])
-  const wb=acWingY(9)-.22
-  box(AC_X+1.46,(3.1+wb)/2,ez,3,wb-3.1,.5,0x3f4a4c)
+  walls.push([ox+1.46-1.5-.29,ox+1.46+1.5+.29,ez-1.5-.29,ez+1.5+.29,.1+oy,3.1+oy])
+  const wb=WY(9)-.22
+  box(ox+1.46,(3.1+oy+wb)/2,ez,3,wb-3.1-oy,.5,0x3f4a4c)
  }
  // Vertical tail: root u 42 to 52.5 at fuselage top, tip at y 16.1 (17 m above the apron, estimate), tip leading edge swept.
- acSheet([[X(42),7.5,cz],[X(52.5),7.5,cz],[X(52.7),16.1,cz],[X(48.7),16.1,cz]],[0,0,.15],0x3d4a44)
+ acSheet([[X(42),7.5+oy,cz],[X(52.5),7.5+oy,cz],[X(52.7),16.1+oy,cz],[X(48.7),16.1+oy,cz]],[0,0,.15],0x3d4a44)
  // Horizontal tail: span +-11 m (estimate), at y 5.5.
  for(const s of [-1,1]){
-  const P=[[46,0],[53.7,11],[55.9,11],[54.5,0]].map(([u,v])=>[X(u),5.5,cz+s*v])
+  const P=[[46,0],[53.7,11],[55.9,11],[54.5,0]].map(([u,v])=>[X(u),5.5+oy,cz+s*v])
   acSheet(P,[0,.12,0],0x636e69)
  }
  // Nose gear (u 5) and main gears (u 30, legs at z +-2.6). Struts run from inside the fuselage to the axles at y -0.25.
  const xn=X(5), xm=X(30)
- beam(xn,2.6,cz,xn,-.25,cz,.16,0x263e45)
- box(xn,-.25,cz,.16,.16,1.2,0x263e45)
- for(const d of [-.45,.45])acWheel(xn,cz+d)
+ beam(xn,2.6+oy,cz,xn,-.25+oy,cz,.16,0x263e45)
+ box(xn,-.25+oy,cz,.16,.16,1.2,0x263e45)
+ for(const d of [-.45,.45])acWheel(xn,cz+d,oy)
  for(const l of [-2.6,2.6]){
   const zl=cz+l
-  beam(xm,2.2,zl,xm,-.25,zl,.22,0x263e45)
-  box(xm,-.25,zl,.16,.16,1.2,0x263e45)
-  for(const d of [-.45,.45])acWheel(xm,zl+d)
+  beam(xm,2.2+oy,zl,xm,-.25+oy,zl,.22,0x263e45)
+  box(xm,-.25+oy,zl,.16,.16,1.2,0x263e45)
+  for(const d of [-.45,.45])acWheel(xm,zl+d,oy)
  }
  // Vine curtains: continuous mats, attached to the surface and hanging from it (no loose pieces).
  // Wings: a ragged curtain from the trailing edge (depth about 1 to 2.8 m, estimate), a short fringe over the leading
@@ -202,21 +203,21 @@ const acAirframe=cz=>{
   const drop=vs.map((v,j)=>Math.min(1,.3+(v-1.5)/3,.3+(30-v)/4)*(1.5+.9*Math.sin(j*.45+s)+.5*(vnPRNG()-.5)))
   const tops=[],len=[]
   for(let v=1.5,j=0;v<=30;v+=.3,j++){
-   tops.push([X(34+.2983*v)-.15,acWingY(v),cz+s*v]);len.push(1.25*drop[Math.min(drop.length-1,Math.floor((v-1.5)/.5))])
+   tops.push([X(34+.2983*v)-.15,WY(v),cz+s*v]);len.push(1.25*drop[Math.min(drop.length-1,Math.floor((v-1.5)/.5))])
   }
   wcCurtain(tops,len)
   // Leading edge fringe: short, and very short above the engine.
   const lt=[],ll=[]
   for(let v=3;v<=30;v+=.38){
-   lt.push([X(22+.625*v)-.1,acWingY(v)+.15,cz+s*v]);ll.push(Math.abs(v-9)<2?.3:.45+.8*Math.max(0,Math.sin(v*.55+s)))
+   lt.push([X(22+.625*v)-.1,WY(v)+.15,cz+s*v]);ll.push(Math.abs(v-9)<2?.3:.45+.8*Math.max(0,Math.sin(v*.55+s)))
   }
   wcCurtain(lt,ll)
   // Tip.
-  const tt=[];for(let u=40.75;u<=42.95;u+=.3)tt.push([X(u),acWingY(30),cz+s*30])
+  const tt=[];for(let u=40.75;u<=42.95;u+=.3)tt.push([X(u),WY(30),cz+s*30])
   wcCurtain(tt,tt.map(()=>1.6))
   // Mounds: along the leading edge, the trailing edge and scattered between; the chord shrinks toward the tip.
   for(let v=3;v<=30;v+=1.15){
-   const le=22+.625*v,te=34+.2983*v,y=acWingY(v)+.2,big=.75+.35*Math.sin(v*.8+s)+wcR(-.15,.2)
+   const le=22+.625*v,te=34+.2983*v,y=WY(v)+.2,big=.75+.35*Math.sin(v*.8+s)+wcR(-.15,.2)
    wcMound(X(le+.4),y,cz+s*(v+wcR(-.4,.4)),.9*big+.2,.8*big)
    wcMound(X(te-.6),y,cz+s*(v+wcR(-.4,.4)),1.1*big+.2,1.1*big)
    if(te-le>3.5&&(v>13||wcPRNG()<.55))wcMound(X(wcR(le+1.4,te-1.6)),y,cz+s*(v+wcR(-.5,.5)),1.3*big,.9*big)
@@ -227,9 +228,9 @@ const acAirframe=cz=>{
   const vs=[];for(let v=2.6;v<=10.5;v+=.5)vs.push(v)
   const drop=vs.map((v,j)=>Math.min(1,.3+(v-2.6)/1.5,.3+(11-v)/1.5)*(1.1+.5*Math.sin(j*.8)+.3*(vnPRNG()-.5)))
   const tops=[],len=[]
-  for(let v=2.6;v<=11;v+=.3){tops.push([X(54.5+.1273*v)+.1,5.5,cz+s*v]);len.push(drop[Math.min(drop.length-1,Math.floor((v-2.6)/.5))])}
+  for(let v=2.6;v<=11;v+=.3){tops.push([X(54.5+.1273*v)+.1,5.5+oy,cz+s*v]);len.push(drop[Math.min(drop.length-1,Math.floor((v-2.6)/.5))])}
   wcCurtain(tops,len)
-  for(let v=3;v<=11;v+=1.2)wcMound(X(53.6+.2*v),5.6,cz+s*v,wcR(.6,1),wcR(.35,.7))
+  for(let v=3;v<=11;v+=1.2)wcMound(X(53.6+.2*v),5.6+oy,cz+s*v,wcR(.6,1),wcR(.35,.7))
  }
  wcFlush()
  // Fuselage crown: one mat draped over the top from t -12 to 14, ragged lower edge at 52 to 70 degrees from the crown (kept above the passenger windows).
@@ -239,7 +240,7 @@ const acAirframe=cz=>{
   const NR=9,rows=[]
   for(let i=0;i<NR;i++){
    const f=i/(NR-1)*2-1
-   rows.push(ts.map((t,j)=>{const th=f*B[j],r=acR(t)+.02;return [AC_X+t,AC_YA+r*Math.cos(th),cz+r*Math.sin(th)]}))
+   rows.push(ts.map((t,j)=>{const th=f*B[j],r=acR(t)+.02;return [ox+t,YA+r*Math.cos(th),cz+r*Math.sin(th)]}))
   }
   acGrid(rows,acVineMat)
  }
@@ -247,12 +248,12 @@ const acAirframe=cz=>{
  for(const a of [1.7,1.95,2.2,-1.7,-1.95,-2.2]){
   const t0=-22+vnPRNG()*34,t1=Math.min(26,t0+4+vnPRNG()*9)
   const ts=[];for(let t=t0;t<=t1;t+=.6)ts.push(t)
-  acGrid([0,.14].map(d=>ts.map(t=>{const th=a+d,r=acR(t)+.012;return [AC_X+t,AC_YA+r*Math.cos(th),cz+r*Math.sin(th)]})),acStreak)
+  acGrid([0,.14].map(d=>ts.map(t=>{const th=a+d,r=acR(t)+.012;return [ox+t,YA+r*Math.cos(th),cz+r*Math.sin(th)]})),acStreak)
  }
  for(const s of [-1,1])for(let k=0;k<4;k++){
   const v=4+vnPRNG()*22,L=2+vnPRNG()*3,ut=34+.2983*v
   const us=[];for(let u=ut-L;u<=ut+.01;u+=.5)us.push(u)
-  acGrid([0,.5].map(dv=>us.map(u=>[X(u),acWingY(v+dv)+.25,cz+s*(v+dv)])),acStreak)
+  acGrid([0,.5].map(dv=>us.map(u=>[X(u),WY(v+dv)+.25,cz+s*(v+dv)])),acStreak)
  }
 }
 // Apron: 60.5 x 62 m per aircraft, top y -0.9 (unchanged), bottom -4.2. Covers the wheels and the wing tips (+-30 m).
