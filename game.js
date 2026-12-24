@@ -138,6 +138,12 @@ function floor(X,Z){
  if(X<=-99&&X>-109.5&&Z>-2.5&&Z<.5)return crossingOpen?causewayTop(-X):undefined
  if(X<=-109.5&&X>-170&&Z>-42&&Z<20)return crossingOpen?CAUSEWAY_APRON:undefined
  if(X<-71&&X>=-89&&Z>6.4&&Z<49.6||X<-89&&X>-238.6&&Math.abs(Z-28)<6.65)return 10
+ // Terminal 1 gates (world-t1-gates.js): connector and piers D, I at y 5; bus stairs and apron at y 0. Stair treads rise 0.2 m per 0.8 m run.
+ if(X>=-70&&X<=-34&&Z>=64.6&&Z<66)return 5
+ if(X>=-70&&X<=-54&&Z>=66&&Z<116||X>=-50&&X<=-34&&Z>=66&&Z<121)return 5
+ if(X>=-62&&X<=-58&&Z>=116&&Z<136)return 5-.2*(Math.floor((Z-116)/.8)+1)
+ if(X>=-46&&X<=-42&&Z>=121&&Z<141)return 5-.2*(Math.floor((Z-121)/.8)+1)
+ if(X>=-70&&X<=-34&&Z>=121&&Z<150)return 0
  const t2=t2FloorAt(X,Z); if(t2!==undefined)return t2 // Terminal 2 interior (world-t2.js)
  return zaFloorAt(X,Z) // ZA001 ground floor and stage (world-za001.js)
 }
