@@ -152,12 +152,16 @@ boat.mesh.add(hull,cabin)
 boat.mesh.position.set(boat.x,WATER_Y+.1,boat.z);scene.add(boat.mesh)
 // Ladder keep-out: a moored hull (0.5 m half-width, quay-parallel) must stay clear of the rails, which end at x -7.2 and x 14.95.
 function nearDock(X,Z){ return DOCKS.some(d=>Math.abs(Z-d.water[1])<3&&Math.abs(X-d.water[0])<3) }
-// The apron and causeway are dry land when open and empty sea when closed. A closed causeway must not let a boat in, or it would be stranded when it opens.
-function boatBlocked(X,Z){ return Math.abs(Z+40)<3&&(X>-7.75&&X<-6||X>14&&X<15.5)||(X>-170&&X<-98.5&&Z>-42&&Z<20&&(X<-109.5||Z>-3.5&&Z<1.5)) }
-// Island ground (world-island.js, top ISLAND_GROUND_Y) is a solid for the boat: it can cross only when the keel (waterY - BOAT_DRAFT) clears the ground top.
+// The apron (X -170..-109.5, Z -42..20, same extent as floor()) stays solid. The causeway strip (Z -3.5..1.5) blocks the boat only while its deck top is above the keel, so a submerged causeway leaves the channel open.
 const BOAT_DRAFT=.3 // keel depth below the water surface (estimate)
+function boatBlocked(X,Z){
+ return Math.abs(Z+40)<3&&(X>-7.75&&X<-6||X>14&&X<15.5)||(X>-170&&X<-109.5&&Z>-42&&Z<20)||(X>-109.5&&X<-98.5&&Z>-3.5&&Z<1.5&&causewayTop(-X)>waterY-BOAT_DRAFT)
+}
+// Island ground (world-island.js, top ISLAND_GROUND_Y) is a solid for the boat: it can cross only when the keel (waterY - BOAT_DRAFT) clears the ground top.
 function floatsOn(X,Z){ return !islandGroundAt(X,Z)||waterY>=ISLAND_GROUND_Y+BOAT_DRAFT }
-function onWater(X,Z){ return X>-440&&X<340&&Math.abs(Z)<330&&floor(X,Z)===undefined&&!boatBlocked(X,Z)&&floatsOn(X,Z)&&!walls.some(([a,b,c,d,lo,hi])=>X>a&&X<b&&Z>c&&Z<d&&lo<waterY+1.2&&hi>waterY) }
+// Hard solids for the boat: out of bounds, a floor (land or causeway deck), island ground the keel cannot clear, and walls. Zones in boatBlocked are not included.
+function boatClear(X,Z){ return X>-440&&X<340&&Math.abs(Z)<330&&floor(X,Z)===undefined&&floatsOn(X,Z)&&!walls.some(([a,b,c,d,lo,hi])=>X>a&&X<b&&Z>c&&Z<d&&lo<waterY+1.2&&hi>waterY) }
+function onWater(X,Z){ return boatClear(X,Z)&&!boatBlocked(X,Z) }
 function dockHint(){
  if(!boat.on){ for(const d of DOCKS) if(Math.hypot(x-d.land[0],z-d.land[1])<2.4&&floor(x,z)===0)return '乗る' }
  else for(const d of DOCKS) if(Math.hypot(boat.x-d.water[0],boat.z-d.water[1])<2.6)return boat.auto?'渡航中':'降りる（Qで対岸へ）'
@@ -226,9 +230,11 @@ function boatStep(f,r,dt){
  if(m>0){
   const dx=(r*cos(yaw)-f*sin(yaw))/m, dz=(-f*cos(yaw)-r*sin(yaw))/m, sp=2.6*Math.min(1,m)*dt
   const X=boat.x+dx*sp, Z=boat.z+dz*sp
-  if(onWater(X,Z)){boat.x=X;boat.z=Z}
-  else if(onWater(X,boat.z))boat.x=X
-  else if(onWater(boat.x,Z))boat.z=Z
+  // A boat already inside a zone that closed around it may always move out: while it is not on water, any clear cell is allowed.
+  const stuck=!onWater(boat.x,boat.z), can=(a,b)=>onWater(a,b)||stuck&&boatClear(a,b)
+  if(can(X,Z)){boat.x=X;boat.z=Z}
+  else if(can(X,boat.z))boat.x=X
+  else if(can(boat.x,Z))boat.z=Z
  }
  x=boat.x;z=boat.z;y=waterY+.4;airborne=false;vx=vz=0
 }
@@ -237,7 +243,7 @@ function boatStep(f,r,dt){
 // It never jumps to another place.
 function boatNudge(){
  boat.grounded=false
- if(floatsOn(boat.x,boat.z))return
+ if(floatsOn(boat.x,boat.z)&&!boatBlocked(boat.x,boat.z)&&floor(boat.x,boat.z)===undefined)return
  let best=null
  for(let r=.5;r<=6&&!best;r+=.5)for(let k=0;k<24&&!best;k++){
   const a=k*Math.PI/12,X=boat.x+Math.cos(a)*r,Z=boat.z+Math.sin(a)*r
