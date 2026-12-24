@@ -89,6 +89,9 @@ const white=0xd7ddda,steel=0x688085,dark=0x263e45,yellow=0xffc749
 // Distance culling per cell. A cell whose nearest point is past the fog cut-off is hidden for that render call.
 // At the cut-off the fog factor is about 0.992, so the cell would show as the fog colour anyway. Applies to the main pass and to the water reflection pass (both call renderer.render on the same scene).
 const cullable=[],_render=renderer.render.bind(renderer),_d=new V()
+// Shadow casters stay visible while their shadow can still reach the culled range: the sun sits at (-37, 58, -31) from the shadow target (set in shadows()),
+// so a point at height H throws its shadow about H * SUN_REACH metres sideways (horizontal 48.27 / height 58).
+const SUN_REACH=Math.hypot(37,31)/58
 function cullBy(o){
  const s=o.isInstancedMesh?(o.computeBoundingSphere(),o.boundingSphere):(o.geometry.computeBoundingSphere(),o.geometry.boundingSphere)
  if(s)cullable.push([o,s.center.clone(),s.radius])
@@ -97,7 +100,10 @@ function cullBy(o){
 renderer.render=(s,c,...rest)=>{
  if(s===scene&&cullable.length){
   const cut=2.2/Math.max(scene.fog.density,1e-4)
-  for(const [o,p,r] of cullable)o.visible=_d.copy(c.position).distanceTo(p)-r<cut
+  for(const [o,p,r] of cullable){
+   const reach=o.castShadow?Math.max(0,p.y+r)*SUN_REACH:0
+   o.visible=_d.copy(c.position).distanceTo(p)-r<cut+reach
+  }
  }
  return _render(s,c,...rest)
 }
