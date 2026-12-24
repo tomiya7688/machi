@@ -56,7 +56,7 @@ const BLD_FLOOR_H=3.4 // storey height used when a height is an estimate (推定
 const bldHash=(a,b=0)=>{const s=Math.sin(a*127.1+b*311.7+17.3)*43758.5453;return s-Math.floor(s)}
 const bldMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.93,metalness:.04,side:T.DoubleSide})
 const bldP=[],bldC=[]
-const BLD_COL={found:0x343b39,wall:0x5a605c,band:0x474e4b,window:0x1b2427,roof:0x3a4240,light:0x3f6a66,mass:0x3d4c3e,vine:0x394637,vineDeep:0x2f3b2f}
+const BLD_COL={found:0x343b39,wall:0x5a605c,band:0x474e4b,window:0x1b2427,roof:0x3a4240,light:0x3f6a66,mass:0x3d4c3e}
 function bldTri(a,b,c,col,jit=0){
  const k=1+(jit-.5)*.16, C=new T.Color(col).multiplyScalar(k)
  bldP.push(...a,...b,...c)
@@ -187,8 +187,60 @@ function bldClashes(x0,x1,z0,z1,y0,y1){
  if(typeof acParts!=='undefined'&&acParts.some(o=>o.x0<x1&&o.x1>x0&&o.z0<z1&&o.z1>z0&&o.y0<y1&&o.y1>y0))return 'aircraft'
  return null
 }
+// Leaf curtains on the walls: the same technique as the wing growth in world-aircraft.js (leaf cards from one leaf-cluster
+// texture, alpha cut-out, both windings), in a darker, greyer green. Own PRNG (bdLeafRng), so rand() and the other seeded streams
+// keep their sequences. Card size grows with distance from the station (cards in view far away must still read as leaves).
+let bdLeafRng=(()=>{let s=8807;return()=>{s=(Math.imul(1664525,s)+1013904223)>>>0;return s/4294967296}})()
+const bdLeafR=(a,b)=>a+(b-a)*bdLeafRng()
+const bdLeafMap=texture(256,256,c=>{
+ c.clearRect(0,0,256,256)
+ const cols=['#1c2820','#223023','#29362a','#18221b','#2e3a2d','#33403a']
+ c.strokeStyle='#262a20';c.lineWidth=3
+ for(let i=0;i<9;i++){const a=i*.7+bdLeafRng();c.beginPath();c.moveTo(128,128);c.quadraticCurveTo(128+Math.cos(a+.5)*50,128+Math.sin(a+.5)*50,128+Math.cos(a)*100,128+Math.sin(a)*100);c.stroke()}
+ for(let i=0;i<230;i++){
+  const a=bdLeafRng()*6.283,d=Math.pow(bdLeafRng(),.65)*108,r=9+bdLeafRng()*9
+  c.save();c.translate(128+Math.cos(a)*d,128+Math.sin(a)*d);c.rotate(bdLeafRng()*6.283);c.fillStyle=cols[Math.floor(bdLeafRng()*cols.length)]
+  c.beginPath();c.moveTo(0,r*.6);c.bezierCurveTo(-r*1.1,r*.3,-r,-r*.9,0,-r*.4);c.bezierCurveTo(r,-r*.9,r*1.1,r*.3,0,r*.6);c.fill();c.restore()
+ }
+})
+const bdLeafMat=new T.MeshStandardMaterial({map:bdLeafMap,color:0x5b7873,roughness:.94,alphaTest:.4,vertexColors:true})
+const bdLeafCards={pos:[],nor:[],uv:[],col:[]}
+let bdLeafCount=0
+// One card: centre c, size w x h, random facing and lean; k = brightness.
+function bdCard(c,w,h,tilt,k){
+ const q=new T.Quaternion().setFromEuler(new T.Euler(tilt,bdLeafR(0,6.283),bdLeafR(-.5,.5),'YXZ'))
+ const R=new V(w/2,0,0).applyQuaternion(q),U=new V(0,h/2,0).applyQuaternion(q)
+ const P=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>[c[0]+R.x*i+U.x*j,c[1]+R.y*i+U.y*j,c[2]+R.z*i+U.z*j])
+ const UV=[[0,0],[1,0],[1,1],[0,1]]
+ const N=new V(bdLeafR(-.3,.3),.8,bdLeafR(-.3,.3)).normalize()
+ for(const i of [0,1,2,0,2,3,0,2,1,0,3,2]){bdLeafCards.pos.push(...P[i]);bdLeafCards.uv.push(...UV[i]);bdLeafCards.nor.push(N.x,N.y,N.z);bdLeafCards.col.push(k*.74,k*bdLeafR(.96,1.04),k*1.12)}
+ bdLeafCount++
+}
+// Card size for a building (metres): 2.1 m near the station, larger with distance (about 2.6 times at 500 m from the station, estimate).
+function bdLeafSize(p){
+ const cx=p.reduce((s,v)=>s+v[0],0)/p.length, cz=p.reduce((s,v)=>s+v[1],0)/p.length
+ return 2.1*Math.min(2.6,1+Math.hypot(cx,cz)/300)
+}
+// A curtain along the edge a..c (length L, outward normal nx,nz) hanging from height top: columns of overlapping cards,
+// spaced about 0.85 card widths apart, narrowing toward the hem. Each column hangs a different depth (3.5 to 9.5 m, estimate).
+// key seeds the depth; the cards use bdLeafRng. The hem stops at -0.4 m (the sea bed is -4.2 m).
+function bdLeafCurtain(a,c,L,nx,nz,top,sz,key){
+ const cols=Math.max(1,Math.round(L/(sz*.85)))
+ for(let j=0;j<cols;j++){
+  const t=(j+.5)/cols+bdLeafR(-.2,.2)/cols
+  const off=.35+sz*.25*bldHash(key,j+40)
+  const bx=a[0]+(c[0]-a[0])*t+nx*off, bz=a[1]+(c[1]-a[1])*t+nz*off
+  const D=3.5+6*bldHash(key,j)
+  for(let d=0;d<D;d+=sz*.85){
+   const y=top-.3-d
+   if(y<-.4)break
+   const f=d/D, s=sz*bdLeafR(.8,1.15)
+   bdCard([bx+bdLeafR(-.25,.25),y-s*.25,bz+bdLeafR(-.25,.25)],s,s*1.1,bdLeafR(-.35,.35),.62-.22*f+bdLeafR(-.06,.06)-.12)
+  }
+ }
+}
 function bldBuild(b,bi){
- const p=bldClean(b.p), n=p.length, sg=bldSign(p)
+ const p=bldClean(b.p), n=p.length, sg=bldSign(p), bdSz=bdLeafSize(p)
  const xs=p.map(v=>v[0]), zs=p.map(v=>v[1])
  const x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs)
  const clash=bldClashes(x0,x1,z0,z1,BLD_FOUND_Y,b.h)
@@ -226,22 +278,8 @@ function bldBuild(b,bi){
     bldQuad(P(t0,yb,.04),P(t1,yb,.04),P(t1,yt,.04),P(t0,yt,.04),BLD_COL.window,bldHash(bi+k,f+i))
    }
   }
-  // Vine curtain: hangs from the top of this edge, continuous along the edge, two layers (the outer one is thicker).
-  if(bldHash(bi*13+i,4)<.85){
-   const segs=Math.max(2,Math.round(L/1.5))
-   const drop=[]
-   for(let s=0;s<=segs;s++){drop.push(3.5+6*bldHash(bi*13+i,20+s))}
-   for(let layer=0;layer<2;layer++){
-    const off=.3+layer*.45, col=layer?BLD_COL.vineDeep:BLD_COL.vine, k=layer?.55:1
-    for(let s=0;s<segs;s++){
-     const t0=s/segs,t1=(s+1)/segs
-     const yt0=top-.2,yt1=top-.2
-     const d0=drop[s]*k,d1=drop[s+1]*k
-     const bot0=Math.max(-.6,yt0-d0),bot1=Math.max(-.6,yt1-d1)
-     bldQuad(P(t0,yt0,off),P(t1,yt1,off),P(t1,bot1,off),P(t0,bot0,off),col,bldHash(bi+s,layer+i))
-    }
-   }
-  }
+  // Leaf curtain: leaf cards hanging from the top of this edge, just outside the wall (see bdLeafCurtain). No flat sheet.
+  if(bldHash(bi*13+i,4)<.85)bdLeafCurtain(a,c,L,nx,nz,top,bdSz,bi*13+i)
  }
  // Roof: triangles of the outline. About 22% of them are open (the hole shows the light panel below), and some carry leaf masses.
  const ears=bldEars(p)
@@ -288,5 +326,8 @@ function bldBuild(b,bi){
  const mesh=new T.Mesh(geo,bldMat)
  mesh.castShadow=true;mesh.receiveShadow=true
  scene.add(mesh)
- console.info('buildings: built',built,'of',BLD_DATA.length,'triangles',bldP.length/9)
+ const lg=new T.BufferGeometry()
+ for(const [k,a,n] of [['pos','position',3],['nor','normal',3],['uv','uv',2],['col','color',3]])lg.setAttribute(a,new T.Float32BufferAttribute(bdLeafCards[k],n))
+ const lm=new T.Mesh(lg,bdLeafMat);lm.castShadow=true;lm.receiveShadow=true;scene.add(lm)
+ console.info('buildings: built',built,'of',BLD_DATA.length,'triangles',bldP.length/9,'leaf cards',bdLeafCount,'leaf triangles',bdLeafCount*4)
 }
