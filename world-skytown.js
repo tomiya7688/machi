@@ -46,6 +46,9 @@ for(let i of [-1,1]){
  box(-136,2,z,9,.5,39,white)
  box(-154,5,z,6,7,.46,blue)
  for(let j=-14;j<14;j++)box(-136+j,2.6,z-i*2.38,.44,.51,.24,dark)
+ // Piers under the elevated girder (estimate: 6 m spacing, centres x -154..-118). Girder underside is y -0.5 (cylinder radius 2.5 at y 2).
+ // Each pier is a cap just under the girder (y -1.05..-0.45) on a shaft down to y -4.2. Not solid.
+ for(let x=-154;x>=-118;x-=6){box(x,-.75,z,2.4,.6,2.4,0x6f7470);box(x,-2.625,z,.9,3.15,.9,0x6f7470)}
 }
 piece(1,-106,12.4,-25,5,33.2,5,white) // column extended down to -4.2 (top kept at 29)
 piece(1,-106,29,-25,10,4,10,dark)
