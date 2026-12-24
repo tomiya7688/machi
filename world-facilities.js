@@ -21,15 +21,15 @@ const FAC_COL={wall:['#4c5452','#565b59','#434c4d','#5b5f5a'],roof:'#333b3b',ste
  fire:'#6a3a2c',police:'#4a5058',bag:'#6d6436',gpu:'#3e4d5c',truck:'#5e5a4e',pile:'#3c4649'}
 const facCols={}; for(const k in FAC_COL) facCols[k]=Array.isArray(FAC_COL[k])?FAC_COL[k].map(c=>new T.Color(c)):new T.Color(FAC_COL[k])
 // Chunks: 160 m square cells of the airport, one mesh each, so the engine culls the ones out of view.
-const FAC_CHUNK=160, facChunks=new Map(), facTriCount={n:0}
+const FAC_CHUNK=160, facChunks=new Map(), facRoofChunks=new Map(), facTriCount={n:0} // roofs go to their own FrontSide mesh (facRoofChunks)
 // hint: the outward direction. The winding is turned so the face normal points that way (the normals come from the winding).
-function facTri(a,b,c,col,k=1,hint=null){
+function facTri(a,b,c,col,k=1,hint=null,into=facChunks){
  if(hint){const u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],v=[c[0]-a[0],c[1]-a[1],c[2]-a[2]]
   const d=(u[1]*v[2]-u[2]*v[1])*hint[0]+(u[2]*v[0]-u[0]*v[2])*hint[1]+(u[0]*v[1]-u[1]*v[0])*hint[2]
   if(d<0){const t=b;b=c;c=t}}
  const C=(col instanceof T.Color?col:new T.Color(col)).clone().multiplyScalar(k)
  const key=Math.floor((a[0]+b[0]+c[0])/3/FAC_CHUNK)+','+Math.floor((a[2]+b[2]+c[2])/3/FAC_CHUNK)
- let ch=facChunks.get(key); if(!ch){ch={P:[],C:[]};facChunks.set(key,ch)}
+ let ch=into.get(key); if(!ch){ch={P:[],C:[]};into.set(key,ch)}
  ch.P.push(a[0],a[1],a[2],b[0],b[1],b[2],c[0],c[1],c[2])
  for(let i=0;i<3;i++)ch.C.push(C.r,C.g,C.b)
  facTriCount.n++
@@ -126,20 +126,26 @@ function facShell(s,si){
   }
  }
  // Roof: ear-clipped triangles (roofs are 2-D inside their own footprint, so they push no solids)
- // at a flat roof height (0.95 H), each cut into a grid of ~10 m cells. About 22 % of the cells are open.
- const ears=facEar(P),RY=H*.95
+ // at the wall-top heights (see below), each cut into a grid of ~10 m cells. About 22 % of the cells are open.
+ // The roof follows the wall tops: each corner sits at its wall's top height, and the points between corners are blended
+ // by barycentric weights. So every roof edge on the outline lies exactly on the wall's top line (no gap, no poke-through).
+ // Roofs use a FrontSide material, so the top faces are not drawn from below (that was the beige sun-lit facet).
+ // The underside is a second, darker triangle just below, facing down.
+ const ears=facEar(P)
  ears.forEach(([ia,ib,ic],ti)=>{
-  const A=P[ia],B=P[ib],C=P[ic],k=si*17+ti
+  const A=P[ia],B=P[ib],C=P[ic],k=si*17+ti,tA=top[ia],tB=top[ib],tC=top[ic]
   const L=Math.max(Math.hypot(B[0]-A[0],B[1]-A[1]),Math.hypot(C[0]-B[0],C[1]-B[1]),Math.hypot(A[0]-C[0],A[1]-C[1])),n=Math.max(1,Math.ceil(L/20))
   const pt=(i,j)=>[A[0]+(B[0]-A[0])*i/n+(C[0]-A[0])*j/n,A[1]+(B[1]-A[1])*i/n+(C[1]-A[1])*j/n]
-  const roofTri=(p,q,r,key)=>{
+  const hOf=(i,j)=>{const wB=i/n,wC=j/n;return (1-wB-wC)*tA+wB*tB+wC*tC}
+  const roofTri=(p,q,r,hp,hq,hr,key)=>{
    if(facHash(key,8)<.22)return // open cell: the ground shows through
-   facTri([p[0],RY,p[1]],[q[0],RY,q[1]],[r[0],RY,r[1]],FAC_COL.roof,.9+.2*facHash(key,9),[0,1,0])
-   if(facHash(key,10)<.12){const cx=(p[0]+q[0]+r[0])/3,cz=(p[1]+q[1]+r[1])/3;facBlob(cx,RY+.3,cz,1+1.2*facHash(key,11),key+3,facHash(key,12)-.5,facBall0)}
+   facTri([p[0],hp,p[1]],[q[0],hq,q[1]],[r[0],hr,r[1]],FAC_COL.roof,.9+.2*facHash(key,9),[0,1,0],facRoofChunks)
+   facTri([p[0],hp-.06,p[1]],[r[0],hr-.06,r[1]],[q[0],hq-.06,q[1]],FAC_COL.roof,.45+.1*facHash(key,13),[0,-1,0],facRoofChunks) // muted underside
+   if(facHash(key,10)<.12){const cx=(p[0]+q[0]+r[0])/3,cz=(p[1]+q[1]+r[1])/3,cy=(hp+hq+hr)/3;facBlob(cx,cy+.3,cz,1+1.2*facHash(key,11),key+3,facHash(key,12)-.5,facBall0)}
   }
   for(let i=0;i<n;i++)for(let j=0;j<n-i;j++){
-   roofTri(pt(i,j),pt(i+1,j),pt(i,j+1),k*997+i*31+j*7)
-   if(i+j+1<n)roofTri(pt(i+1,j),pt(i+1,j+1),pt(i,j+1),k*997+i*31+j*7+500)
+   roofTri(pt(i,j),pt(i+1,j),pt(i,j+1),hOf(i,j),hOf(i+1,j),hOf(i,j+1),k*997+i*31+j*7)
+   if(i+j+1<n)roofTri(pt(i+1,j),pt(i+1,j+1),pt(i,j+1),hOf(i+1,j),hOf(i+1,j+1),hOf(i,j+1),k*997+i*31+j*7+500)
   }
  })
  // Plant mass on the outer top corners (where the roof meets the walls).
@@ -235,6 +241,16 @@ const FAC_DATA={"shells":[{"id":"way/729350752","name":"Aichi Sky Expo","kind":"
   geo.computeVertexNormals()
   const mesh=new T.Mesh(geo,mat)
   mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh)
+ }
+ const roofMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.95,metalness:.03,side:T.FrontSide})
+ for(const ch of facRoofChunks.values()){
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(ch.P,3))
+  geo.setAttribute('color',new T.Float32BufferAttribute(ch.C,3))
+  geo.computeVertexNormals()
+  const mesh=new T.Mesh(geo,roofMat)
+  // Roofs do not cast shadows: their shadow cut hard sun-lit triangles (the beige facets) into the inner walls.
+  mesh.receiveShadow=true;scene.add(mesh)
  }
  console.info('facilities: triangles',facTriCount.n,'chunks',facChunks.size,'built',JSON.stringify(cnt),'skipped',facSkipped.length,facSkipped.join('; '))
 }
