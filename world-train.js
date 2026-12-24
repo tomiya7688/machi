@@ -1,8 +1,13 @@
 // Four cars, open boarding doors, central aisle and paired seats.
 const blue=0x1774bc
+// Central aisle floor: muted, dirty grey-brown (blue is still used by other objects, so it is not changed).
+const aisleFloor=0x57534c
 for(let car=0;car<4;car++){
  let z=-12-car*19.6
- box(-5.6,-.23,z,2.7,.46,19.6,blue)
+ box(-5.6,-.23,z,2.7,.46,19.6,aisleFloor)
+ // Worn floor: seams between boards and a few dark debris patches (fixed positions, no rand()).
+ for(let j=-9;j<=9;j+=1.6)box(-5.6,.004,z+j,2.68,.008,.035,0x2c2a26)
+ for(let j=-8;j<=8;j+=4)box(-5.6+(car%2?.5:-.45),.006,z+j+car*.7,.5,.012,.4,0x3b3730)
  box(-5.6,2.72,z,2.76,.22,19.6,white)
  box(-5.6,2.91,z,2.6,.26,19.4,0xb9c3c5)
  for(let side of [-1,1]){
