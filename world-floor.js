@@ -21,7 +21,7 @@ function gridOf(list,box){
 }
 const nearby=(g,x,z)=>g.get(cellKey(Math.floor(x/GRID),Math.floor(z/GRID)))||[]
 const floorGrid=gridOf(floors,f=>[f[0],f[1],f[2],f[3]]),solidGrid=gridOf(solids,o=>[o.x0,o.x1,o.z0,o.z1])
-const onFloor=(x,z,y,m=0)=>nearby(floorGrid,x,z).some(f=>Math.abs(f[4]-y)<.01&&x>f[0]+m&&x<f[1]-m&&z>f[2]+m&&z<f[3]-m)
+const onFloor=(x,z,y,m=0)=>!(Math.abs(y-5)<.01&&inArrivalHole(x,z,m))&&nearby(floorGrid,x,z).some(f=>Math.abs(f[4]-y)<.01&&x>f[0]+m&&x<f[1]-m&&z>f[2]+m&&z<f[3]-m)
 const onBed=(x,z,y)=>y>-.1&&y<3&&z<1&&onTrack(x)
 const blocked=(x,y,z,r=.02)=>nearby(solidGrid,x,z).some(o=>o.y1>y+.03&&o.y0<y+.3&&x>o.x0-r&&x<o.x1+r&&z>o.z0-r&&z<o.z1+r)
 // Triangles collected per 32 m chunk, so off-screen chunks are culled.
