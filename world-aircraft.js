@@ -453,6 +453,31 @@ const acAirframe=(cz,ox=AC_X,oy=0)=>{
  perch(AC_STAB,1,4.6,.6,.9,.6);perch(AC_STAB,-1,3.4,.6,.8,.55)
  drape(14.5,.1,2.6,.75,230);drape(12.6,.75,1,.55,60);drape(30.5,-.2,3,.7,240);drape(33.6,-.95,.9,.7,80);drape(45,.15,2,.8,150)
  for(const [u,r] of [[14,1.1],[29.6,1.2],[31.6,.9],[44.6,.8]]){const p=S(u,0,-.15);wcMound(p[0],p[1],p[2],r,r*.65)}
+ // Climbers: ivy stems that rise from the apron (G) into the underside of a wing or a gear strut. Each one is a run of
+ // cards that narrows toward the top, leans and wanders sideways, skips some steps (gaps), and carries a thin dark
+ // stem card and the odd side shoot. Nothing is placed without a support at its top end.
+ const climber=(base,top,w0,w1,lean)=>{
+  const [bx,by,bz]=base,[tx,ty,tz]=top,L=Math.hypot(tx-bx,ty-by,tz-bz),ph=wcPRNG()*6.283,steps=Math.max(5,Math.round(L/.4))
+  const at=f=>[bx+(tx-bx)*f+lean*sin(pi*f)*(1-f*.5)+.18*sin(f*6.5+ph)*f,by+(ty-by)*f,bz+(tz-bz)*f+.22*sin(f*4.3+ph*1.7)*f]
+  for(let i=0;i<=steps;i++){
+   const f=i/steps,p=at(f),w=(w0+(w1-w0)*f)*wcR(.7,1.2),mid=i>0&&i<steps
+   if(mid&&wcPRNG()<.2)continue
+   if(i<steps){const q=at(f+1/steps);wcCard(p,.06,Math.hypot(q[0]-p[0],q[1]-p[1],q[2]-p[2])*1.1,wcR(-.2,.2),.28+.12*f)}
+   wcCard(p,w,w*1.15,wcR(-.5,.5),.55+.4*f+wcR(-.08,.08))
+   if(mid&&wcPRNG()<.35){const sd=(wcPRNG()<.5?-1:1)*wcR(.25,.5)*(w0+.2);wcCard([p[0]+sd*.7,p[1]+.1,p[2]+sd*.5],w*.6,w*.8,wcR(-.6,0),.45+.25*f)}
+  }
+ }
+ // Wing underside at chord fraction c, a little below the skin so the top of the stem tucks against it.
+ const under=(s,v,c)=>{const e=edge(AC_WING,s,v),u=e.le+(e.te-e.le)*c;return [X(u),Y(e.h-e.th*acFoil(c)*.92+.02),cz+s*v]}
+ for(const [s,v,c,lean] of [[1,7.2,.78,.5],[-1,6.6,.7,-.45]]){
+  const t=under(s,v,c)
+  climber([t[0]+.9,G,t[2]-s*.5],t,.95,.35,lean)
+ }
+ // Gear: a stem up each main strut, from the apron on the inboard side of the wheels to the strut brace.
+ for(const [u,v] of AC_GEAR.slice(1)){
+  const s=Math.sign(v),x=X(u),z=cz+v
+  climber([x+1.3,G,z-s*1.5],[x+.25,Y(2.1),z+s*.3],.9,.3,-.4)
+ }
  wcFlush()
 }
 // Apron: 60.5 x 62 m per aircraft, top y -0.9 (unchanged), bottom -4.2. Covers the wheels and the wing tips (+-30.06 m).
