@@ -43,9 +43,21 @@ function plantClear(x,y,z,s,h){
   const dx=Math.max(o.x0-x,0,x-o.x1), dy=Math.max(o.y0-cy,0,cy-o.y1), dz=Math.max(o.z0-z,0,z-o.z1)
   return dx*dx+dy*dy+dz*dz<r*r })
 }
+// Each canopy mass is the n crossed cards (as before) plus a shell of cards tangent to a sphere, so the mass has depth
+// and does not read as one flat sheet from the camera. The shell uses fixed golden-angle directions, not rand(), so the
+// shared rand() sequence is unchanged.
+const shellDirs=6
 function foliage(x,y,z,s,h=s,hang=false,n=3){
  if(!plantClear(x,y,z,s,h))return
- for(let i=0;i<n;i++)piece(2,x,y,z,s,h,1,0xffffff,plantMat(y,h,hang),new T.Quaternion().setFromEuler(new T.Euler(rand()*.9-.45,i*pi/n+rand()*.6,hang?pi:0,'YXZ')))
+ const m=plantMat(y,h,hang)
+ for(let i=0;i<n;i++)piece(2,x,y,z,s,h,1,0xffffff,m,new T.Quaternion().setFromEuler(new T.Euler(rand()*.9-.45,i*pi/n+rand()*.6,hang?pi:0,'YXZ')))
+ if(hang||m===grass)return
+ const phase=((x*37.1+z*91.7)%(2*pi)+2*pi)%(2*pi), r=Math.min(s,h)*.3
+ for(let k=0;k<shellDirs;k++){
+ const zc=1-2*(k+.5)/shellDirs, rad=Math.sqrt(1-zc*zc), a=k*2.399963+phase
+ const dir=new V(rad*cos(a),zc,rad*sin(a))
+ piece(2,x+dir.x*r,y+dir.y*r,z+dir.z*r,s*.72,h*.6,1,0xffffff,m,new T.Quaternion().setFromUnitVectors(new V(0,0,1),dir))
+ }
 }
 function tree(x,y,z,h){
  box(x,y+.65,z,h*.073,1.3,h*.073,0x574633,true)
