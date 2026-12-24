@@ -35,3 +35,39 @@ for(const [a,p,lo,hi,side] of QUAY){
  if(a==='x')box(p+off,y,c,QUAY_T,h,len,QUAY_C,false)
  else box(c,y,p+off,len,h,QUAY_T,QUAY_C,false)
 }
+// Ladders: a fixed rung ladder on the water face of each dock, bolted to the quay face (visual only; climbing is in game.js).
+// Rails stand 0.2 m out from the face, rungs every 0.25 m from y 0 down to y -3. cx is the climbing position in front of the rails.
+const LADDER_RUNG=.25
+const LADDERS=[
+ {face:-7,out:-1,z:-40,cx:-7.1,land:[-6.4,-40]},
+ {face:14.75,out:1,z:-40,cx:14.85,land:[14.4,-40]}
+]
+const LADDER_C=0x2d3432,LADDER_R=0x4a4c44
+for(const L of LADDERS){
+ const {cx,z}=L
+ for(const dz of [-.35,.35]){
+  box(cx,-1.5,z+dz,.2,3,.06,LADDER_C) // rail
+  for(const by of [-.3,-1.5,-2.7])box(L.face+L.out*.02,by,z+dz,.04,.1,.1,LADDER_C) // bracket bolted to the face
+ }
+ for(let k=0;k<=12;k++)box(cx,-k*LADDER_RUNG,z,.2,.03,.7,LADDER_R) // rung
+}
+// Quay-face detail (visual only): thin layers on the land side of each face, inside the 0.03 m wall setback.
+// Each layer is 0.004 m thick at its own depth d, so no two layers share a plane (no z-fighting).
+const FACE_T=.004
+function faceBox(a,p,land,u0,u1,y0,y1,d,c){
+ const o=land*d,h=y1-y0,y=(y0+y1)/2
+ if(a==='x')box(p+o,y,(u0+u1)/2,FACE_T,h,u1-u0,c)
+ else box((u0+u1)/2,y,p+o,u1-u0,h,FACE_T,c)
+}
+for(const [a,p,lo,hi,land] of QUAY){
+ const fb=(u0,u1,y0,y1,c,d)=>faceBox(a,p,land,u0,u1,y0,y1,d,c)
+ fb(lo,hi,-3.125,-.48,0x3b4541,.004) // wet band, darker than the wall
+ fb(lo,hi,-.58,-.48,0x8e9893,.008) // high-water salt line (pale crust)
+ fb(lo,hi,-3.15,-3.1,0x4f5c4d,.008) // low-water algae line
+ for(const cy of [-1,-2,-3])fb(lo,hi,cy-.01,cy+.01,0x353d3a,.012) // horizontal courses
+ for(let u=lo+2.4;u<hi-.3;u+=2.4){ // vertical joints every 2.4 m from the 'from' end
+  fb(u-.08,u+.08,-.5,-.04,0x2f3a36,.016) // stain running down from the joint
+  fb(u-.025,u+.025,-3.125,-.12,0x2b3230,.02) // recessed joint line
+  fb(u-.06,u+.06,-.48,-.12,0x3a4a3c,.024) // dry moss in the joint, above the salt line
+ }
+}
