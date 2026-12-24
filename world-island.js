@@ -207,7 +207,7 @@ const ISLAND_TAXIWAYS=[
 // Source: OpenStreetMap, (c) OpenStreetMap contributors, ODbL. Coordinates: x east, z south, metres from the station origin
 // (local equirectangular, see the footprint data in the project notes). Only the outline, runway and taxiways are drawn.
 // Heights: ground top -1.9 (stage 1 setting). The ground is below the station floor (y 0) and the deck (y 5 and 10), so
-// nothing here rises into the station. No physics (floor(), onWater, walls, solids) uses this file.
+// nothing here rises into the station. Boat physics (game.js) reads islandGroundAt() from this file: the ground blocks the boat unless it floats over it.
 // Values marked (estimate) are not in the source data.
 const ISLAND_GROUND_Y=-1.9 // ground top; submerged at high tide (-0.48), exposed at low tide (-3.125)
 const ISLAND_SURFACE_LIFT=.06 // runway and taxiway ribbons sit this far above the ground (avoids z-fighting)
@@ -247,17 +247,60 @@ function islandRibbon(lines,w,y){
  }
  return pos
 }
-// Ground: the outline triangulated as one flat polygon (no holes). Triangles are wound to face up.
+// Dredged boat basin: a U-shaped hole in the ground, around the two docks, ladders and the channel between them.
+// Open to the sea on the north; the arms end at z -36 (south of the docks). The notch between the arms is the quay land (floor 0).
+// Coordinates (estimate, from game.js: docks at z -40, ladders at x -7.1 and 14.85, channel at z -85).
+const ISLAND_BASIN=[[-10,-36],[-10,-90],[18.5,-90],[18.5,-36],[14.75,-36],[14.75,-77.8],[-7,-77.8],[-7,-36]]
+const ISLAND_BOUNDS=[Math.min(...ISLAND_OUTLINE.map(p=>p[0])),Math.max(...ISLAND_OUTLINE.map(p=>p[0])),Math.min(...ISLAND_OUTLINE.map(p=>p[1])),Math.max(...ISLAND_OUTLINE.map(p=>p[1]))]
+// Even-odd point-in-polygon test in the x,z plane.
+function islandPointIn(P,x,z){
+ let c=false
+ for(let i=0,j=P.length-1;i<P.length;j=i++){
+  const [xi,zi]=P[i],[xj,zj]=P[j]
+  if((zi>z)!==(zj>z)&&x<(xj-xi)*(z-zi)/(zj-zi)+xi)c=!c
+ }
+ return c
+}
+// True where the island ground (top y ISLAND_GROUND_Y) lies under the point: inside the outline and outside the basin.
+function islandGroundAt(X,Z){
+ if(X<ISLAND_BOUNDS[0]||X>ISLAND_BOUNDS[1]||Z<ISLAND_BOUNDS[2]||Z>ISLAND_BOUNDS[3])return false
+ return islandPointIn(ISLAND_OUTLINE,X,Z)&&!islandPointIn(ISLAND_BASIN,X,Z)
+}
+// Ground: the outline triangulated as one flat polygon, with the basin as a hole. Triangles are wound to face up.
 function buildIslandGround(){
  const shape=ISLAND_OUTLINE.map(([x,z])=>new T.Vector2(x,z))
- const tris=T.ShapeUtils.triangulateShape(shape,[])
+ const hole=ISLAND_BASIN.map(([x,z])=>new T.Vector2(x,z))
+ const tris=T.ShapeUtils.triangulateShape(shape,[hole])
+ const all=shape.concat(hole)
  const pos=[]
  for(const [i,j,k] of tris){
   const p=v=>[v.x,ISLAND_GROUND_Y,v.y]
-  islandTri(pos,p(shape[i]),p(shape[j]),p(shape[k]),[0,1,0])
+  islandTri(pos,p(all[i]),p(all[j]),p(all[k]),[0,1,0])
  }
  islandMesh(pos,ISLAND_MAT.ground)
  return tris.length
+}
+// Basin: a sea-bed floor at ISLAND_SEA_BED_Y and one vertical wall per basin edge, from the bed up to the ground top, facing into the basin.
+function buildIslandBasin(){
+ const pos=[],n=ISLAND_BASIN.length
+ let area2=0
+ for(let i=0;i<n;i++){const [ax,az]=ISLAND_BASIN[i],[bx,bz]=ISLAND_BASIN[(i+1)%n];area2+=ax*bz-bx*az}
+ const bed=ISLAND_BASIN.map(([x,z])=>new T.Vector2(x,z))
+ for(const [i,j,k] of T.ShapeUtils.triangulateShape(bed,[])){
+  const p=v=>[v.x,ISLAND_SEA_BED_Y,v.y]
+  islandTri(pos,p(bed[i]),p(bed[j]),p(bed[k]),[0,1,0])
+ }
+ for(let i=0;i<n;i++){
+  const [ax,az]=ISLAND_BASIN[i],[bx,bz]=ISLAND_BASIN[(i+1)%n]
+  const dx=bx-ax,dz=bz-az,l=Math.hypot(dx,dz)
+  if(l<1e-6)continue
+  // Left normal of the edge points into the basin for a counter-clockwise polygon (area2 > 0), right normal otherwise.
+  const out=area2>0?[-dz/l,0,dx/l]:[dz/l,0,-dx/l]
+  const p0=[ax,ISLAND_SEA_BED_Y,az],p1=[bx,ISLAND_SEA_BED_Y,bz],p2=[bx,ISLAND_GROUND_Y,bz],p3=[ax,ISLAND_GROUND_Y,az]
+  islandTri(pos,p0,p1,p2,out);islandTri(pos,p0,p2,p3,out)
+ }
+ islandMesh(pos,ISLAND_MAT.wall)
+ return n
 }
 // Seawall: one vertical quad per outline edge, from the sea bed up to the wall top, facing outward.
 function buildIslandSeawall(){
@@ -280,11 +323,12 @@ function buildIslandSeawall(){
 }
 function buildIsland(){
  const groundTris=buildIslandGround()
+ const basinEdges=buildIslandBasin()
  const wallQuads=buildIslandSeawall()
  const runwayPos=islandRibbon([ISLAND_RUNWAY],ISLAND_RUNWAY_W,ISLAND_GROUND_Y+ISLAND_SURFACE_LIFT)
  islandMesh(runwayPos,ISLAND_MAT.runway)
  const taxiPos=islandRibbon(ISLAND_TAXIWAYS,ISLAND_TAXIWAY_W,ISLAND_GROUND_Y+ISLAND_SURFACE_LIFT)
  islandMesh(taxiPos,ISLAND_MAT.taxiway)
- return {groundTris,wallQuads,runwayTris:runwayPos.length/9,taxiTris:taxiPos.length/9}
+ return {groundTris,basinEdges,wallQuads,runwayTris:runwayPos.length/9,taxiTris:taxiPos.length/9}
 }
 const ISLAND_STATS=buildIsland()

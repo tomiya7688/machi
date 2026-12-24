@@ -149,7 +149,10 @@ boat.mesh.position.set(boat.x,WATER_Y+.1,boat.z);scene.add(boat.mesh)
 // Ladder keep-out: a moored hull (0.5 m half-width, quay-parallel) must stay clear of the rails, which end at x -7.2 and x 14.95.
 function nearDock(X,Z){ return DOCKS.some(d=>Math.abs(Z-d.water[1])<3&&Math.abs(X-d.water[0])<3) }
 function boatBlocked(X,Z){ return Math.abs(Z+40)<3&&(X>-7.75&&X<-6||X>14&&X<15.5) }
-function onWater(X,Z){ return Math.abs(X+90)<340&&Math.abs(Z)<330&&floor(X,Z)===undefined&&!boatBlocked(X,Z)&&!walls.some(([a,b,c,d,lo,hi])=>X>a&&X<b&&Z>c&&Z<d&&lo<waterY+1.2&&hi>waterY) }
+// Island ground (world-island.js, top ISLAND_GROUND_Y) is a solid for the boat: it can cross only when the keel (waterY - BOAT_DRAFT) clears the ground top.
+const BOAT_DRAFT=.3 // keel depth below the water surface (estimate)
+function floatsOn(X,Z){ return !islandGroundAt(X,Z)||waterY>=ISLAND_GROUND_Y+BOAT_DRAFT }
+function onWater(X,Z){ return Math.abs(X+90)<340&&Math.abs(Z)<330&&floor(X,Z)===undefined&&!boatBlocked(X,Z)&&floatsOn(X,Z)&&!walls.some(([a,b,c,d,lo,hi])=>X>a&&X<b&&Z>c&&Z<d&&lo<waterY+1.2&&hi>waterY) }
 function dockHint(){
  if(!boat.on){ for(const d of DOCKS) if(Math.hypot(x-d.land[0],z-d.land[1])<2.4&&floor(x,z)===0)return '乗る' }
  else for(const d of DOCKS) if(Math.hypot(boat.x-d.water[0],boat.z-d.water[1])<2.6)return boat.auto?'渡航中':'降りる（Qで対岸へ）'
@@ -222,7 +225,17 @@ function boatStep(f,r,dt){
  }
  x=boat.x;z=boat.z;y=waterY+.4;airborne=false;vx=vz=0
 }
+// If the tide drops while the boat is over the ground, move it to the nearest basin point (dock or channel), so it is never left under the ground.
+function boatNudge(){
+ if(floatsOn(boat.x,boat.z))return
+ const C=[...DOCKS.map(d=>d.water),...[-8.4,0,8,16.4].map(cx=>[cx,CHANNEL_Z])]
+ let best=C[0],bd=1e9
+ for(const c of C){const dd=Math.hypot(c[0]-boat.x,c[1]-boat.z);if(dd<bd){bd=dd;best=c}}
+ boat.x=best[0];boat.z=best[1]
+ if(boat.on){x=boat.x;z=boat.z}
+}
 function boatUpdate(now){
+ boatNudge()
  boat.mesh.position.set(boat.x,waterY+.1+sin(now*.0017)*.025,boat.z)
  // Moored at a dock the hull is quay-parallel (long axis along z), so the bow cannot reach the ladder
  const parallel=!boat.auto&&nearDock(boat.x,boat.z)
