@@ -444,13 +444,16 @@ function buildIslandGround(){
 // Decay after a hundred years. The pavement is cracked and its slabs are broken and heaved. Wide cracks run across the runway and taxiways
 // and off their edges. Grass clumps grow out of the cracks and across the old grass strips; thickets and young trees (3 to 8 m) stand on the
 // pavement and beside it; ivy lies over the fallen lights. Plants are crossed leaf cards (grass) and leaf masses (thicket, crown, ivy).
-// Everything is instanced. Items are grouped in ISLAND_CHUNK metre chunks, each a THREE.Group, so three.js frustum-culls far chunks and
-// islandDecayCull(x,z,r) hides the chunks beyond r. Every item passes islandClear (ground under it and not dredged water) and rests on the
-// pavement top or the ground top. A local seeded RNG is used, never the shared rand().
+// Draw cost: items are merged per ISLAND_CHUNK metre tile, each tile a THREE.Group with two meshes: leaf plants (no shadow) and trunks,
+// crowns, lamps and slabs (receive shadow). Cracks, paint and puddles are one mesh each for the island. Before every frame the
+// renderer hides the tiles beyond ISLAND_VEG_R metres from the camera (islandDecayCull); the fog has hidden them by then.
+// Every item passes islandClear (ground under it and not dredged water) and rests on the pavement top or the ground top.
+// A local seeded RNG is used, never the shared rand().
 const ISLAND_MUTED_GREENS=[0x3c4a38,0x44533f,0x4d5a45,0x35423a,0x56634c]
 const ISLAND_IVY_GREEN=0x2f3d2c
 const ISLAND_SLAB_GREYS=[0x1f2624,0x6c7770,0x2a3330,0x7a8279]
-const ISLAND_CHUNK=300 // chunk size in metres (estimate)
+const ISLAND_CHUNK=60 // tile size in metres (estimate)
+const ISLAND_VEG_R=90 // tiles beyond this distance from the camera are hidden; the fog is near-opaque there (FogExp2 density .018)
 const ISLAND_CHUNKS=[] // {grp,kx,kz}, filled by buildIslandDecay
 function islandRng(s){return()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 // Distance from (x,z) to a polyline in the x,z plane.
@@ -501,12 +504,12 @@ function islandDecayCull(px,pz,r){
   c.grp.visible=Math.hypot(dx,dz)<=r
  }
 }
-// Six grass blades splaying out from a narrow base, up to 1 m tall, base at y 0: 12 triangles. Each blade is a card in a vertical plane,
+// Four grass blades splaying out from a narrow base, up to 1 m tall, base at y 0: 8 triangles. Each blade is a card in a vertical plane,
 // narrow at the root and leaning outward at the tip, so the clump reads as grass rather than a solid tent.
 function islandClumpGeo(){
- const pos=[],hs=[1,.8,.95,.7,1,.85]
- for(let k=0;k<6;k++){
-  const a=k*Math.PI/6+.2,dx=Math.cos(a),dz=Math.sin(a),px=-dz,pz=dx,h=hs[k]
+ const pos=[],hs=[1,.8,.9,.7]
+ for(let k=0;k<4;k++){
+  const a=k*Math.PI/2+.2,dx=Math.cos(a),dz=Math.sin(a),px=-dz,pz=dx,h=hs[k]
   const b1=[-px*.04,0,-pz*.04],b2=[px*.04,0,pz*.04]
   const t1=[dx*.38-px*.01,h,dz*.38-pz*.01],t2=[dx*.38+px*.01,h,dz*.38+pz*.01]
   pos.push(...b1,...b2,...t2,...b1,...t2,...t1)
@@ -528,6 +531,30 @@ function islandBlobGeo(seed,detail){
  p.needsUpdate=true
  g.computeVertexNormals()
  return islandBaseZero(g)
+}
+// Merges instances of one geometry into a single non-indexed buffer: each copy is moved by its matrix and given its colour
+// (cols[i] per instance, or col for all). Normals follow the matrix. Returns null when there are no instances.
+function islandMerge(parts){
+ const P=[],N=[],C=[],v=new T.Vector3(),n=new T.Vector3(),nm=new T.Matrix3()
+ for(const p of parts){
+  if(!p.mats.length)continue
+  const g=p.geo.index?p.geo.toNonIndexed():p.geo,pa=g.attributes.position,na=g.attributes.normal
+  p.mats.forEach((m,i)=>{
+   nm.getNormalMatrix(m)
+   const col=p.cols?p.cols[i]:p.col
+   for(let k=0;k<pa.count;k++){
+    v.fromBufferAttribute(pa,k).applyMatrix4(m);P.push(v.x,v.y,v.z)
+    n.fromBufferAttribute(na,k).applyMatrix3(nm).normalize();N.push(n.x,n.y,n.z)
+    C.push(col.r,col.g,col.b)
+   }
+  })
+ }
+ if(!P.length)return null
+ const out=new T.BufferGeometry()
+ out.setAttribute('position',new T.Float32BufferAttribute(P,3))
+ out.setAttribute('normal',new T.Float32BufferAttribute(N,3))
+ out.setAttribute('color',new T.Float32BufferAttribute(C,3))
+ return out
 }
 function buildIslandDecay(){
  const rnd=islandRng(7733)
@@ -680,64 +707,63 @@ function buildIslandDecay(){
   thick:islandBlobGeo(11,0),
   crown:islandBlobGeo(23,1),
   ivy:islandBlobGeo(37,0),
-  trunk:new T.CylinderGeometry(.12,.17,1,5).translate(0,.5,0),
-  pole:new T.CylinderGeometry(.14,.12,2.6,6),
+  trunk:new T.CylinderGeometry(.12,.17,1,5,1,true).translate(0,.5,0),
+  pole:new T.CylinderGeometry(.14,.12,2.6,6,1,true),
   head:new T.BoxGeometry(.5,.3,.5),
-  stump:new T.CylinderGeometry(.16,.2,1,6).translate(0,.5,0),
+  stump:new T.CylinderGeometry(.16,.2,1,6,1,true).translate(0,.5,0),
   puddle:new T.CircleGeometry(1,14).rotateX(-Math.PI/2),
   slab:new T.BoxGeometry(1,.2,1)
  }
- const plantMat=new T.MeshStandardMaterial({color:0xffffff,roughness:.95,metalness:0,side:T.DoubleSide})
- const ivyMat=new T.MeshStandardMaterial({color:ISLAND_IVY_GREEN,roughness:.95,metalness:0,side:T.DoubleSide})
- const woodMat=new T.MeshStandardMaterial({color:0x3d3a34,roughness:1,metalness:0})
- const ironMat=new T.MeshStandardMaterial({color:0x3a4040,roughness:.8,metalness:0})
- const lampMat=new T.MeshStandardMaterial({color:0x4d5450,roughness:.8,metalness:0})
- const slabMat=new T.MeshStandardMaterial({color:0x363e3d,roughness:.95,metalness:0})
+ const plantMat=new T.MeshStandardMaterial({color:0xffffff,roughness:.95,metalness:0,side:T.DoubleSide,vertexColors:true})
+ const hardMat=new T.MeshStandardMaterial({color:0xffffff,roughness:.95,metalness:0,side:T.DoubleSide,vertexColors:true})
  const puddleMat=new T.MeshStandardMaterial({color:0x2c3538,roughness:.15,metalness:0,transparent:true,opacity:.8,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3})
  const crackMat=new T.MeshStandardMaterial({color:0x111716,roughness:1,metalness:0,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4})
  const paintMat=new T.MeshStandardMaterial({color:0x8a9088,roughness:.95,metalness:0,transparent:true,opacity:.5,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3})
+ const ivyCol=new T.Color(ISLAND_IVY_GREEN),woodCol=new T.Color(0x3d3a34),ironCol=new T.Color(0x3a4040),lampCol=new T.Color(0x4d5450)
  const count={tris:0,instances:0,draws:0}
- const addMesh=(grp,g,mat,list,cols)=>{
-  if(!list.length)return
-  const m=new T.InstancedMesh(g,mat,list.length)
-  list.forEach((mx,i)=>{m.setMatrixAt(i,mx);if(cols)m.setColorAt(i,cols[i])})
-  m.receiveShadow=true;m.castShadow=false;m.computeBoundingSphere();grp.add(m)
-  count.tris+=(g.index?g.index.count:g.attributes.position.count)/3*list.length
-  count.instances+=list.length;count.draws++
+ const leafParts=c=>[{geo:geo.clump,mats:c.grass,cols:c.grassC},{geo:geo.thick,mats:c.thick,cols:c.thickC},{geo:geo.ivy,mats:c.ivy,col:ivyCol}]
+ const hardParts=c=>[{geo:geo.trunk,mats:c.trunk,col:woodCol},{geo:geo.crown,mats:c.crown,cols:c.crownC},{geo:geo.pole,mats:c.poles,col:ironCol},{geo:geo.head,mats:c.heads,col:lampCol},{geo:geo.stump,mats:c.stumps,col:ironCol},{geo:geo.slab,mats:c.slab,cols:c.slabC}]
+ // One merged mesh per kind and tile. Leaves take no shadow (small grass); trunks, crowns, lamps and slabs do.
+ const addTile=(grp,g,mat,shadow)=>{
+  if(!g)return
+  const m=new T.Mesh(g,mat);m.castShadow=false;m.receiveShadow=shadow;grp.add(m)
+  count.tris+=g.attributes.position.count/3;count.draws++
  }
- const addRibbon=(grp,lines,w,y,mat)=>{
-  const pos=islandRibbon(lines,w,y)
+ const tot={grass:0,shrubs:0,trees:0,ivy:0,slabs:0,cracks:0,lights:0,puddles:0}
+ for(const c of chunks.values()){
+  const grp=new T.Group(),leaf=islandMerge(leafParts(c)),hard=islandMerge(hardParts(c))
+  addTile(grp,leaf,plantMat,false)
+  addTile(grp,hard,hardMat,true)
+  scene.add(grp)
+  ISLAND_CHUNKS.push({grp,kx:c.kx,kz:c.kz})
+  count.instances+=c.grass.length+c.thick.length+c.trunk.length+c.crown.length+c.ivy.length+c.slab.length+c.poles.length+c.heads.length+c.stumps.length
+  tot.grass+=c.grass.length;tot.shrubs+=c.thick.length;tot.trees+=c.trunk.length;tot.ivy+=c.ivy.length
+  tot.slabs+=c.slab.length;tot.cracks+=c.cracksP.length+c.cracksG.length;tot.lights+=c.poles.length+c.stumps.length;tot.puddles+=c.puddles.length
+ }
+ // Island-wide meshes, not in the tiles: cracks, paint, puddles. Each is one draw call.
+ const allOf=k=>[...chunks.values()].flatMap(c=>c[k])
+ const ribbonMesh=(pos,mat)=>{
   if(!pos.length)return
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
   g.computeVertexNormals()
-  const m=new T.Mesh(g,mat);m.receiveShadow=false;grp.add(m)
+  const m=new T.Mesh(g,mat);m.receiveShadow=false;scene.add(m)
   count.tris+=pos.length/9;count.draws++
  }
- const tot={grass:0,shrubs:0,trees:0,ivy:0,slabs:0,cracks:0,lights:0,puddles:0}
- for(const c of chunks.values()){
-  const grp=new T.Group()
-  addRibbon(grp,c.cracksP,.9,SURF+.012,crackMat)
-  addRibbon(grp,c.cracksG,.55,H+.012,crackMat)
-  addRibbon(grp,c.dashes,1.2,SURF+.02,paintMat)
-  addRibbon(grp,c.bars,3.2,SURF+.02,paintMat)
-  addMesh(grp,geo.slab,slabMat,c.slab,c.slabC)
-  addMesh(grp,geo.clump,plantMat,c.grass,c.grassC)
-  addMesh(grp,geo.thick,plantMat,c.thick,c.thickC)
-  addMesh(grp,geo.trunk,woodMat,c.trunk)
-  addMesh(grp,geo.crown,plantMat,c.crown,c.crownC)
-  addMesh(grp,geo.ivy,ivyMat,c.ivy)
-  addMesh(grp,geo.pole,ironMat,c.poles)
-  addMesh(grp,geo.head,lampMat,c.heads)
-  addMesh(grp,geo.stump,ironMat,c.stumps)
-  addMesh(grp,geo.puddle,puddleMat,c.puddles)
-  scene.add(grp)
-  ISLAND_CHUNKS.push({grp,kx:c.kx,kz:c.kz})
-  tot.grass+=c.grass.length;tot.shrubs+=c.thick.length;tot.trees+=c.trunk.length;tot.ivy+=c.ivy.length
-  tot.slabs+=c.slab.length;tot.cracks+=c.cracksP.length+c.cracksG.length;tot.lights+=c.poles.length+c.stumps.length;tot.puddles+=c.puddles.length
+ ribbonMesh(islandRibbon(allOf('cracksP'),.9,SURF+.012).concat(islandRibbon(allOf('cracksG'),.55,H+.012)),crackMat)
+ ribbonMesh(islandRibbon(allOf('dashes'),1.2,SURF+.02).concat(islandRibbon(allOf('bars'),3.2,SURF+.02)),paintMat)
+ const puddles=allOf('puddles')
+ if(puddles.length){
+  const m=new T.InstancedMesh(geo.puddle,puddleMat,puddles.length)
+  puddles.forEach((mx,i)=>m.setMatrixAt(i,mx))
+  m.receiveShadow=true;m.castShadow=false;m.computeBoundingSphere();scene.add(m)
+  count.tris+=14*puddles.length;count.instances+=puddles.length;count.draws++
  }
  return {tris:Math.round(count.tris),instances:count.instances,draws:count.draws,chunks:chunks.size,...tot}
 }
+// Hide the far tiles before each frame. The game calls renderer.render once per frame with the camera.
+const islandRenderRaw=renderer.render.bind(renderer)
+renderer.render=(s,cam)=>{if(cam)islandDecayCull(cam.position.x,cam.position.z,ISLAND_VEG_R);islandRenderRaw(s,cam)}
 function buildIsland(){
  const groundTris=buildIslandGround()
  const basinEdges=buildIslandDredge()
