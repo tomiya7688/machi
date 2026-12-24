@@ -59,6 +59,31 @@ const acVineMap=texture(256,256,(c,w,h)=>{
 })
 const acVineMat=new T.MeshStandardMaterial({map:acVineMap,color:0x9ca58f,roughness:.92,alphaTest:.4,side:T.DoubleSide})
 const acStreak=acMat(0x4b5447)
+// Wing ivy: its own seeded PRNG (wcPRNG), so rand() and vnPRNG keep their sequences.
+const wcPRNG=(()=>{let s=5521;return()=>{s=(Math.imul(1664525,s)+1013904223)>>>0;return s/4294967296}})()
+// Heart-shaped leaves on thin stems, muted dark greens, in the same style as the ivy material in world-plants-base.js. The tile repeats.
+const wcIvyMap=texture(256,256,(c,w,h)=>{
+ c.clearRect(0,0,w,h)
+ const cols=['#34452b','#3d5030','#4a5c36','#2f3e26','#55633a']
+ c.lineWidth=2;c.strokeStyle='#1d2818'
+ for(let i=0;i<12;i++){
+  const x0=wcPRNG()*w,ph=wcPRNG()*6.283
+  for(const dx of [-w,0,w]){
+   c.beginPath();c.moveTo(x0+dx,0)
+   for(let y=0;y<=h;y+=8)c.lineTo(x0+dx+Math.sin(y*.05+ph)*6,y)
+   c.stroke()
+  }
+ }
+ for(let i=0;i<520;i++){
+  const x=wcPRNG()*w,y=wcPRNG()*h,r=8+wcPRNG()*8,a=wcPRNG()*6.283,col=cols[Math.floor(wcPRNG()*cols.length)]
+  for(const dx of [-w,0,w])for(const dy of [-h,0,h]){
+   c.save();c.translate(x+dx,y+dy);c.rotate(a);c.fillStyle=col
+   c.beginPath();c.moveTo(0,0);c.bezierCurveTo(-r,-r*.4,-r,-r*1.3,0,-r*1.2);c.bezierCurveTo(r,-r*1.3,r,-r*.4,0,0);c.fill();c.restore()
+  }
+ }
+})
+wcIvyMap.wrapS=wcIvyMap.wrapT=T.RepeatWrapping;wcIvyMap.repeat.set(5,2)
+const wcIvyMat=new T.MeshStandardMaterial({map:wcIvyMap,color:0xb8c2a4,roughness:.9,alphaTest:.4,side:T.DoubleSide})
 // One continuous double-sided sheet over a grid of points: rows[i][j] = [x,y,z].
 function acGrid(rows,mat){
  const pos=[],uv=[],nr=rows.length,nc=rows[0].length
@@ -99,6 +124,23 @@ function acMergeAll(){
 function acCurtain(tops,drop,mat){
  const F=[0,.3,.6,.85,1]
  acGrid(F.map(f=>tops.map(([x,y,z],j)=>[x+.12*f*f*Math.sin(j*.7+f*3),y-drop[j]*f,z])),mat)
+}
+// Layered ivy hanging from a row of wing points tops[j]; base[j] is the hem length from the old curtain.
+// Three sheets, offset across the wing so the mass has thickness. Each hem is irregular: slow waves, plus
+// tendrils that reach down in lobes of about 5 columns, pinched to zero at the lobe edges so the mass stays continuous.
+function wcIvy(tops,base){
+ const n=tops.length,F=[0,.35,.7,1]
+ const LAYERS=[{dx:0,dy:0,k:1},{dx:-.14,dy:.08,k:.8},{dx:-.3,dy:.16,k:.55}]
+ for(const L of LAYERS){
+  const a=wcPRNG()*6.283,b=wcPRNG()*6.283,c=wcPRNG()*6.283,o=wcPRNG()*5
+  const tl=[];for(let q=0;q<Math.ceil((n+5)/5)+1;q++)tl.push(.35+.65*wcPRNG())
+  const len=base.map((d,j)=>{
+   const wv=(Math.sin(j*.37+a)+.5*Math.sin(j*.91+b)+.25*Math.sin(j*1.7+c))/1.75
+   const q=Math.floor((j+o)/5),tri=1-Math.abs(((j+o)%5)/2.5-1)
+   return Math.max(0,d*L.k*(.55+.3*wv+.45*tri*tl[q]))
+  })
+  acGrid(F.map(f=>tops.map(([x,y,z],j)=>[x+L.dx,y+L.dy-len[j]*f,z])),wcIvyMat)
+ }
 }
 const acAirframe=cz=>{
  const X=u=>AC_NOSE-u
@@ -149,7 +191,7 @@ const acAirframe=cz=>{
   const vs=[];for(let v=1.5;v<=28.5;v+=.5)vs.push(v)
   const tops=vs.map(v=>[X(34+.2983*v),acWingY(v)-.2,cz+s*v])
   const drop=vs.map((v,j)=>Math.min(1,(v-1.5)/2,(28.5-v)/2)*(1.5+.9*Math.sin(j*.45+s)+.5*(vnPRNG()-.5)))
-  acCurtain(tops,drop,acVineMat)
+  wcIvy(tops,drop)
  }
  // Horizontal tail: from the trailing edge, both sides, 1 to 2.2 m drop (estimate).
  for(const s of [-1,1]){
