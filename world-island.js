@@ -441,11 +441,17 @@ function buildIslandGround(){
  islandMesh(pos,ISLAND_MAT.ground)
  return tris.length
 }
-// Decay after a hundred years: cracks in the pavement and the ground with grass and shrubs growing out of them, thickets and young
-// trees on the old grass strips, faded runway paint, toppled lights and puddles. Every placed item must pass islandClear (ground inside
-// the outline, not in the dredged water or basin, with a margin) and rests on the ground top ISLAND_GROUND_Y or the pavement top
-// ISLAND_GROUND_Y+ISLAND_SURFACE_LIFT. Geometry is instanced or merged. A local seeded RNG is used, never the shared rand().
+// Decay after a hundred years. The pavement is cracked and its slabs are broken and heaved. Wide cracks run across the runway and taxiways
+// and off their edges. Grass clumps grow out of the cracks and across the old grass strips; thickets and young trees (3 to 8 m) stand on the
+// pavement and beside it; ivy lies over the fallen lights. Plants are crossed leaf cards (grass) and leaf masses (thicket, crown, ivy).
+// Everything is instanced. Items are grouped in ISLAND_CHUNK metre chunks, each a THREE.Group, so three.js frustum-culls far chunks and
+// islandDecayCull(x,z,r) hides the chunks beyond r. Every item passes islandClear (ground under it and not dredged water) and rests on the
+// pavement top or the ground top. A local seeded RNG is used, never the shared rand().
 const ISLAND_MUTED_GREENS=[0x3c4a38,0x44533f,0x4d5a45,0x35423a,0x56634c]
+const ISLAND_IVY_GREEN=0x2f3d2c
+const ISLAND_SLAB_GREYS=[0x1f2624,0x6c7770,0x2a3330,0x7a8279]
+const ISLAND_CHUNK=300 // chunk size in metres (estimate)
+const ISLAND_CHUNKS=[] // {grp,kx,kz}, filled by buildIslandDecay
 function islandRng(s){return()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 // Distance from (x,z) to a polyline in the x,z plane.
 function islandPolyDist(L,x,z){
@@ -480,31 +486,6 @@ function islandSample(L,step,rnd){
  }
  return out
 }
-// A crack as a random walk that stops at the first point off island ground.
-function islandCrack(x,z,dir,n,step,rnd){
- const pts=[[x,z]]
- for(let i=0;i<n;i++){
-  dir+=(rnd()-.5)*.9
-  x+=Math.cos(dir)*step;z+=Math.sin(dir)*step
-  if(!islandGroundAt(x,z))break
-  pts.push([x,z])
- }
- return pts
-}
-// Cracks starting beside a polyline, at a lateral offset between lo and hi on either side, across or along the line.
-function islandCracks(L,step,p,lo,hi,rnd){
- const out=[]
- for(const s of islandSample(L,step,rnd)){
-  if(rnd()>p)continue
-  const u=(rnd()<.5?-1:1)*(lo+(hi-lo)*rnd()),px=-Math.sin(s.a),pz=Math.cos(s.a)
-  const x=s.x+px*u,z=s.z+pz*u
-  if(!islandGroundAt(x,z))continue
-  const dir=(rnd()<.5?s.a:s.a+Math.PI/2)+(rnd()-.5)*.6
-  const pts=islandCrack(x,z,dir,3+Math.floor(rnd()*4),3.2,rnd)
-  if(pts.length>=2)out.push(pts)
- }
- return out
-}
 // Instance matrix: position, yaw, scale, and a small lean (tx about x, tz about z, applied after the yaw).
 function islandXf(x,y,z,yaw,sx,sy,sz,tx=0,tz=0){
  const q=new T.Quaternion().setFromEuler(new T.Euler(tx,yaw,tz,'YXZ'))
@@ -512,48 +493,119 @@ function islandXf(x,y,z,yaw,sx,sy,sz,tx=0,tz=0){
 }
 // Moves a geometry so its lowest point is at y 0, so a scaled instance stands on the point it is placed at.
 function islandBaseZero(g){g.computeBoundingBox();g.translate(0,-g.boundingBox.min.y,0);return g}
-// One InstancedMesh; returns its triangle count (instances times the geometry's triangles).
-function islandInst(geo,mat,list,cols){
- if(!list.length)return 0
- const m=new T.InstancedMesh(geo,mat,list.length)
- list.forEach((mx,i)=>{m.setMatrixAt(i,mx);if(cols)m.setColorAt(i,cols[i])})
- m.receiveShadow=true;m.castShadow=false;m.computeBoundingSphere();scene.add(m)
- return (geo.index?geo.index.count:geo.attributes.position.count)/3*list.length
+// Hides the chunks farther than r from (px,pz). The game may call it to cut draw cost; three.js frustum-culls chunks out of view anyway.
+function islandDecayCull(px,pz,r){
+ for(const c of ISLAND_CHUNKS){
+  const x0=c.kx*ISLAND_CHUNK,z0=c.kz*ISLAND_CHUNK
+  const dx=Math.max(x0-px,0,px-x0-ISLAND_CHUNK),dz=Math.max(z0-pz,0,pz-z0-ISLAND_CHUNK)
+  c.grp.visible=Math.hypot(dx,dz)<=r
+ }
+}
+// Six grass blades splaying out from a narrow base, up to 1 m tall, base at y 0: 12 triangles. Each blade is a card in a vertical plane,
+// narrow at the root and leaning outward at the tip, so the clump reads as grass rather than a solid tent.
+function islandClumpGeo(){
+ const pos=[],hs=[1,.8,.95,.7,1,.85]
+ for(let k=0;k<6;k++){
+  const a=k*Math.PI/6+.2,dx=Math.cos(a),dz=Math.sin(a),px=-dz,pz=dx,h=hs[k]
+  const b1=[-px*.04,0,-pz*.04],b2=[px*.04,0,pz*.04]
+  const t1=[dx*.38-px*.01,h,dz*.38-pz*.01],t2=[dx*.38+px*.01,h,dz*.38+pz*.01]
+  pos.push(...b1,...b2,...t2,...b1,...t2,...t1)
+ }
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+ g.computeVertexNormals()
+ return g
+}
+// Leaf mass: an icosahedron whose vertices get one jitter per position (so the faces still meet), underside flattened, base at y 0.
+function islandBlobGeo(seed,detail){
+ const g=new T.IcosahedronGeometry(1,detail),p=g.attributes.position,r=islandRng(seed),jit=new Map()
+ for(let i=0;i<p.count;i++){
+  const x=p.getX(i),y=p.getY(i),z=p.getZ(i),k=Math.round(x*1e3)+','+Math.round(y*1e3)+','+Math.round(z*1e3)
+  if(!jit.has(k))jit.set(k,.78+.44*r())
+  const f=jit.get(k)
+  p.setXYZ(i,x*f,(y<0?y*.55:y)*f,z*f)
+ }
+ p.needsUpdate=true
+ g.computeVertexNormals()
+ return islandBaseZero(g)
 }
 function buildIslandDecay(){
  const rnd=islandRng(7733)
  const pick=a=>a[Math.floor(rnd()*a.length)]
  const span=(a,b)=>a+(b-a)*rnd()
  const B=ISLAND_BOUNDS,RW=ISLAND_RUNWAY_W/2,TW=ISLAND_TAXIWAY_W/2
- const H=ISLAND_GROUND_Y,SURF=ISLAND_GROUND_Y+ISLAND_SURFACE_LIFT
+ const H=ISLAND_GROUND_Y,SURF=H+ISLAND_SURFACE_LIFT
  const yOf=(x,z)=>islandOnPaved(x,z)?SURF:H
- const color=()=>new T.Color(pick(ISLAND_MUTED_GREENS))
- const tilt=()=>span(-.12,.12)
- const crackP=[],crackG=[],dashes=[],bars=[]
- const grassM=[],grassC=[],shrubM=[],shrubC=[],trunkM=[],crownM=[],crownC=[]
- const lyingM=[],headM=[],stumpM=[],puddleM=[]
- // Clumps of grass or low shrubs on a crack, leaning a little; each sits on the surface under it.
- const sprout=pts=>{
-  pts.forEach(([x,z],i)=>{
-   if(i===0||rnd()>.5)return
-   const y=yOf(x,z),yaw=rnd()*6.3
-   if(rnd()<.6){grassM.push(islandXf(x,y,z,yaw,span(.1,.16),span(.35,.8),span(.1,.16),tilt(),tilt()));grassC.push(color())}
-   else{const s=span(.25,.45);shrubM.push(islandXf(x,y,z,yaw,s,s*span(.5,.75),s,tilt(),tilt()));shrubC.push(color())}
-  })
+ const tilt=m=>span(-m,m)
+ const green=()=>new T.Color(pick(ISLAND_MUTED_GREENS))
+ // Chunks, keyed by the chunk the item's first point falls in.
+ const chunks=new Map()
+ const chunkAt=(x,z)=>{
+  const kx=Math.floor(x/ISLAND_CHUNK),kz=Math.floor(z/ISLAND_CHUNK),k=kx+','+kz
+  if(!chunks.has(k))chunks.set(k,{kx,kz,grass:[],grassC:[],thick:[],thickC:[],trunk:[],crown:[],crownC:[],ivy:[],slab:[],poles:[],heads:[],stumps:[],puddles:[],cracksP:[],cracksG:[],dashes:[],bars:[],slabC:[]})
+  return chunks.get(k)
  }
- // Cracks: across and along the runway and taxiways, and a few running out from their edges into the ground.
- const paved=islandCracks(ISLAND_RUNWAY,14,.8,0,RW-2,rnd)
- for(const L of ISLAND_TAXIWAYS)paved.push(...islandCracks(L,18,.6,0,TW-1,rnd))
- const edge=islandCracks(ISLAND_RUNWAY,30,.3,RW+1,RW+10,rnd)
- for(const L of ISLAND_TAXIWAYS)edge.push(...islandCracks(L,40,.15,TW+1,TW+6,rnd))
- crackP.push(...paved);crackG.push(...edge)
- for(const pts of paved)sprout(pts)
- for(const pts of edge)sprout(pts)
+ const addLines=(key,lines)=>{for(const pts of lines)chunkAt(pts[0][0],pts[0][1])[key].push(pts)}
+ // Points every 20 m along the pavement centre lines, with heading a. nearPave(lo,hi) picks one and offsets it sideways by a signed distance in [lo,hi].
+ const PAVE=[]
+ for(const L of [ISLAND_RUNWAY,...ISLAND_TAXIWAYS])for(const s of islandSample(L,20,rnd))PAVE.push(s)
+ const nearPave=(lo,hi)=>{const s=pick(PAVE),u=span(lo,hi);return [s.x-Math.sin(s.a)*u,s.z+Math.cos(s.a)*u]}
+ // A crack is a random walk from (x,z) in 3.5 m steps; it stops at the first point off island ground.
+ const crack=(x,z,dir,n)=>{
+  const pts=[[x,z]]
+  for(let i=0;i<n;i++){
+   dir+=(rnd()-.5)*.8
+   x+=Math.cos(dir)*3.5;z+=Math.sin(dir)*3.5
+   if(!islandGroundAt(x,z))break
+   pts.push([x,z])
+  }
+  return pts
+ }
+ // Cracks starting beside a centre line, at a signed lateral offset in [lo,hi], across or along the line, 6 to 12 steps long.
+ const cracksOn=(L,step,p,lo,hi)=>{
+  const out=[]
+  for(const s of islandSample(L,step,rnd)){
+   if(rnd()>p)continue
+   const u=(rnd()<.5?-1:1)*span(lo,hi),px=-Math.sin(s.a),pz=Math.cos(s.a)
+   const x=s.x+px*u,z=s.z+pz*u
+   if(!islandGroundAt(x,z))continue
+   const dir=(rnd()<.5?s.a:s.a+Math.PI/2)+(rnd()-.5)*.5
+   const pts=crack(x,z,dir,6+Math.floor(rnd()*7))
+   if(pts.length>=2)out.push(pts)
+  }
+  return out
+ }
+ // Wide cracks across the pavement, and narrower ones running off its edges into the ground. Denser than before, so the cracks are seen from eye level.
+ addLines('cracksP',cracksOn(ISLAND_RUNWAY,6,.9,0,RW-2))
+ for(const L of ISLAND_TAXIWAYS)addLines('cracksP',cracksOn(L,8,.8,0,TW-1))
+ addLines('cracksG',cracksOn(ISLAND_RUNWAY,15,.6,RW+1,RW+12))
+ for(const L of ISLAND_TAXIWAYS)addLines('cracksG',cracksOn(L,20,.4,TW+1,TW+10))
+ // One grass clump: 0.45 to 1 m tall, a little leaning, sitting on the surface under it.
+ const clump=(x,z)=>{
+  const h=span(.45,1),w=span(1,1.5)*(.7+.3*h),c=chunkAt(x,z)
+  c.grass.push(islandXf(x,yOf(x,z),z,rnd()*6.3,w,h,w,tilt(.12),tilt(.12)));c.grassC.push(green())
+ }
+ // Clumps bursting along each crack: most crack points get a clump, and some get a second one beside it.
+ const sprout=pts=>{
+  for(let i=1;i<pts.length;i++){
+   for(const p of [.8,.4]){
+    if(rnd()>p)continue
+    const x=pts[i][0]+span(-.7,.7),z=pts[i][1]+span(-.7,.7)
+    if(islandGroundAt(x,z))clump(x,z)
+   }
+  }
+ }
+ for(const pts of [...chunks.values()].flatMap(c=>[...c.cracksP,...c.cracksG]))sprout(pts)
+ // Grass across the old grass strips and the pavement gaps, out to about 110 m from the edges.
+ for(let i=0;i<6000;i++){
+  const [x,z]=nearPave(-40,110)
+  if(islandClear(x,z,.6))clump(x,z)
+ }
  // Faded centre dashes on the runway (some missing or short) and worn threshold bars at both ends.
  for(const s of islandSample(ISLAND_RUNWAY,40,rnd)){
   if(rnd()<.3||!islandGroundAt(s.x,s.z))continue
   const k=span(.4,1)*12,dx=Math.cos(s.a)*k,dz=Math.sin(s.a)*k
-  dashes.push([[s.x-dx,s.z-dz],[s.x+dx,s.z+dz]])
+  addLines('dashes',[[[s.x-dx,s.z-dz],[s.x+dx,s.z+dz]]])
  }
  const R0=ISLAND_RUNWAY,n0=R0.length-1
  for(const [e,d,sgn] of [[R0[0],[R0[1][0]-R0[0][0],R0[1][1]-R0[0][1]],1],[R0[n0],[R0[n0][0]-R0[n0-1][0],R0[n0][1]-R0[n0-1][1]],-1]]){
@@ -562,94 +614,129 @@ function buildIslandDecay(){
    if(rnd()<.35)continue
    const t=14+k*9,cx=e[0]+ux*t,cz=e[1]+uz*t
    if(!islandGroundAt(cx+px*24,cz+pz*24)||!islandGroundAt(cx-px*24,cz-pz*24))continue
-   bars.push([[cx-px*24,cz-pz*24],[cx+px*24,cz+pz*24]])
+   addLines('bars',[[[cx-px*24,cz-pz*24],[cx+px*24,cz+pz*24]]])
   }
  }
- // Toppled edge lights: a pole lying on the ground with its lamp head at one end; a few stumps still standing, broken and leaning.
+ // Toppled edge lights: a pole lying on the ground with its lamp head at one end, ivy over both; a few stumps still standing.
  const placeLights=(L,step,off)=>{
   for(const s of islandSample(L,step,rnd)){
    for(const side of [-1,1]){
     if(rnd()<.55)continue
     const x=s.x-Math.sin(s.a)*side*off,z=s.z+Math.cos(s.a)*side*off
     if(!islandClear(x,z,1.5)||islandEdgeDist(x,z)<1.5)continue
-    const yaw=rnd()*Math.PI
+    const yaw=rnd()*Math.PI,c=chunkAt(x,z)
     if(rnd()<.7){
-     lyingM.push(islandXf(x,H+.14,z,yaw,1,1,1,0,Math.PI/2))
-     headM.push(islandXf(x+Math.cos(yaw)*1.35,H+.15,z-Math.sin(yaw)*1.35,yaw,1,1,1))
-    }else stumpM.push(islandXf(x,H,z,yaw,1,span(.5,1.2),1,span(.05,.15),span(-.1,.1)))
+     c.poles.push(islandXf(x,H+.14,z,yaw,1,1,1,0,Math.PI/2))
+     c.ivy.push(islandXf(x,H+.12,z,yaw,1.2,.35,.5))
+     const hx=x+Math.cos(yaw)*1.35,hz=z-Math.sin(yaw)*1.35,hc=chunkAt(hx,hz)
+     hc.heads.push(islandXf(hx,H+.15,hz,yaw,1,1,1))
+     hc.ivy.push(islandXf(hx,H+.05,hz,yaw,.9,.6,.9))
+    }else c.stumps.push(islandXf(x,H,z,yaw,1,span(.5,1.2),1,span(.05,.15),span(-.1,.1)))
    }
   }
  }
  placeLights(ISLAND_RUNWAY,90,RW+2.5)
  for(const L of ISLAND_TAXIWAYS)placeLights(L,70,TW+2.5)
+ // Thickets: 600 clusters of 5 to 10 leaf masses, 3 to 6 m across, on the pavement and beside it.
+ for(let k=0;k<600;k++){
+  const [cx,cz]=nearPave(-30,80)
+  if(!islandClear(cx,cz,3))continue
+  const n=5+Math.floor(rnd()*6),R=span(3,6)
+  for(let j=0;j<n;j++){
+   const a=rnd()*6.283,r=Math.sqrt(rnd())*R,x=cx+Math.cos(a)*r,z=cz+Math.sin(a)*r
+   if(!islandClear(x,z,.8))continue
+   const s=span(1.4,2.8),c=chunkAt(x,z)
+   c.thick.push(islandXf(x,yOf(x,z),z,rnd()*6.3,s,s*span(.6,.85),s,tilt(.12),tilt(.12)));c.thickC.push(green())
+  }
+ }
+ // Young trees, 3 to 8 m tall: a trunk, and a leaf-mass crown whose base sits inside the trunk top. 1200 at most, mostly within about 100 m of the pavement.
+ for(let i=0,n=0;i<3000&&n<1200;i++){
+  const [x,z]=nearPave(-30,100)
+  if(!islandClear(x,z,2.5))continue
+  const y=yOf(x,z),c=chunkAt(x,z),h=span(2.4,4.6),t=span(.7,1),cr=span(1.2,1.7)
+  c.trunk.push(islandXf(x,y,z,rnd()*6.3,t,h,t,tilt(.04),tilt(.04)))
+  c.crown.push(islandXf(x,y+h-.35*cr,z,rnd()*6.3,cr,cr*span(.85,1.1),cr,tilt(.1),tilt(.1)));c.crownC.push(green())
+  n++
+ }
+ // Broken, heaved slabs on the pavement: each a thin box, 3 to 6 m square, tilted a few degrees so one edge lifts. Greyed in several tones.
+ for(let i=0,n=0;i<4000&&n<500;i++){
+  const [x,z]=nearPave(-30,30)
+  if(!islandOnPaved(x,z)||!islandClear(x,z,2.5))continue
+  const c=chunkAt(x,z)
+  c.slab.push(islandXf(x,SURF-.03,z,rnd()*6.3,span(3,6),1,span(3,6),tilt(.08),tilt(.08)));c.slabC.push(new T.Color(pick(ISLAND_SLAB_GREYS)))
+  n++
+ }
  // Puddles lie flat on the ground (or the pavement top), clear of the water.
- for(let t=0;t<30000&&puddleM.length<70;t++){
+ for(let t=0,n=0;t<20000&&n<70;t++){
   const x=span(B[0],B[1]),z=span(B[2],B[3]),r=span(1.5,4.5)
   if(!islandClear(x,z,r*.8))continue
   if(islandOnPaved(x,z)&&rnd()<.6)continue
-  puddleM.push(islandXf(x,yOf(x,z)+.015,z,rnd()*6.3,r,1,r*span(.5,.9)))
+  chunkAt(x,z).puddles.push(islandXf(x,yOf(x,z)+.015,z,rnd()*6.3,r,1,r*span(.5,.9)))
+  n++
  }
- // Young ground on the old grass strips: a random point with its edge distance in [lo,hi], clear of the water.
- const sample=(lo,hi)=>{
-  for(let t=0;t<40000;t++){
-   const x=span(B[0],B[1]),z=span(B[2],B[3]),e=islandEdgeDist(x,z)
-   if(e<lo||e>hi)continue
-   if(islandClear(x,z,3))return [x,z]
-  }
-  return null
+ // Geometry, shared by every chunk.
+ const geo={
+  clump:islandClumpGeo(),
+  thick:islandBlobGeo(11,0),
+  crown:islandBlobGeo(23,1),
+  ivy:islandBlobGeo(37,0),
+  trunk:new T.CylinderGeometry(.12,.17,1,5).translate(0,.5,0),
+  pole:new T.CylinderGeometry(.14,.12,2.6,6),
+  head:new T.BoxGeometry(.5,.3,.5),
+  stump:new T.CylinderGeometry(.16,.2,1,6).translate(0,.5,0),
+  puddle:new T.CircleGeometry(1,14).rotateX(-Math.PI/2),
+  slab:new T.BoxGeometry(1,.2,1)
  }
- // Thickets: 110 clusters of 10 to 20 shrubs, 5.5 m across at most.
- for(let c=0;c<110;c++){
-  const ctr=sample(6,90)
-  if(!ctr)break
-  const n=10+Math.floor(rnd()*11)
-  for(let k=0;k<n;k++){
-   const a=rnd()*6.283,r=Math.sqrt(rnd())*5.5,x=ctr[0]+Math.cos(a)*r,z=ctr[1]+Math.sin(a)*r
-   if(!islandClear(x,z,1)||islandEdgeDist(x,z)<3)continue
-   const s=span(1.3,2.6)
-   shrubM.push(islandXf(x,H,z,rnd()*6.3,s,s*span(.55,.8),s,tilt(),tilt()));shrubC.push(color())
-  }
- }
- // Young trees: a trunk standing on the ground and a crown whose lower part sits inside the trunk top.
- for(let i=0;i<420;i++){
-  const p=sample(8,140)
-  if(!p)break
-  const [x,z]=p,h=span(2.5,5.5),t=span(.8,1.1),yaw=rnd()*6.3,c=span(1.5,2.4)
-  trunkM.push(islandXf(x,H,z,yaw,t,h,t,tilt()*.5,tilt()*.5))
-  crownM.push(islandXf(x,H+h*.6,z,yaw,c,c*span(.9,1.2),c,tilt(),tilt()));crownC.push(color())
- }
- // Geometry. Plants: cone grass, octahedron shrubs, icosahedron crowns (all base at y 0). Trunks, poles, lamps, puddles as simple shapes.
- const coneG=new T.ConeGeometry(1,1,4,1).translate(0,.5,0)
- const icoG=islandBaseZero(new T.IcosahedronGeometry(1,0))
- const bushG=islandBaseZero(new T.OctahedronGeometry(1,0)) // 8 triangles: keeps the thickets cheap
- const trunkG=new T.CylinderGeometry(.12,.17,1,5).translate(0,.5,0)
- const poleG=new T.CylinderGeometry(.14,.12,2.6,6)
- const headG=new T.BoxGeometry(.5,.3,.5)
- const stumpG=new T.CylinderGeometry(.16,.2,1,6).translate(0,.5,0)
- const puddleG=new T.CircleGeometry(1,14).rotateX(-Math.PI/2)
- const plantMat=new T.MeshStandardMaterial({color:0xffffff,roughness:.95,metalness:0})
+ const plantMat=new T.MeshStandardMaterial({color:0xffffff,roughness:.95,metalness:0,side:T.DoubleSide})
+ const ivyMat=new T.MeshStandardMaterial({color:ISLAND_IVY_GREEN,roughness:.95,metalness:0,side:T.DoubleSide})
  const woodMat=new T.MeshStandardMaterial({color:0x3d3a34,roughness:1,metalness:0})
  const ironMat=new T.MeshStandardMaterial({color:0x3a4040,roughness:.8,metalness:0})
  const lampMat=new T.MeshStandardMaterial({color:0x4d5450,roughness:.8,metalness:0})
+ const slabMat=new T.MeshStandardMaterial({color:0x363e3d,roughness:.95,metalness:0})
  const puddleMat=new T.MeshStandardMaterial({color:0x2c3538,roughness:.15,metalness:0,transparent:true,opacity:.8,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3})
- const crackMat=new T.MeshStandardMaterial({color:0x1d2423,roughness:1,metalness:0,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4})
+ const crackMat=new T.MeshStandardMaterial({color:0x111716,roughness:1,metalness:0,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4})
  const paintMat=new T.MeshStandardMaterial({color:0x8a9088,roughness:.95,metalness:0,transparent:true,opacity:.5,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3})
- let tris=0,instances=0
- const add=(geo,mat,list,cols)=>{const t=islandInst(geo,mat,list,cols);if(t)instances+=list.length;tris+=t}
- const ribbon=(lines,w,y,mat)=>{const pos=islandRibbon(lines,w,y);if(pos.length){islandMesh(pos,mat,false);tris+=pos.length/9}}
- ribbon(crackP,.2,SURF+.012,crackMat)
- ribbon(crackG,.2,H+.012,crackMat)
- ribbon(dashes,1.2,SURF+.02,paintMat)
- ribbon(bars,3.2,SURF+.02,paintMat)
- add(coneG,plantMat,grassM,grassC)
- add(bushG,plantMat,shrubM,shrubC)
- add(trunkG,woodMat,trunkM)
- add(icoG,plantMat,crownM,crownC)
- add(poleG,ironMat,lyingM)
- add(headG,lampMat,headM)
- add(stumpG,ironMat,stumpM)
- add(puddleG,puddleMat,puddleM)
- return {tris,instances,cracks:crackP.length+crackG.length,grass:grassM.length,shrubs:shrubM.length,trees:trunkM.length,lights:lyingM.length+stumpM.length,puddles:puddleM.length}
+ const count={tris:0,instances:0,draws:0}
+ const addMesh=(grp,g,mat,list,cols)=>{
+  if(!list.length)return
+  const m=new T.InstancedMesh(g,mat,list.length)
+  list.forEach((mx,i)=>{m.setMatrixAt(i,mx);if(cols)m.setColorAt(i,cols[i])})
+  m.receiveShadow=true;m.castShadow=false;m.computeBoundingSphere();grp.add(m)
+  count.tris+=(g.index?g.index.count:g.attributes.position.count)/3*list.length
+  count.instances+=list.length;count.draws++
+ }
+ const addRibbon=(grp,lines,w,y,mat)=>{
+  const pos=islandRibbon(lines,w,y)
+  if(!pos.length)return
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+  g.computeVertexNormals()
+  const m=new T.Mesh(g,mat);m.receiveShadow=false;grp.add(m)
+  count.tris+=pos.length/9;count.draws++
+ }
+ const tot={grass:0,shrubs:0,trees:0,ivy:0,slabs:0,cracks:0,lights:0,puddles:0}
+ for(const c of chunks.values()){
+  const grp=new T.Group()
+  addRibbon(grp,c.cracksP,.9,SURF+.012,crackMat)
+  addRibbon(grp,c.cracksG,.55,H+.012,crackMat)
+  addRibbon(grp,c.dashes,1.2,SURF+.02,paintMat)
+  addRibbon(grp,c.bars,3.2,SURF+.02,paintMat)
+  addMesh(grp,geo.slab,slabMat,c.slab,c.slabC)
+  addMesh(grp,geo.clump,plantMat,c.grass,c.grassC)
+  addMesh(grp,geo.thick,plantMat,c.thick,c.thickC)
+  addMesh(grp,geo.trunk,woodMat,c.trunk)
+  addMesh(grp,geo.crown,plantMat,c.crown,c.crownC)
+  addMesh(grp,geo.ivy,ivyMat,c.ivy)
+  addMesh(grp,geo.pole,ironMat,c.poles)
+  addMesh(grp,geo.head,lampMat,c.heads)
+  addMesh(grp,geo.stump,ironMat,c.stumps)
+  addMesh(grp,geo.puddle,puddleMat,c.puddles)
+  scene.add(grp)
+  ISLAND_CHUNKS.push({grp,kx:c.kx,kz:c.kz})
+  tot.grass+=c.grass.length;tot.shrubs+=c.thick.length;tot.trees+=c.trunk.length;tot.ivy+=c.ivy.length
+  tot.slabs+=c.slab.length;tot.cracks+=c.cracksP.length+c.cracksG.length;tot.lights+=c.poles.length+c.stumps.length;tot.puddles+=c.puddles.length
+ }
+ return {tris:Math.round(count.tris),instances:count.instances,draws:count.draws,chunks:chunks.size,...tot}
 }
 function buildIsland(){
  const groundTris=buildIslandGround()
