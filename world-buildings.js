@@ -59,12 +59,19 @@ const BLD_FLOOR_H=3.4 // storey height used when a height is an estimate (推定
 // door: a ground-floor opening on edge a -> b, between t0 and t1 along it (estimate). Above BLD_DOOR_H the wall stays as a lintel.
 // nf: storey count. Flight of Dreams is 24 m and 4 storeys (aviationwire.jp, see scratchpad/inv/flight_of_dreams.md); 24 / 3.4 would give 7.
 const BLD_DOOR_H=3.2 // door opening height (estimate)
+const T2_LINTEL=-.2 // underside of the broken south wall of Terminal 2 that the boat passes under (estimate)
 const BLD_CLIP_ZONES=[
  [[-10,-36],[-10,-90],[18.5,-90],[18.5,-36],[14.75,-36],[14.75,-77.8],[-7,-77.8],[-7,-36]], // basin
  [[16.5,-47],[15.5,-47.8],[15.3,-44.7],[63.9,3.8],[67.9,3.8],[70.9,6.8],[83.9,6.8],[86.9,9.8],[202.9,9.8],[206.9,13.8],[312,14],[312,8],[209.1,8.2],[205.1,4.2],[89.1,4.2],[86.1,1.2],[73.1,1.2],[70.1,-1.8],[66.1,-1.8],[20.7,-47.3],[19.5,-52.2],[16.5,-53]] // boat channel A
 ]
 const BLD_SPECIAL={
  'way/507027868':{clip:true},
+ // Terminal 2 (interior in world-t2.js). open: parts cut out of an edge, t0..t1 along a -> b, from y0 to y1. boat: the part above is kept out
+ // of walls (game.js checks the lintel against the tide instead). keep(x,z): where this file still builds the roof and roof plants.
+ 'way/729350763':{open:[
+  {a:[9.2,1073.9],b:[-2.9,1075.6],t0:.115,t1:.607,y0:-4.2,y1:-.2,boat:true},
+  ...[52,62,72].map(v=>({a:[-16.1,1056.7],b:[-29.2,990],t0:(v-1.5-20.7)/68,t1:(v+1.5-20.7)/68,y0:5,y1:7.8}))
+ ],keep:(x,z)=>(x+1.7)*-.189+(z-1075)*-.982>=78},
  'way/729350764':{nf:4,door:{a:[52.6,543.2],b:[39.1,472.4],t0:.408,t1:.492}}
 }
 const bldHash=(a,b=0)=>{const s=Math.sin(a*127.1+b*311.7+17.3)*43758.5453;return s-Math.floor(s)}
@@ -147,6 +154,7 @@ function ovgTrunk(x,y0,z,y1,r,col){
  }
 }
 function ovgBuild(b,bi,p,tops,ears){
+ const keep=BLD_SPECIAL[b.id]?.keep
  const rng=ovgRng(bi*7919+12345)
  const xs=p.map(v=>v[0]),zs=p.map(v=>v[1])
  const x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs)
@@ -164,6 +172,7 @@ function ovgBuild(b,bi,p,tops,ears){
   if(!ovgInside(p,px,pz,r*.5))continue
   if(opens.some(tri=>bldInTri([px,pz],tri[0],tri[1],tri[2])))continue
   if(bldBlockFn&&bldBlockFn(px,pz))continue
+  if(keep&&!keep(px,pz))continue
   bldMass(px,b.h,pz,r,1+1.1*rng(),Math.floor(rng()*1e6),cols[Math.floor(rng()*3)])
  }
  // Ledges: on each broken wall top, a few leaf clumps sit on the cut line (base at the wall top, no air under them).
@@ -184,7 +193,7 @@ function ovgBuild(b,bi,p,tops,ears){
  for(const tri of opens){
   if(rng()<.2)continue
   const cx=(tri[0][0]+tri[1][0]+tri[2][0])/3,cz=(tri[0][1]+tri[1][1]+tri[2][1])/3
-  if(bldBlockFn&&bldBlockFn(cx,cz))continue
+  if(bldBlockFn&&bldBlockFn(cx,cz)||keep&&!keep(cx,cz))continue
   const tr=.12+rng()*.08
   if(!ovgInside(tri,cx,cz,tr+.05))continue
   const H=2.5+rng()*2
@@ -242,20 +251,22 @@ function bdLeafSize(p){
 // A curtain along the edge a..c (length L, outward normal nx,nz) hanging from height top: columns of cards, spaced about 0.85 card
 // widths apart, narrowing toward the hem. Each column starts on the ledge itself and each card overlaps the one above by about half,
 // so no clump floats. Cards face roughly out of the wall (edge-on cards would leave gaps). Each column hangs a different depth
-// (3.5 to 9.5 m, estimate). key seeds the depth; the cards use bdLeafRng. The hem stops at -0.4 m (the sea bed is -4.2 m).
+// (3.5 to 9.5 m, estimate; longer when the wall is higher, so the hem never floats). key seeds the depth; the cards use bdLeafRng. The hem stops at -0.4 m (the sea bed is -4.2 m).
 function bdLeafCurtain(a,c,L,nx,nz,top,sz,key){
  const cols=Math.max(1,Math.round(L/(sz*.85)))
  const face=Math.atan2(nx,nz)
  for(let j=0;j<cols;j++){
   const t=(j+.5)/cols+bdLeafR(-.2,.2)/cols
   const off=.35+sz*.15*bldHash(key,j+40)
-  const D=3.5+6*bldHash(key,j)
+  // The hem always reaches the surface below (-0.4 m): a random length that ended in the air left a column floating over the water.
+  const D=Math.max(3.5+6*bldHash(key,j),top+.4)
   for(let d=0;d<D;d+=sz*.5){
    const y=top-d
    if(y<-.4)break
    const f=d/D, s=sz*bdLeafR(.95,1.15)*(1-.2*f)
    const o=Math.min(off,.15+d*.5) // drapes from the wall top outward
-   bdCard([a[0]+(c[0]-a[0])*t+nx*o+bdLeafR(-.12,.12),y,a[1]+(c[1]-a[1])*t+nz*o+bdLeafR(-.12,.12)],s,s*1.1,face+bdLeafR(-.8,.8),bdLeafR(-.3,.3),1.7-.5*f+bdLeafR(-.15,.15))
+   // a and c are [x,y,z] points from P() in bldBuild, so the ground position is index 0 (x) and index 2 (z); index 1 is the height.
+   bdCard([a[0]+(c[0]-a[0])*t+nx*o+bdLeafR(-.12,.12),y,a[2]+(c[2]-a[2])*t+nz*o+bdLeafR(-.12,.12)],s,s*1.1,face+bdLeafR(-.8,.8),bdLeafR(-.3,.3),1.7-.5*f+bdLeafR(-.15,.15))
   }
  }
 }
@@ -289,6 +300,7 @@ function bldBuild(b,bi){
  const pieceState=(i,ta,tb)=>{
   const tm=(ta+tb)/2
   if(i===doorEdge&&tm>=sp.door.t0&&tm<=sp.door.t1)return 'door'
+  if(holeAt(i,tm))return 'open'
   if(sp.clip){ // the piece's wall box (with its .29 m thickness) must not touch a zone, a solid or a wall
    const a=p[i],c=p[(i+1)%n],X=[a[0]+(c[0]-a[0])*ta,a[0]+(c[0]-a[0])*tb],Z=[a[1]+(c[1]-a[1])*ta,a[1]+(c[1]-a[1])*tb]
    if(boxBlocked(Math.min(...X)-.29,Math.max(...X)+.29,Math.min(...Z)-.29,Math.max(...Z)+.29))return 'none'
@@ -296,6 +308,9 @@ function bldBuild(b,bi){
   return 'full'
  }
  bldBlockFn=sp.clip?blockedAt:null
+ const holeEdge=(sp.open||[]).map(h=>p.findIndex((v,i)=>near(v,h.a)&&near(p[(i+1)%n],h.b)))
+ if(holeEdge.includes(-1)){console.warn('buildings: opening edge not found',b.id);return false}
+ const holeAt=(i,tm)=>(sp.open||[]).find((h,k)=>holeEdge[k]===i&&tm>=h.t0&&tm<=h.t1)
  // Each edge: a wall from the sea bed to a top that is sometimes broken down (ruin).
  const tops=[]
  for(let i=0;i<n;i++){
@@ -309,10 +324,16 @@ function bldBuild(b,bi){
   const nx=sg*dz/L,nz=-sg*dx/L // outward normal
   const top=tops[i]
   const P=(t,y,off=0)=>[a[0]+dx*t+nx*off,y,a[1]+dz*t+nz*off]
-  const ns=special?Math.max(1,Math.ceil(L/BLD_EDGE_PIECE)):1
+  const ns=special||holeEdge.includes(i)?Math.max(1,Math.ceil(L/BLD_EDGE_PIECE)):1
   for(let s=0;s<ns;s++){
    const ta=s/ns,tb=(s+1)/ns,st=pieceState(i,ta,tb)
    if(st==='none')continue
+   if(st==='open'){ // wall below and above the opening only
+    const h=holeAt(i,(ta+tb)/2)
+    if(h.y0>BLD_FOUND_Y)bldQuad(P(ta,BLD_FOUND_Y),P(tb,BLD_FOUND_Y),P(tb,h.y0),P(ta,h.y0),BLD_COL.wall,bldHash(bi+.5,i))
+    if(top>h.y1)bldQuad(P(ta,h.y1),P(tb,h.y1),P(tb,top),P(ta,top),BLD_COL.wall,bldHash(bi+.5,i))
+    continue
+   }
    // Foundation below y 0 in a darker colour; wall above it (above the door opening only a lintel stays).
    bldQuad(P(ta,BLD_FOUND_Y),P(tb,BLD_FOUND_Y),P(tb,0),P(ta,0),BLD_COL.found,bldHash(bi,i))
    if(st==='door')bldQuad(P(ta,BLD_DOOR_H),P(tb,BLD_DOOR_H),P(tb,top),P(ta,top),BLD_COL.wall,bldHash(bi+.5,i))
@@ -350,6 +371,7 @@ function bldBuild(b,bi){
   const [ia,ib,ic]=ears[ti]
   const A=p[ia],B=p[ib],C=p[ic], hv=bldHash(bi*17+ti,5)
   if(sp.clip&&[A,B,C,[(A[0]+B[0]+C[0])/3,(A[1]+B[1]+C[1])/3]].some(q=>blockedAt(q[0],q[1])))continue
+  if(sp.keep&&![A,B,C].every(q=>sp.keep(q[0],q[1])))continue
   const tri=[[A[0],b.h,A[1]],[B[0],b.h,B[1]],[C[0],b.h,C[1]]]
   if(hv<.22){
    // Open roof: a muted blue-green light panel just under the hole.
@@ -386,6 +408,15 @@ function bldBuild(b,bi){
    if(st==='door'){
     walls.push([ex0-.29,ex1+.29,ez0-.29,ez1+.29,BLD_FOUND_Y,0]);solids.push({x0:ex0,x1:ex1,y0:BLD_FOUND_Y,y1:0,z0:ez0,z1:ez1})
     walls.push([ex0-.29,ex1+.29,ez0-.29,ez1+.29,BLD_DOOR_H,b.h]);solids.push({x0:ex0,x1:ex1,y0:BLD_DOOR_H,y1:b.h,z0:ez0,z1:ez1})
+    continue
+   }
+   if(st==='open'){
+    const h=holeAt(i,(t0+t1)/2)
+    for(const [lo,hi,skip] of [[BLD_FOUND_Y,h.y0,false],[h.y1,b.h,h.boat]]){
+     if(hi<=lo)continue
+     if(!skip)walls.push([ex0-.29,ex1+.29,ez0-.29,ez1+.29,lo,hi])
+     solids.push({x0:ex0,x1:ex1,y0:lo,y1:hi,z0:ez0,z1:ez1})
+    }
     continue
    }
    walls.push([ex0-.29,ex1+.29,ez0-.29,ez1+.29,BLD_FOUND_Y,b.h])
