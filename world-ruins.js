@@ -4,7 +4,28 @@ vineRun(-63.6,-2,-63.6,62,13.4,8,.22)
 vineRun(-9.1,-76,-9.1,10,6.1,5,.08);vineRun(15.1,-76,15.1,10,6.1,5,.08)
 // Dense plant mass over the arrival-hall glazing: foliage forms the wall, not thin strands.
 // Clumps rise from the 2F floor (y=5.2) and thin out with height, as growth under gravity does.
-for(let z=-6;z<64;z+=3){ if(rand()<.2)continue; for(const [y,p] of [[5.4,1],[7.6,.7],[9.8,.4]]) if(rand()<p) foliage(-63.3,y+rand()*.4,z+rand()*1.5,2.6,2.4,false,3) }
+// Each clump also gets a stem from the floor and three card layers at fixed angles (no rand()), so the wall has depth
+// from the hall instead of reading as one sheet. The rand() draws keep their original order (y, z, then foliage).
+const ruinLayers=[ // [dx, dy, dz, size, rotX, rotY, rotZ] offsets from the clump centre (estimates); small tilts keep the cards inside plantFree
+ [.9,-.3,.4,2.1,.15,.9,.1],
+ [.4,-1,-.5,2,-.12,2.1,-.1],
+ [-.2,.3,.8,1.9,.2,.3,.08]]
+function ruinVolume(x,y,z){
+ if(!plantClear(x,y,z,2.6,2.4))return
+ // Stem: from under the clump on the 2F floor, leaning west toward the glazed light (estimate).
+ const base=new V(x+.3,5.2,z),top=new V(x-.2,y,z),d=top.clone().sub(base),len=d.length()
+ if(len>.05)piece(1,(base.x+top.x)/2,(base.y+top.y)/2,(base.z+top.z)/2,.07,len,.07,0x60542b,metal,new T.Quaternion().setFromUnitVectors(up,d.normalize()))
+ for(const [dx,dy,dz,s,rx,ry,rz] of ruinLayers){
+  const h=s*1.18,cx=x+dx,cy=Math.max(y+dy,5.2+h*.5),cz=z+dz
+  if(!plantClear(cx,cy,cz,s,h))continue
+  piece(2,cx,cy,cz,s,h,1,0xffffff,leaves,new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz,'YXZ')))
+ }
+}
+for(let z=-6;z<64;z+=3){ if(rand()<.2)continue; for(const [y,p] of [[5.4,1],[7.6,.7],[9.8,.4]]) if(rand()<p){
+ const yy=y+rand()*.4,zz=z+rand()*1.5
+ foliage(-63.3,yy,zz,2.6,2.4,false,3)
+ ruinVolume(-63.3,yy,zz)
+} }
 // Ivy over the platform-side glazing, with gaps.
 for(let z=-6;z<12;z+=1.8){ if(rand()<.35)continue; foliage(-4.2,2+rand()*3,z,1.2,2.4+rand()*1.2,true,2) }
 // Hall trees stand on the 2F floor (y=5) and stay below the canopy; the outside tree stands on the ground.

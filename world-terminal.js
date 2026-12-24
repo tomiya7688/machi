@@ -150,11 +150,12 @@ for(let side of [-1,1]){
 for(let z of [18,38]){
  // The screen frame hangs just under the canopy fascia (underside y 8.61): its top touches the fascia, and the posts stop under its bottom (y 6.51).
  for(let d of [-2,2])box(-50.1,5.755,z+d,.16,1.51,.16,steel)
- box(-50.1,7.56,z,.28,2.1,5.2,frame)
- for(let d=-2;d<=2;d++)box(-49.94,7.56,z+d,.08,1.94,.955,0x11262c)
+ // The frame now spans z-2..z+2, so both ends stand on the posts at z±2 (it had overhung them by 0.6 m). The screens sit inside that span.
+ box(-50.1,7.56,z,.28,2.1,4,frame)
+ for(let d=-2;d<=2;d++)box(-49.94,7.56,z+d*.8,.08,1.94,.75,0x11262c)
  // The frame (x -50.24..-49.96, y 6.51..8.61) sits at eye height of a walker on this floor, so the walker's eye could stand inside it
  // (the dark screen then fills the view at a few centimetres). Block it for the player (walls[] only; not a plant solid).
- walls.push([-50.1-.14-.29,-50.1+.14+.29,z-2.6-.29,z+2.6+.29,6.51,8.61])
+ walls.push([-50.1-.14-.29,-50.1+.14+.29,z-2-.29,z+2+.29,6.51,8.61])
 }
 incline(-53,28,5,18,6)
 for(let s of [-1,1]){
