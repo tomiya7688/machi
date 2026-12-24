@@ -70,3 +70,7 @@ for(let i=0;i<6;i++){
  box(x,(y-.25-4.2)/2,z,5,y+3.95,3,steel) // base from the slab bottom down to -4.2, not solid
 }
 for(let i=0;i<16;i++)foliage(-7.6+rand()*2.6,.05,-2-rand()*22,1,.74)
+// Rooted growth on the sky-town deck: grass tufts stand on the deck top (y 10) at fixed spots, so the bare planks get plants.
+// Fixed positions and no rand(), so the shared sequence is unchanged. Tufts that hit a solid are dropped by world-flush.js.
+for(const [x,z] of [[-87,10],[-83,14],[-79,9],[-75,17],[-86,24],[-81,30],[-74,34],[-88,42],[-78,46],[-72,40]])
+ piece(2,x,10+.25,z,.5,.5,1,0xffffff,grass,new T.Quaternion().setFromEuler(new T.Euler(0,x*1.7,0)))

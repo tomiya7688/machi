@@ -28,7 +28,7 @@ function collector(){
     if(up)g.setAttribute('normal',new T.Float32BufferAttribute(t.p.map((v,i)=>i%3===1?1:0),3))
     else g.computeVertexNormals()
     g.computeBoundingSphere()
-    const m=new T.Mesh(g,mat);m.castShadow=cast;m.receiveShadow=true;scene.add(m)
+    const m=new T.Mesh(g,mat);m.castShadow=cast;m.receiveShadow=true;scene.add(m);cullBy(m)
    }
   }
  }
@@ -226,6 +226,6 @@ vines.build(new T.MeshStandardMaterial({map:vineMap,color:0xc4cbb6,roughness:.9,
 const tuftMat=new T.MeshStandardMaterial({vertexColors:true,color:0xc8cdb8,roughness:.9,side:T.DoubleSide})
 for(const [key,list] of tufts){
  const mesh=new T.InstancedMesh(tuftShapes[+key.split(',')[0]],tuftMat,list.length)
- list.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.receiveShadow=true;mesh.computeBoundingSphere?.();scene.add(mesh)
+ list.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.receiveShadow=true;scene.add(mesh);cullBy(mesh)
 }
 })()

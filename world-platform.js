@@ -90,7 +90,10 @@ for(const [x,n,tint] of [[-3.84,1,0x069ee1],[3.84,2,0x009752],[9.17,3,0xdf4330]]
  for(let z of [-2,-26,-50]){
  const X=x+side*1.72
  box(X,3.47,z,1.47,.81,.16,frame)
- sign(X,3.47,z+.09,1.41,.76,''+n,n===1?'μ SKY':'名鉄名古屋方面',0,['','#079ece','#138249','#bf3532'][n])
+ // Muted green (was #138249, too bright for the grey-green palette).
+ sign(X,3.47,z+.09,1.41,.76,''+n,n===1?'μ SKY':'名鉄名古屋方面',0,['','#079ece','#2c4d3f','#bf3532'][n])
+ // Green sign only: a steel arm from the platform column (x 0.33 face) to the sign's frame edge, so it is held up, not floating.
+ if(n===2)beam(.33,3.47,z-.75,X-.735,3.47,z,.04,frame)
  for(let d of [-.49,.49])beam(X+d,3.84,z,X+d,4.56,z,.034,frame)
  }
 }
@@ -112,7 +115,8 @@ for(let [l,r] of [[-7,-3.84],[3.84,9.17]]){
 function bench(x,y,z){
  for(let i=0;i<6;i++){
  box(x+i*.09,y+.46,z,.081,.08,2.7,0x9a673d,true)
- box(x,y+.58+.09*i,z,.08,.077,2.7,0x98613b)
+ // Backrest boards start on the seat top (y+.50) and stack edge to edge, each leaning 4.5 cm back, so each board rests on the one below.
+ box(x-.045*i,y+.5385+.077*i,z,.08,.077,2.7,0x98613b)
  }
  for(let i of [-1,1])box(x+.22,y+.23,z+i,.43,.46,.07,dark)
 }
