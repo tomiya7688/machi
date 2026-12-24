@@ -335,6 +335,27 @@ const ZG_LIGHT=[58,470]
    }
   }
  }
+ // Storey railings round each open stair hole. An edge stays open only where a flight links to this storey: its bottom (f.b===L) or its top (f.t===L).
+ // Every other edge gets a rail on the slab side, 0.25 m out from the hole, with walls at lo L .. L+1.1. A player on the storey has target floor L,
+ // so the walls stop them (and a jump). The stairs pass below: their target floor is a tread height, well under L - 1.68.
+ const zaRailSeg=(L,A,B)=>{ // A, B: [s,d] in the stairs frame
+  const P=p=>[ZA_NE_A[0]+ZA_NE_U[0]*p[0]+ZA_NE_N[0]*p[1],ZA_NE_A[1]+ZA_NE_U[1]*p[0]+ZA_NE_N[1]*p[1]]
+  const a=P(A),b=P(B),dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz),n=Math.max(1,Math.ceil(len/.4))
+  for(let i=0;i<=n;i++){
+   const t=i/n,X=a[0]+dx*t,Z=a[1]+dz*t
+   walls.push([X-.3,X+.3,Z-.3,Z+.3,L,L+1.1])
+   if(i%2===0){const g=new T.BoxGeometry(.06,1.1,.06);g.translate(X,L+.55,Z);const m=new T.Mesh(g,rail);m.castShadow=true;acList.push(m)}
+  }
+  for(const h of [1.1,.55]){const g=new T.BoxGeometry(len,.05,.05);g.rotateY(Math.atan2(-dz,dx));g.translate((a[0]+b[0])/2,L+h,(a[1]+b[1])/2);const m=new T.Mesh(g,rail);m.castShadow=true;acList.push(m)}
+ }
+ for(const L of ZA_LEVELS)for(const f of ZA_FLIGHTS){
+  if(f.t<L)continue
+  const s0=f.s0,s1=f.s0+ZA_FL_RUN,d0=ZA_FL_D0-.25,d1=ZA_FL_D1+.25
+  if(f.b!==L)zaRailSeg(L,[s0-.25,d0],[s0-.25,d1]) // bottom edge: the flight starts below this storey
+  if(f.t!==L)zaRailSeg(L,[s1+.25,d0],[s1+.25,d1]) // top edge: the flight carries on past this storey
+  zaRailSeg(L,[s0-.25,d0],[s1+.25,d0])             // long side
+  zaRailSeg(L,[s0-.25,d1],[s1+.25,d1])             // long side
+ }
  // Gallery rails: along the inner edge of each band, 1.1 m high at each storey. Every 14th post is missing ("broken in places").
  // Rail squares are walls (so nobody steps off a storey); the gaps are visual only (a jump there drops into the hall).
  const brk=(a,b)=>{const q=Math.sin(a*12.9898+b*78.233)*43758.5453;return q-Math.floor(q)}
