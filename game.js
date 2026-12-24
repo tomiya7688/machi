@@ -86,6 +86,10 @@ window.onkeydown=e=>{
   return
  }
  if(e.code==='KeyQ'){startSail();return}
+ if(ladder){ // on the ladder: each press is one rung; E is ignored
+  if(e.code==='KeyW'||e.code==='KeyS')ladderStep(e.code==='KeyW'?1:-1)
+  return
+ }
  if(e.code==='KeyE')return boatKey()||read()
  if(e.code==='Space'){e.preventDefault();jumpQ=true}
  keys.add(e.code)
@@ -142,19 +146,54 @@ cabin.position.set(-.25,.55,0);hull.castShadow=cabin.castShadow=true
 boat.mesh.add(hull,cabin)
 // Hull bottom 0.1 m above the water plane (WATER_Y in world.js), so the boat floats
 boat.mesh.position.set(boat.x,WATER_Y+.1,boat.z);scene.add(boat.mesh)
-function onWater(X,Z){ return Math.abs(X+90)<340&&Math.abs(Z)<330&&floor(X,Z)===undefined&&!walls.some(([a,b,c,d,lo,hi])=>X>a&&X<b&&Z>c&&Z<d&&lo<waterY+1.2&&hi>waterY) }
+// Ladder keep-out: a moored hull (0.5 m half-width, quay-parallel) must stay clear of the rails, which end at x -7.2 and x 14.95.
+function nearDock(X,Z){ return DOCKS.some(d=>Math.abs(Z-d.water[1])<3&&Math.abs(X-d.water[0])<3) }
+function boatBlocked(X,Z){ return Math.abs(Z+40)<3&&(X>-7.75&&X<-6||X>14&&X<15.5) }
+function onWater(X,Z){ return Math.abs(X+90)<340&&Math.abs(Z)<330&&floor(X,Z)===undefined&&!boatBlocked(X,Z)&&!walls.some(([a,b,c,d,lo,hi])=>X>a&&X<b&&Z>c&&Z<d&&lo<waterY+1.2&&hi>waterY) }
 function dockHint(){
  if(!boat.on){ for(const d of DOCKS) if(Math.hypot(x-d.land[0],z-d.land[1])<2.4&&floor(x,z)===0)return '乗る' }
  else for(const d of DOCKS) if(Math.hypot(boat.x-d.water[0],boat.z-d.water[1])<2.6)return boat.auto?'渡航中':'降りる（Qで対岸へ）'
  return ''
 }
+// Ladder climbing (replaces the teleport). ladder: {i: dock index, mode: 'board' | 'leave'}. y is on the rung grid (0 .. -3).
+// While on a ladder the player moves only by rungs: S goes down, W goes up. Going up always reaches the walkway,
+// so the player cannot be trapped on the ladder.
+const LADDER_BOT=-3
+let ladder=null
+function ladderStart(i,mode){
+ const L=LADDERS[i]
+ ladder={i,mode}
+ x=L.cx;z=L.z;airborne=false;vx=vz=vy=0
+ if(mode==='board')y=0
+ else{ if(boat.on)boat.on=false; y=Math.max(LADDER_BOT,Math.min(0,Math.round((waterY+.4)/LADDER_RUNG)*LADDER_RUNG)) }
+}
+function ladderExit(){
+ const L=LADDERS[ladder.i]
+ x=L.land[0];z=L.land[1];y=0;airborne=false;vx=vz=0;ladder=null
+}
+function ladderStep(dir){ // dir +1 = up (W), -1 = down (S)
+ const L=LADDERS[ladder.i]
+ if(dir>0){
+  if(y>=0){ ladderExit(); return }
+  y=Math.min(0,Math.round((y+LADDER_RUNG)/LADDER_RUNG)*LADDER_RUNG)
+  return
+ }
+ const ny=Math.max(LADDER_BOT,Math.round((y-LADDER_RUNG)/LADDER_RUNG)*LADDER_RUNG), deck=waterY+.4
+ if(ladder.mode==='board'&&ny<=deck+.13){ // a rung within 0.13 m of the deck: step aboard
+  const d=DOCKS[ladder.i]
+  boat.on=true;boat.x=d.water[0];boat.z=d.water[1]
+  x=boat.x;z=boat.z;y=deck;airborne=false;vx=vz=0;ladder=null
+  return
+ }
+ y=ny
+}
 function boatKey(){
- if(boat.auto)return true
+ if(boat.auto||ladder)return true
  if(!boat.on){
-  for(const d of DOCKS) if(Math.hypot(x-d.land[0],z-d.land[1])<2.4&&floor(x,z)===0){ boat.on=true;boat.x=d.water[0];boat.z=d.water[1];return true }
+  for(let i=0;i<DOCKS.length;i++){const d=DOCKS[i]; if(Math.hypot(x-d.land[0],z-d.land[1])<2.4&&floor(x,z)===0){ ladderStart(i,'board');return true }}
   return false
  }
- for(const d of DOCKS) if(Math.hypot(boat.x-d.water[0],boat.z-d.water[1])<2.6){ boat.on=false;x=d.land[0];z=d.land[1];y=0;airborne=false;vx=vz=0;return true }
+ for(let i=0;i<DOCKS.length;i++){const d=DOCKS[i]; if(Math.hypot(boat.x-d.water[0],boat.z-d.water[1])<2.6){ ladderStart(i,'leave');return true }}
  return false
 }
 // Sailing: Q at a dock sends the boat along a fixed channel north of the quay to the other dock. Keys are ignored while sailing.
@@ -185,7 +224,9 @@ function boatStep(f,r,dt){
 }
 function boatUpdate(now){
  boat.mesh.position.set(boat.x,waterY+.1+sin(now*.0017)*.025,boat.z)
- if(boat.on)boat.mesh.rotation.set(sin(now*.0013)*.02,boat.auto&&boat.heading!=null?boat.heading:yaw+Math.PI/2,0,'YXZ')
+ // Moored at a dock the hull is quay-parallel (long axis along z), so the bow cannot reach the ladder
+ const parallel=!boat.auto&&nearDock(boat.x,boat.z)
+ if(boat.on||parallel)boat.mesh.rotation.set(boat.on?sin(now*.0013)*.02:0,parallel?Math.PI/2:boat.auto&&boat.heading!=null?boat.heading:yaw+Math.PI/2,0,'YXZ')
 }
 function move(X,Z){
  let doorNear=1e9
@@ -199,6 +240,7 @@ function move(X,Z){
  x=X;z=Z;if(!airborne)y=Y
 }
 function locationName(){
+ if(ladder)return '岸壁のはしご'
  if(boat.on)return '海上（船上）'
  if(x<-71&&y<7)return (z<28?'国内線':'国際線')+(y<2.5?'・手荷物受取所':'・搭乗待合室')
  if(x<-71&&y>9&&Math.abs(z-28)>5)return z<28?'レンガ通り':'ちょうちん横丁'
@@ -259,10 +301,11 @@ function loop(now){
  vx+=((r*cos(yaw)-f*sin(yaw))*goal-vx)*ease
  vz+=((-f*cos(yaw)-r*sin(yaw))*goal-vz)*ease
  // Jump: a Space press starts a jump only when on the ground
- if(jumpQ&&!airborne&&!boat.on){vy=5.2;airborne=true}
+ if(jumpQ&&!airborne&&!boat.on&&!ladder){vy=5.2;airborne=true}
  jumpQ=false
  let dx=vx*dt,dz=vz*dt
- if(boat.on)boatStep(f,r,dt);else for(let i=0;i<4;i++){move(x+dx/4,z);move(x,z+dz/4)}
+ if(ladder){dx=dz=0;vx=vz=0;airborne=false} // on the ladder: no walking, rungs only
+ else if(boat.on)boatStep(f,r,dt);else for(let i=0;i<4;i++){move(x+dx/4,z);move(x,z+dz/4)}
  // Vertical step: gravity while airborne; land (snap to floor, vy=0) when the next step would reach the floor
  if(airborne){
  vy-=18*dt
