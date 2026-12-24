@@ -148,13 +148,17 @@ for(let side of [-1,1]){
 }
 // Central flight information screens on a steel support.
 for(let z of [18,38]){
- // The screen frame hangs just under the canopy fascia (underside y 8.61): its top touches the fascia, and the posts stop under its bottom (y 6.51).
- for(let d of [-2,2])box(-50.1,5.755,z+d,.16,1.51,.16,steel)
- box(-50.1,7.56,z,.28,2.1,5.2,frame)
- for(let d=-2;d<=2;d++)box(-49.94,7.56,z+d,.08,1.94,.955,0x11262c)
- // The frame (x -50.24..-49.96, y 6.51..8.61) sits at eye height of a walker on this floor, so the walker's eye could stand inside it
- // (the dark screen then fills the view at a few centimetres). Block it for the player (walls[] only; not a plant solid).
- walls.push([-50.1-.14-.29,-50.1+.14+.29,z-2.6-.29,z+2.6+.29,6.51,8.61])
+ // The screen frame hangs just under the canopy fascia (underside y 8.61). Its underside (y 7.46) is above a walker's eye (about 6.63),
+ // so the board never fills the view; two posts from the floor carry it. Size is an estimate (推定).
+ // North post under the frame; south post against the frame's end, clear of the walker standing under that end.
+ // Mirrored for z 38, so the post outside the frame is always on the side away from the check-in counters.
+ const s=z<28?1:-1
+ for(let [d,top] of [[-1.9*s,7.46],[2.18*s,8.61]]){
+  box(-50.1,(5+top)/2,z+d,.16,top-5,.16,steel)
+  walls.push([-50.1-.08-.29,-50.1+.08+.29,z+d-.08-.29,z+d+.08+.29,5,top]) // posts block the player only (not a plant solid)
+ }
+ box(-50.1,8.035,z,.16,1.15,4.2,frame)
+ for(let d=-2;d<=2;d++)box(-50,8.035,z+d*.82,.04,.99,.78,0x11262c)
 }
 incline(-53,28,5,18,6)
 for(let s of [-1,1]){
