@@ -59,6 +59,62 @@ const acVineMap=texture(256,256,(c,w,h)=>{
 })
 const acVineMat=new T.MeshStandardMaterial({map:acVineMap,color:0x9ca58f,roughness:.92,alphaTest:.4,side:T.DoubleSide})
 const acStreak=acMat(0x4b5447)
+// Wing growth: leaf cards (leaf-cluster texture, alpha cut-out) piled into masses and curtains. Own seeded PRNG (wcPRNG),
+// so rand() and vnPRNG keep their sequences. Heart-shaped leaves in the muted greens of the ivy in world-plants-base.js.
+const wcPRNG=(()=>{let s=5521;return()=>{s=(Math.imul(1664525,s)+1013904223)>>>0;return s/4294967296}})()
+const wcR=(a,b)=>a+(b-a)*wcPRNG()
+const wcLeafMap=texture(256,256,c=>{
+ c.clearRect(0,0,256,256)
+ const cols=['#34452b','#43522f','#4f5d36','#2c3d24','#5a5c34','#607044']
+ // Thin stems from the middle, then leaves: dense in the centre, loose at the rim so the card has a ragged soft edge.
+ c.strokeStyle='#3a3a24';c.lineWidth=3
+ for(let i=0;i<9;i++){const a=i*.7+wcPRNG();c.beginPath();c.moveTo(128,128);c.quadraticCurveTo(128+Math.cos(a+.5)*50,128+Math.sin(a+.5)*50,128+Math.cos(a)*100,128+Math.sin(a)*100);c.stroke()}
+ for(let i=0;i<230;i++){
+  const a=wcPRNG()*6.283,d=Math.pow(wcPRNG(),.65)*108,r=9+wcPRNG()*9
+  c.save();c.translate(128+Math.cos(a)*d,128+Math.sin(a)*d);c.rotate(wcPRNG()*6.283);c.fillStyle=cols[Math.floor(wcPRNG()*cols.length)]
+  c.beginPath();c.moveTo(0,r*.6);c.bezierCurveTo(-r*1.1,r*.3,-r,-r*.9,0,-r*.4);c.bezierCurveTo(r,-r*.9,r*1.1,r*.3,0,r*.6);c.fill();c.restore()
+ }
+})
+const wcLeafMat=new T.MeshStandardMaterial({map:wcLeafMap,color:0xaab29a,roughness:.92,alphaTest:.4,vertexColors:true})
+let wcCards={pos:[],nor:[],uv:[],col:[]}
+// One card: centre c, size w x h, random facing (yaw) and lean (tilt). Both windings carry the same upward normal,
+// so neither side turns black. n = horizontal lean of the normal, k = brightness.
+function wcCard(c,w,h,tilt,k,n=[0,0]){
+ const yw=wcPRNG()*6.283,roll=wcR(-.5,.5)
+ const q=new T.Quaternion().setFromEuler(new T.Euler(tilt,yw,roll,'YXZ'))
+ const R=new V(w/2,0,0).applyQuaternion(q),U=new V(0,h/2,0).applyQuaternion(q)
+ const P=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>[c[0]+R.x*i+U.x*j,c[1]+R.y*i+U.y*j,c[2]+R.z*i+U.z*j])
+ const UV=[[0,0],[1,0],[1,1],[0,1]]
+ const N=new V(n[0]+wcR(-.3,.3),.8,n[1]+wcR(-.3,.3)).normalize()
+ for(const i of [0,1,2,0,2,3,0,2,1,0,3,2]){wcCards.pos.push(...P[i]);wcCards.uv.push(...UV[i]);wcCards.nor.push(N.x,N.y,N.z);wcCards.col.push(k,k*wcR(.96,1.04),k*.95)}
+}
+// A thick mound sitting on a surface at [x,y,z]: cards fill a half ellipsoid, darker low down, lighter on top.
+function wcMound(x,y,z,r,h){
+ const n=Math.round(14+r*r*16)
+ for(let i=0;i<n;i++){
+  const a=wcPRNG()*6.283,d=Math.sqrt(wcPRNG()),top=Math.sqrt(1-d*d*.8),f=wcPRNG(),s=wcR(.6,1)*(.55+r*.3)
+  wcCard([x+Math.cos(a)*d*r,y+.08+f*top*h,z+Math.sin(a)*d*r],s,s*.85,wcR(-1.2,.3),.7+.45*f,[Math.cos(a)*d*.6,Math.sin(a)*d*.6])
+ }
+}
+// A curtain hanging from a row of edge points tops[j] (close together): at each point a chain of overlapping cards,
+// narrowing downward. len[j] sets the local depth; slow waves and random strands make the hem ragged.
+function wcCurtain(tops,len){
+ const ph=wcPRNG()*6.283
+ tops.forEach(([x,y,z],j)=>{
+  const L=len[j]*Math.max(.45,.9+.4*Math.sin(j*.55+ph)*Math.sin(j*.21+ph*2)+wcR(-.45,.6))
+  const dx=wcR(-.3,.3)
+  for(let d=0;d<L;d+=.32){
+   const f=d/Math.max(L,.1),s=(.95-.5*f)*wcR(.8,1.15)
+   wcCard([x+dx*(1-f*.4)+wcR(-.12,.12),y-d-s*.2,z+wcR(-.18,.18)],s,s*1.1,wcR(-.35,.35),1-.3*f+wcR(-.1,.1))
+  }
+ })
+}
+function wcFlush(){
+ const g=new T.BufferGeometry()
+ for(const [k,a,n] of [['pos','position',3],['nor','normal',3],['uv','uv',2],['col','color',3]])g.setAttribute(a,new T.Float32BufferAttribute(wcCards[k],n))
+ const m=new T.Mesh(g,wcLeafMat);m.castShadow=true;m.receiveShadow=true;scene.add(m)
+ wcCards={pos:[],nor:[],uv:[],col:[]}
+}
 // One continuous double-sided sheet over a grid of points: rows[i][j] = [x,y,z].
 function acGrid(rows,mat){
  const pos=[],uv=[],nr=rows.length,nc=rows[0].length
@@ -94,11 +150,6 @@ function acMergeAll(){
   const m=new T.Mesh(mg,mat);m.castShadow=cs;m.receiveShadow=rs;scene.add(m)
  }
  acList=[]
-}
-// Curtain hanging straight down from a row of surface points tops[j]; drop[j] is each column's length.
-function acCurtain(tops,drop,mat){
- const F=[0,.3,.6,.85,1]
- acGrid(F.map(f=>tops.map(([x,y,z],j)=>[x+.12*f*f*Math.sin(j*.7+f*3),y-drop[j]*f,z])),mat)
 }
 const acAirframe=cz=>{
  const X=u=>AC_NOSE-u
@@ -144,20 +195,43 @@ const acAirframe=cz=>{
   for(const d of [-.45,.45])acWheel(xm,zl+d)
  }
  // Vine curtains: continuous mats, attached to the surface and hanging from it (no loose pieces).
- // Wings: from the underside of each wing trailing edge, 1 to 2.4 m drop (estimate), tapered at both ends.
+ // Wings: a ragged curtain from the trailing edge (depth about 1 to 2.8 m, estimate), a short fringe over the leading
+ // edge and the tip, and thick mounds on the top that bury the edges and most of the outer wing.
  for(const s of [-1,1]){
   const vs=[];for(let v=1.5;v<=28.5;v+=.5)vs.push(v)
-  const tops=vs.map(v=>[X(34+.2983*v),acWingY(v)-.2,cz+s*v])
-  const drop=vs.map((v,j)=>Math.min(1,(v-1.5)/2,(28.5-v)/2)*(1.5+.9*Math.sin(j*.45+s)+.5*(vnPRNG()-.5)))
-  acCurtain(tops,drop,acVineMat)
+  const drop=vs.map((v,j)=>Math.min(1,.3+(v-1.5)/3,.3+(30-v)/4)*(1.5+.9*Math.sin(j*.45+s)+.5*(vnPRNG()-.5)))
+  const tops=[],len=[]
+  for(let v=1.5,j=0;v<=30;v+=.3,j++){
+   tops.push([X(34+.2983*v)-.15,acWingY(v),cz+s*v]);len.push(1.25*drop[Math.min(drop.length-1,Math.floor((v-1.5)/.5))])
+  }
+  wcCurtain(tops,len)
+  // Leading edge fringe: short, and very short above the engine.
+  const lt=[],ll=[]
+  for(let v=3;v<=30;v+=.38){
+   lt.push([X(22+.625*v)-.1,acWingY(v)+.15,cz+s*v]);ll.push(Math.abs(v-9)<2?.3:.45+.8*Math.max(0,Math.sin(v*.55+s)))
+  }
+  wcCurtain(lt,ll)
+  // Tip.
+  const tt=[];for(let u=40.75;u<=42.95;u+=.3)tt.push([X(u),acWingY(30),cz+s*30])
+  wcCurtain(tt,tt.map(()=>1.6))
+  // Mounds: along the leading edge, the trailing edge and scattered between; the chord shrinks toward the tip.
+  for(let v=3;v<=30;v+=1.15){
+   const le=22+.625*v,te=34+.2983*v,y=acWingY(v)+.2,big=.75+.35*Math.sin(v*.8+s)+wcR(-.15,.2)
+   wcMound(X(le+.4),y,cz+s*(v+wcR(-.4,.4)),.9*big+.2,.8*big)
+   wcMound(X(te-.6),y,cz+s*(v+wcR(-.4,.4)),1.1*big+.2,1.1*big)
+   if(te-le>3.5&&(v>13||wcPRNG()<.55))wcMound(X(wcR(le+1.4,te-1.6)),y,cz+s*(v+wcR(-.5,.5)),1.3*big,.9*big)
+  }
  }
- // Horizontal tail: from the trailing edge, both sides, 1 to 2.2 m drop (estimate).
+ // Horizontal tail: the same growth, smaller. Trailing-edge curtain (about 1 to 2 m, estimate) and mounds on top.
  for(const s of [-1,1]){
   const vs=[];for(let v=2.6;v<=10.5;v+=.5)vs.push(v)
-  const tops=vs.map(v=>[X(54.5+.1273*v),5.45,cz+s*v])
-  const drop=vs.map((v,j)=>Math.min(1,(v-2.6)/1.5,(10.5-v)/1.5)*(1.1+.5*Math.sin(j*.8)+.3*(vnPRNG()-.5)))
-  acCurtain(tops,drop,acVineMat)
+  const drop=vs.map((v,j)=>Math.min(1,.3+(v-2.6)/1.5,.3+(11-v)/1.5)*(1.1+.5*Math.sin(j*.8)+.3*(vnPRNG()-.5)))
+  const tops=[],len=[]
+  for(let v=2.6;v<=11;v+=.3){tops.push([X(54.5+.1273*v)+.1,5.5,cz+s*v]);len.push(drop[Math.min(drop.length-1,Math.floor((v-2.6)/.5))])}
+  wcCurtain(tops,len)
+  for(let v=3;v<=11;v+=1.2)wcMound(X(53.6+.2*v),5.6,cz+s*v,wcR(.6,1),wcR(.35,.7))
  }
+ wcFlush()
  // Fuselage crown: one mat draped over the top from t -12 to 14, ragged lower edge at 52 to 70 degrees from the crown (kept above the passenger windows).
  {
   const ts=[];for(let t=-12;t<=14;t+=.5)ts.push(t)
