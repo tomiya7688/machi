@@ -1,7 +1,8 @@
 // Ground cover and hanging vines: jagged cracks, ragged moss mats, grass rooted in the cracks, and vine curtains.
 // Built as its own meshes (not the plant instance batches), with its own PRNG so the world rand() sequence is not touched.
 // Sizes and densities are estimates.
-;(()=>{
+// Called once from game.js, after every world file has loaded, so the boxes and floors pushed by world-za001.js and world-t2.js are included.
+window.buildFloorCover=()=>{
 let seed=9127
 const R=()=>{seed=(Math.imul(1103515245,seed)+12345)>>>0;return seed/4294967296}
 const between=(a,b)=>a+R()*(b-a)
@@ -9,17 +10,18 @@ const between=(a,b)=>a+R()*(b-a)
 // so any query point within 1 m of the box finds it. Every predicate below keeps its original test; the grid only limits the candidates.
 // Margins used by the callers are at most .3 m, so the index is exact.
 const GRID=4,cellKey=(cx,cz)=>cx+','+cz
+// The index covers list[0..done); sync() adds any entries pushed since the last call, so later pushes are never missed.
 function gridOf(list,box){
- const g=new Map()
- for(const o of list){
+ const g=new Map();let done=0
+ const add=o=>{
   const [x0,x1,z0,z1]=box(o)
   for(let cx=Math.floor((x0-1)/GRID);cx<=Math.floor((x1+1)/GRID);cx++)for(let cz=Math.floor((z0-1)/GRID);cz<=Math.floor((z1+1)/GRID);cz++){
    const k=cellKey(cx,cz);if(!g.has(k))g.set(k,[]);g.get(k).push(o)
   }
  }
- return g
+ return {g,sync(){for(;done<list.length;done++)add(list[done])}}
 }
-const nearby=(g,x,z)=>g.get(cellKey(Math.floor(x/GRID),Math.floor(z/GRID)))||[]
+const nearby=(idx,x,z)=>{idx.sync();return idx.g.get(cellKey(Math.floor(x/GRID),Math.floor(z/GRID)))||[]}
 const floorGrid=gridOf(floors,f=>[f[0],f[1],f[2],f[3]]),solidGrid=gridOf(solids,o=>[o.x0,o.x1,o.z0,o.z1])
 const onFloor=(x,z,y,m=0)=>!(Math.abs(y-5)<.01&&inArrivalHole(x,z,m))&&nearby(floorGrid,x,z).some(f=>Math.abs(f[4]-y)<.01&&x>f[0]+m&&x<f[1]-m&&z>f[2]+m&&z<f[3]-m)
 const onBed=(x,z,y)=>y>-.1&&y<3&&z<1&&onTrack(x)
@@ -246,4 +248,6 @@ for(const [key,list] of tufts){
  const mesh=new T.InstancedMesh(tuftShapes[+key.split(',')[0]],tuftMat,list.length)
  list.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.receiveShadow=true;scene.add(mesh);cullBy(mesh)
 }
-})()
+// Test hook: the grid-backed predicates, read by the grid check (scratchpad script). No game logic uses it.
+window.__floorProbe={onFloor,blocked,lowest,onBed}
+}
