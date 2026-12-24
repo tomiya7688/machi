@@ -100,16 +100,19 @@ for(let side of [-1,1]){
  const z=28+side*(12+j*6.6)
  for(let k=0;k<5;k++){
  const x=-50-k*2.32
- box(x,5.56,z,1.42,1.12,1.12,white,true)
- box(x,6.14,z,1.54,.09,1.28,0xb19777)
- box(x,5.7,z-side*.578,1.32,.45,.04,0x28587a)
- box(x-1.14,5.17,z,.78,.34,1.15,dark,true)
- for(let r=-4;r<=4;r++)box(x-1.14,5.36,z+r*.122,.75,.025,.09,aluminium)
- box(x,6.34,z,.1,.42,.08,frame)
- box(x,6.57,z,.69,.4,.07,dark)
- box(x,7.92,z,1.51,.87,.12,frame)
- box(x,7.92,z-side*.07,1.43,.78,.04,0x192c34)
- for(let dx of [-.5,.5])beam(x+dx,8.35,z,x+dx,8.7,z,.032,steel)
+ // The first unit of the row at z 16 and z 40 stands under the info-screen posts (x -50.1, z ±2 from the screen centre).
+ // It is moved 0.72 m out along z, so its counter, monitor and hangers touch the posts and frame without penetrating them.
+ const zz=z+(k===0&&j===0?side*.72:0)
+ box(x,5.56,zz,1.42,1.12,1.12,white,true)
+ box(x,6.14,zz,1.54,.09,1.28,0xb19777)
+ box(x,5.7,zz-side*.578,1.32,.45,.04,0x28587a)
+ box(x-1.14,5.17,zz,.78,.34,1.15,dark,true)
+ for(let r=-4;r<=4;r++)box(x-1.14,5.36,zz+r*.122,.75,.025,.09,aluminium)
+ box(x,6.34,zz,.1,.42,.08,frame)
+ box(x,6.57,zz,.69,.4,.07,dark)
+ box(x,7.92,zz,1.51,.87,.12,frame)
+ box(x,7.92,zz-side*.07,1.43,.78,.04,0x192c34)
+ for(let dx of [-.5,.5])beam(x+dx,8.35,zz,x+dx,8.7,zz,.032,steel)
  }
  box(-54.6,8.74,z,12.2,.26,1.93,white)
  for(let x of [-61,-49])box(x,6.88,z,.15,3.76,.15,steel,true)
@@ -127,9 +130,10 @@ for(let side of [-1,1]){
 }
 // Central flight information screens on a steel support.
 for(let z of [18,38]){
- for(let d of [-2,2])box(-50.1,7,z+d,.16,4,.16,steel)
- box(-50.1,8.2,z,.28,2.1,5.2,frame)
- for(let d=-2;d<=2;d++)box(-49.94,8.2,z+d,.08,1.94,.955,0x11262c)
+ // The screen frame hangs just under the canopy fascia (underside y 8.61): its top touches the fascia, and the posts stop under its bottom (y 6.51).
+ for(let d of [-2,2])box(-50.1,5.755,z+d,.16,1.51,.16,steel)
+ box(-50.1,7.56,z,.28,2.1,5.2,frame)
+ for(let d=-2;d<=2;d++)box(-49.94,7.56,z+d,.08,1.94,.955,0x11262c)
 }
 incline(-53,28,5,18,6)
 for(let s of [-1,1]){

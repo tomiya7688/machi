@@ -229,11 +229,25 @@ function guide(){
  $('#target').textContent=label+'　'+Math.round(Math.hypot(a-x,b-z))+' m'
  $('#direction').hidden=ended
 }
+// Tide gauge: level bar (scale -3.125 .. -0.475, from world-water.js), rising or falling, minutes to the next low tide.
+// Game time is the page clock (tideY uses performance.now()), so 1 game second = 1 real second.
+const tideFill=$('#tideFill'),tideTxt=$('#tideTxt'),TIDE_MIN=-3.125,TIDE_MAX=-.475
+let tideShown=''
+function tideHUD(){
+ const t=performance.now()/1000,ph=t%TIDE_PERIOD
+ const rising=Math.sin(2*pi*t/TIDE_PERIOD)<0 // waterY = mean + amp*cos(...), so it rises when the sine is negative
+ const toLow=(TIDE_PERIOD/2-ph+TIDE_PERIOD)%TIDE_PERIOD
+ const mins=Math.max(1,Math.ceil(toLow/60))
+ const s='潮位 '+waterY.toFixed(2)+'（推定）　'+(rising?'上げ潮':'下げ潮')+'\n干潮まで約 '+mins+' 分'
+ if(s!==tideShown){tideShown=s;tideTxt.textContent=s}
+ tideFill.style.height=(Math.max(0,Math.min(1,(waterY-TIDE_MIN)/(TIDE_MAX-TIDE_MIN)))*100).toFixed(1)+'%'
+}
 let last=performance.now()
 function loop(now){
  const dt=Math.min(.1,(now-last)*.001);last=now
  // Tide: move the water surface and shoreline foam to the current tide height (game time from the page clock)
  waterY=tideY(performance.now()/1000);water.position.y=waterY;for(const f of foams)f.position.y=waterY+.02
+ tideHUD()
  if(modal.open){clear();jumpQ=false;vx=vz=0;if(document.pointerLockElement)document.exitPointerLock();requestAnimationFrame(loop);return}
  const key=k=>Number(keys.has(k))
  yaw+=(key('ArrowLeft')-key('ArrowRight'))*dt*1.9
