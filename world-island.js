@@ -278,7 +278,8 @@ function islandSplit(polys){
  return out
 }
 const islandKey=p=>Math.round(p[0]*1e4)+','+Math.round(p[1]*1e4)
-// Chains kept sub-segments (consistently oriented) into closed rings.
+// Chains kept sub-segments (consistently oriented) into closed rings. Where two rings touch at a split point, more than one segment
+// starts there: the next segment is the one that turns furthest left, which keeps the ground on the left of every edge.
 function islandRings(segs){
  const byStart=new Map()
  segs.forEach((s,i)=>{const k=islandKey(s.a);if(!byStart.has(k))byStart.set(k,[]);byStart.get(k).push(i)})
@@ -289,20 +290,48 @@ function islandRings(segs){
   let cur=i
   while(cur!==null){
    used[cur]=true;ring.push(segs[cur].a)
-   const nx=(byStart.get(islandKey(segs[cur].b))||[]).find(j=>!used[j])
-   cur=nx===undefined?null:nx
+   const s=segs[cur],dx=s.b[0]-s.a[0],dz=s.b[1]-s.a[1]
+   let best=null,bestTurn=-Infinity
+   for(const j of byStart.get(islandKey(s.b))||[]){
+    if(used[j])continue
+    const e=segs[j],ex=e.b[0]-e.a[0],ez=e.b[1]-e.a[1]
+    const turn=Math.atan2(dx*ez-dz*ex,dx*ex+dz*ez) // positive = left turn
+    if(turn>bestTurn){bestTurn=turn;best=j}
+   }
+   cur=best
   }
   if(ring.length>=3)rings.push(ring)
  }
  return rings
 }
-// Triangulates rings (the largest is the outer boundary, the rest are holes). Returns triangle indices into all, the vertex list.
+// Triangulates rings. Each ring is an outer boundary or a hole, by nesting: a ring is a hole when an odd number of other rings contain it,
+// and it belongs to the innermost ring that contains it. Each outer is triangulated with its own holes, so no ring bridges to another.
+// Returns triangle indices into all, the vertex list (each outer, then its holes).
 function islandTriangulate(rings){
- const outer=rings.reduce((b,r)=>Math.abs(islandRingArea(r))>Math.abs(islandRingArea(b))?r:b)
- const holes=rings.filter(r=>r!==outer)
+ // A point on the longest edge of each ring. Rings never share edges, so this point is not on another ring.
+ const probes=rings.map(r=>{
+  let best=null,bl=-1
+  for(let i=0;i<r.length;i++){const a=r[i],b=r[(i+1)%r.length],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l>bl){bl=l;best=[(a[0]+b[0])/2,(a[1]+b[1])/2]}}
+  return best
+ })
+ const containers=rings.map((_,i)=>rings.flatMap((r,j)=>j!==i&&islandPointIn(r,probes[i][0],probes[i][1])?[j]:[]))
+ const isHole=containers.map(c=>c.length%2===1)
+ const holesOf=rings.map(()=>[])
+ containers.forEach((c,i)=>{
+  if(!isHole[i])return
+  const parent=c.reduce((b,j)=>containers[j].length>containers[b].length?j:b)
+  holesOf[parent].push(i)
+ })
  const V=r=>r.map(([x,z])=>new T.Vector2(x,z))
- const all=[...V(outer),...holes.flatMap(V)]
- return {tris:T.ShapeUtils.triangulateShape(V(outer),holes.map(V)),all}
+ const all=[],tris=[]
+ rings.forEach((r,o)=>{
+  if(isHole[o])return
+  const contour=V(r),holeVs=holesOf[o].map(h=>V(rings[h]))
+  const base=all.length
+  all.push(...contour,...holeVs.flat())
+  for(const [i,j,k] of T.ShapeUtils.triangulateShape(contour,holeVs))tris.push([i+base,j+base,k+base])
+ })
+ return {tris,all}
 }
 // Adds triangle a,b,c to the position array, with its winding chosen so the normal points along want ([x,y,z]).
 function islandTri(pos,a,b,c,want){
@@ -330,22 +359,33 @@ function islandRibbon(lines,w,y){
  }
  return pos
 }
-// Ground: the outline minus the dredged water, as rings from the split edges. Outline edges outside the dredge are kept, and dredged
-// edges that lie inside the outline and outside the other dredged polygons are kept (they border the ground).
+// Ground: the outline minus the dredged water, as rings from the split edges. The kept edges are the boundary of that region (see islandBoundary).
+// Boundary of a solid region. An edge is kept when the solid lies on the side given by side (+1 = left of the edge, -1 = right) and
+// not on the other side. Each side is tested 1 cm off the edge midpoint, so edges that two polygons share are decided correctly.
+// A shared edge is kept once. Returns the kept sub-segments.
+function islandBoundary(segs,solid,side){
+ const seen=new Set(),out=[]
+ for(const s of segs){
+  const dx=s.b[0]-s.a[0],dz=s.b[1]-s.a[1],l=Math.hypot(dx,dz)
+  if(l<1e-9)continue
+  const m=[(s.a[0]+s.b[0])/2,(s.a[1]+s.b[1])/2],nx=-dz/l*.01,nz=dx/l*.01 // nx,nz: left normal, 1 cm
+  if(!(solid(m[0]+side*nx,m[1]+side*nz)&&!solid(m[0]-side*nx,m[1]-side*nz)))continue
+  const k=islandKey(s.a)+'|'+islandKey(s.b)
+  if(seen.has(k))continue
+  seen.add(k);out.push(s)
+ }
+ return out
+}
+const islandGroundAtPoly=(x,z)=>islandPointIn(ISLAND_POLYS[0],x,z)&&!islandInAny(ISLAND_POLYS.slice(1),x,z)
 function islandGroundRings(){
- const segs=islandSplit(ISLAND_POLYS)
- const kept=segs.filter(s=>{
-  const m=[(s.a[0]+s.b[0])/2,(s.a[1]+s.b[1])/2]
-  const others=ISLAND_POLYS.slice(1).filter((_,j)=>j+1!==s.own)
-  if(s.own===0)return !islandInAny(ISLAND_POLYS.slice(1),m[0],m[1])
-  return islandPointIn(ISLAND_POLYS[0],m[0],m[1])&&!islandInAny(others,m[0],m[1])
- })
+ const kept=islandBoundary(islandSplit(ISLAND_POLYS),islandGroundAtPoly,1) // ground lies on the left of every kept edge
  return {rings:islandRings(kept),kept}
 }
 // Dredged water: the sea bed (one flat floor, the union of all dredged polygons) and one vertical wall per edge that borders the ground.
 function buildIslandDredge(){
  const segs=islandSplit(ISLAND_POLYS.slice(1))
- const floorSegs=segs.filter(s=>{const m=[(s.a[0]+s.b[0])/2,(s.a[1]+s.b[1])/2];return !islandInAny(ISLAND_POLYS.slice(1).filter((_,j)=>j!==s.own),m[0],m[1])})
+ // Union boundary of the dredged water (water on the right of each edge); reversed so the water is on the left, as islandRings expects.
+ const floorSegs=islandBoundary(segs,(x,z)=>islandInAny(ISLAND_POLYS.slice(1),x,z),-1).map(s=>({own:s.own,a:s.b,b:s.a}))
  const bed=islandTriangulate(islandRings(floorSegs))
  const pos=[]
  for(const [i,j,k] of bed.tris){const p=v=>[v.x,ISLAND_SEA_BED_Y,v.y];islandTri(pos,p(bed.all[i]),p(bed.all[j]),p(bed.all[k]),[0,1,0])}
