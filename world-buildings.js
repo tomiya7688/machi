@@ -203,17 +203,18 @@ const bdLeafMap=texture(256,256,c=>{
   c.beginPath();c.moveTo(0,r*.6);c.bezierCurveTo(-r*1.1,r*.3,-r,-r*.9,0,-r*.4);c.bezierCurveTo(r,-r*.9,r*1.1,r*.3,0,r*.6);c.fill();c.restore()
  }
 })
-const bdLeafMat=new T.MeshStandardMaterial({map:bdLeafMap,color:0x5b7873,roughness:.94,alphaTest:.4,vertexColors:true})
+// Lambert, not Standard: the cards are very dark, so the warm sun's specular (not tinted by the leaf colour) turned them tan.
+const bdLeafMat=new T.MeshLambertMaterial({map:bdLeafMap,alphaTest:.4,vertexColors:true})
 const bdLeafCards={pos:[],nor:[],uv:[],col:[]}
 let bdLeafCount=0
-// One card: centre c, size w x h, random facing and lean; k = brightness.
-function bdCard(c,w,h,tilt,k){
- const q=new T.Quaternion().setFromEuler(new T.Euler(tilt,bdLeafR(0,6.283),bdLeafR(-.5,.5),'YXZ'))
+// One card: centre c, size w x h, facing yaw, lean tilt; k = brightness.
+function bdCard(c,w,h,yaw,tilt,k){
+ const q=new T.Quaternion().setFromEuler(new T.Euler(tilt,yaw,bdLeafR(-.5,.5),'YXZ'))
  const R=new V(w/2,0,0).applyQuaternion(q),U=new V(0,h/2,0).applyQuaternion(q)
  const P=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>[c[0]+R.x*i+U.x*j,c[1]+R.y*i+U.y*j,c[2]+R.z*i+U.z*j])
  const UV=[[0,0],[1,0],[1,1],[0,1]]
  const N=new V(bdLeafR(-.3,.3),.8,bdLeafR(-.3,.3)).normalize()
- for(const i of [0,1,2,0,2,3,0,2,1,0,3,2]){bdLeafCards.pos.push(...P[i]);bdLeafCards.uv.push(...UV[i]);bdLeafCards.nor.push(N.x,N.y,N.z);bdLeafCards.col.push(k*.74,k*bdLeafR(.96,1.04),k*1.12)}
+ for(const i of [0,1,2,0,2,3,0,2,1,0,3,2]){bdLeafCards.pos.push(...P[i]);bdLeafCards.uv.push(...UV[i]);bdLeafCards.nor.push(N.x,N.y,N.z);bdLeafCards.col.push(k*.62,k*bdLeafR(.96,1.04),k*.9)}
  bdLeafCount++
 }
 // Card size for a building (metres): 2.1 m near the station, larger with distance (about 2.6 times at 500 m from the station, estimate).
@@ -221,21 +222,23 @@ function bdLeafSize(p){
  const cx=p.reduce((s,v)=>s+v[0],0)/p.length, cz=p.reduce((s,v)=>s+v[1],0)/p.length
  return 2.1*Math.min(2.6,1+Math.hypot(cx,cz)/300)
 }
-// A curtain along the edge a..c (length L, outward normal nx,nz) hanging from height top: columns of overlapping cards,
-// spaced about 0.85 card widths apart, narrowing toward the hem. Each column hangs a different depth (3.5 to 9.5 m, estimate).
-// key seeds the depth; the cards use bdLeafRng. The hem stops at -0.4 m (the sea bed is -4.2 m).
+// A curtain along the edge a..c (length L, outward normal nx,nz) hanging from height top: columns of cards, spaced about 0.85 card
+// widths apart, narrowing toward the hem. Each column starts on the ledge itself and each card overlaps the one above by about half,
+// so no clump floats. Cards face roughly out of the wall (edge-on cards would leave gaps). Each column hangs a different depth
+// (3.5 to 9.5 m, estimate). key seeds the depth; the cards use bdLeafRng. The hem stops at -0.4 m (the sea bed is -4.2 m).
 function bdLeafCurtain(a,c,L,nx,nz,top,sz,key){
  const cols=Math.max(1,Math.round(L/(sz*.85)))
+ const face=Math.atan2(nx,nz)
  for(let j=0;j<cols;j++){
   const t=(j+.5)/cols+bdLeafR(-.2,.2)/cols
-  const off=.35+sz*.25*bldHash(key,j+40)
-  const bx=a[0]+(c[0]-a[0])*t+nx*off, bz=a[1]+(c[1]-a[1])*t+nz*off
+  const off=.35+sz*.15*bldHash(key,j+40)
   const D=3.5+6*bldHash(key,j)
-  for(let d=0;d<D;d+=sz*.85){
-   const y=top-.3-d
+  for(let d=0;d<D;d+=sz*.5){
+   const y=top-d
    if(y<-.4)break
-   const f=d/D, s=sz*bdLeafR(.8,1.15)
-   bdCard([bx+bdLeafR(-.25,.25),y-s*.25,bz+bdLeafR(-.25,.25)],s,s*1.1,bdLeafR(-.35,.35),.62-.22*f+bdLeafR(-.06,.06)-.12)
+   const f=d/D, s=sz*bdLeafR(.95,1.15)*(1-.2*f)
+   const o=Math.min(off,.15+d*.5) // drapes from the wall top outward
+   bdCard([a[0]+(c[0]-a[0])*t+nx*o+bdLeafR(-.12,.12),y,a[1]+(c[1]-a[1])*t+nz*o+bdLeafR(-.12,.12)],s,s*1.1,face+bdLeafR(-.8,.8),bdLeafR(-.3,.3),1.7-.5*f+bdLeafR(-.15,.15))
   }
  }
 }
