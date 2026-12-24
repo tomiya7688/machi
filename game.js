@@ -131,6 +131,10 @@ function floor(X,Z){
  return 5
  }
  if(X<-71&&X>-98.59&&(Math.abs(Z+1)<6.65||Math.abs(Z-57)<6.65))return y<2.5?0:5
+ // Apron causeway (world-terminal.js): the door strip is always dry; the causeway and apron exist only while crossingOpen.
+ if(X<=-98.59&&X>-99&&Z>-2.5&&Z<.5)return 0
+ if(X<=-99&&X>-109.5&&Z>-2.5&&Z<.5)return crossingOpen?causewayTop(-X):undefined
+ if(X<=-109.5&&X>-170&&Z>-42&&Z<20)return crossingOpen?CAUSEWAY_APRON:undefined
  if(X<-71&&X>=-89&&Z>6.4&&Z<49.6||X<-89&&X>-238.6&&Math.abs(Z-28)<6.65)return 10
 }
 // Boat: free movement on open water. Walking stays on land; the boat moves only where there is no land floor and no wall.
@@ -148,11 +152,16 @@ boat.mesh.add(hull,cabin)
 boat.mesh.position.set(boat.x,WATER_Y+.1,boat.z);scene.add(boat.mesh)
 // Ladder keep-out: a moored hull (0.5 m half-width, quay-parallel) must stay clear of the rails, which end at x -7.2 and x 14.95.
 function nearDock(X,Z){ return DOCKS.some(d=>Math.abs(Z-d.water[1])<3&&Math.abs(X-d.water[0])<3) }
-function boatBlocked(X,Z){ return Math.abs(Z+40)<3&&(X>-7.75&&X<-6||X>14&&X<15.5) }
-// Island ground (world-island.js, top ISLAND_GROUND_Y) is a solid for the boat: it can cross only when the keel (waterY - BOAT_DRAFT) clears the ground top.
+// The apron (X -170..-109.5, Z -42..20, same extent as floor()) stays solid. The causeway strip (Z -3.5..1.5) blocks the boat only while its deck top is above the keel, so a submerged causeway leaves the channel open.
 const BOAT_DRAFT=.3 // keel depth below the water surface (estimate)
+function boatBlocked(X,Z){
+ return Math.abs(Z+40)<3&&(X>-7.75&&X<-6||X>14&&X<15.5)||(X>-170&&X<-109.5&&Z>-42&&Z<20)||(X>-109.5&&X<-98.5&&Z>-3.5&&Z<1.5&&causewayTop(-X)>waterY-BOAT_DRAFT)
+}
+// Island ground (world-island.js, top ISLAND_GROUND_Y) is a solid for the boat: it can cross only when the keel (waterY - BOAT_DRAFT) clears the ground top.
 function floatsOn(X,Z){ return !islandGroundAt(X,Z)||waterY>=ISLAND_GROUND_Y+BOAT_DRAFT }
-function onWater(X,Z){ return X>-440&&X<340&&Math.abs(Z)<330&&floor(X,Z)===undefined&&!boatBlocked(X,Z)&&floatsOn(X,Z)&&!walls.some(([a,b,c,d,lo,hi])=>X>a&&X<b&&Z>c&&Z<d&&lo<waterY+1.2&&hi>waterY) }
+// Hard solids for the boat: out of bounds, a floor (land or causeway deck), island ground the keel cannot clear, and walls. Zones in boatBlocked are not included.
+function boatClear(X,Z){ return X>-440&&X<340&&Math.abs(Z)<330&&floor(X,Z)===undefined&&floatsOn(X,Z)&&!walls.some(([a,b,c,d,lo,hi])=>X>a&&X<b&&Z>c&&Z<d&&lo<waterY+1.2&&hi>waterY) }
+function onWater(X,Z){ return boatClear(X,Z)&&!boatBlocked(X,Z) }
 function dockHint(){
  if(!boat.on){ for(const d of DOCKS) if(Math.hypot(x-d.land[0],z-d.land[1])<2.4&&floor(x,z)===0)return '乗る' }
  else for(const d of DOCKS) if(Math.hypot(boat.x-d.water[0],boat.z-d.water[1])<2.6)return boat.auto?'渡航中':'降りる（Qで対岸へ）'
@@ -163,6 +172,8 @@ function dockHint(){
 // so the player cannot be trapped on the ladder.
 const LADDER_BOT=-3
 let ladder=null
+// Apron causeway state. Open when the water falls to -2.15 or below; closed again when it reaches CAUSEWAY_LOW (-1.8), the lowest deck point.
+let crossingOpen=false,retreatNoteUntil=0
 function ladderStart(i,mode){
  const L=LADDERS[i]
  ladder={i,mode}
@@ -219,9 +230,11 @@ function boatStep(f,r,dt){
  if(m>0){
   const dx=(r*cos(yaw)-f*sin(yaw))/m, dz=(-f*cos(yaw)-r*sin(yaw))/m, sp=2.6*Math.min(1,m)*dt
   const X=boat.x+dx*sp, Z=boat.z+dz*sp
-  if(onWater(X,Z)){boat.x=X;boat.z=Z}
-  else if(onWater(X,boat.z))boat.x=X
-  else if(onWater(boat.x,Z))boat.z=Z
+  // A boat already inside a zone that closed around it may always move out: while it is not on water, any clear cell is allowed.
+  const stuck=!onWater(boat.x,boat.z), can=(a,b)=>onWater(a,b)||stuck&&boatClear(a,b)
+  if(can(X,Z)){boat.x=X;boat.z=Z}
+  else if(can(X,boat.z))boat.x=X
+  else if(can(boat.x,Z))boat.z=Z
  }
  x=boat.x;z=boat.z;y=waterY+.4;airborne=false;vx=vz=0
 }
@@ -230,7 +243,7 @@ function boatStep(f,r,dt){
 // It never jumps to another place.
 function boatNudge(){
  boat.grounded=false
- if(floatsOn(boat.x,boat.z))return
+ if(floatsOn(boat.x,boat.z)&&!boatBlocked(boat.x,boat.z)&&floor(boat.x,boat.z)===undefined)return
  let best=null
  for(let r=.5;r<=6&&!best;r+=.5)for(let k=0;k<24&&!best;k++){
   const a=k*Math.PI/12,X=boat.x+Math.cos(a)*r,Z=boat.z+Math.sin(a)*r
@@ -303,9 +316,12 @@ function tideHUD(){
  const mins=Math.max(1,Math.ceil(toLow/60))
  const dLow=Math.min(toLow,TIDE_PERIOD-toLow),dHigh=Math.min(ph,TIDE_PERIOD-ph) // seconds from the nearest low / high
  const lvl='潮位 '+waterY.toFixed(2)+'（推定）　'
- const s=dLow<=TIDE_SLACK_S?lvl+'干潮\n潮どまり（推定）'
+ let s=dLow<=TIDE_SLACK_S?lvl+'干潮\n潮どまり（推定）'
   :dHigh<=TIDE_SLACK_S?lvl+'満潮\n潮どまり（推定）'
   :lvl+(rising?'上げ潮':'下げ潮')+'\n干潮まで約 '+mins+' 分'
+ // Warning while the causeway is still open and the water is rising toward it (last ~0.5 m before it closes)
+ if(crossingOpen&&waterY>=-2.3&&rising)s+='\n潮が満ちてくる。桟橋から戻ること'
+ if(performance.now()<retreatNoteUntil)s+='\n潮が満ちた。扉まで戻された'
  if(s!==tideShown){tideShown=s;tideTxt.textContent=s}
  tideFill.style.height=(Math.max(0,Math.min(1,(waterY-TIDE_MIN)/(TIDE_MAX-TIDE_MIN)))*100).toFixed(1)+'%'
 }
@@ -314,6 +330,14 @@ function loop(now){
  const dt=Math.min(.1,(now-last)*.001);last=now
  // Tide: move the water surface and shoreline foam to the current tide height (game time from the page clock)
  waterY=tideY(performance.now()/1000);water.position.y=waterY;for(const f of foams)f.position.y=waterY+.02
+ const wasOpen=crossingOpen
+ if(!crossingOpen&&waterY<=-2.15)crossingOpen=true
+ else if(crossingOpen&&waterY>=CAUSEWAY_LOW)crossingOpen=false
+ // Closing under the player: a player standing on the gated causeway or apron is carried back to the hall door, so the tide cannot trap them.
+ if(wasOpen&&!crossingOpen&&!ladder&&!boat.on&&floor(x,z)===undefined){
+ x=-98.2;z=-1;y=0;eyeY=y;airborne=false;vx=vz=vy=0
+ retreatNoteUntil=performance.now()+6000
+ }
  tideHUD()
  if(modal.open){clear();jumpQ=false;vx=vz=0;if(document.pointerLockElement)document.exitPointerLock();requestAnimationFrame(loop);return}
  const key=k=>Number(keys.has(k))
