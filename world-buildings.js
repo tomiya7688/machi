@@ -102,6 +102,79 @@ function bldMass(cx,y,cz,r,h,seed,col){
  const eq=[[cx+r*j(4),y+h*.4,cz],[cx,y+h*.45,cz+r*j(5)],[cx-r*j(6),y+h*.35,cz],[cx,y+h*.4,cz-r*j(7)]]
  for(let i=0;i<4;i++){const e0=eq[i],e1=eq[(i+1)%4];bldTri(top,e0,e1,col,bldHash(seed+10+i));bldTri(bot,e1,e0,col,bldHash(seed+20+i))}
 }
+// Overgrowth: plant masses over the roof, leaf clumps on the broken wall tops, and trees rising through the open roof holes.
+// Every piece rests on a real surface (roof plane, wall top, light panel). They add no solids, so boat channels stay clear.
+// Own xorshift RNG, seeded per building, so the shared rand() sequence is not changed.
+const OVG_COL={leaf:0x323c2f,leafB:0x2b3528,leafC:0x3a4236,trunk:0x2f2b27}
+function ovgRng(seed){let s=(seed>>>0)||2463534242;return()=>{s=(s^(s<<13))>>>0;s=(s^(s>>>17))>>>0;s=(s^(s<<5))>>>0;return s/4294967296}}
+// True when (x,z) is inside the polygon p and at least `inset` metres from its edges.
+function ovgInside(p,x,z,inset){
+ let inside=false
+ for(let i=0,j=p.length-1;i<p.length;j=i++){
+  const xi=p[i][0],zi=p[i][1],xj=p[j][0],zj=p[j][1]
+  if((zi>z)!==(zj>z)&&x<(xj-xi)*(z-zi)/(zj-zi)+xi)inside=!inside
+ }
+ if(!inside)return false
+ for(let i=0;i<p.length;i++){
+  const a=p[i],c=p[(i+1)%p.length]
+  const dx=c[0]-a[0],dz=c[1]-a[1],L2=dx*dx+dz*dz||1
+  const t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/L2))
+  const ex=a[0]+dx*t-x,ez=a[1]+dz*t-z
+  if(ex*ex+ez*ez<inset*inset)return false
+ }
+ return true
+}
+// Four-sided trunk from y0 up to y1, tapering a little toward the top. Rooted at y0.
+function ovgTrunk(x,y0,z,y1,r,col){
+ const d=[[1,0],[0,1],[-1,0],[0,-1]]
+ for(let i=0;i<4;i++){
+  const a=d[i],c=d[(i+1)%4]
+  bldQuad([x+a[0]*r,y0,z+a[1]*r],[x+c[0]*r,y0,z+c[1]*r],[x+c[0]*r*.7,y1,z+c[1]*r*.7],[x+a[0]*r*.7,y1,z+a[1]*r*.7],col,bldHash(x*3.1+i,z+y1))
+ }
+}
+function ovgBuild(b,bi,p,tops,ears){
+ const rng=ovgRng(bi*7919+12345)
+ const xs=p.map(v=>v[0]),zs=p.map(v=>v[1])
+ const x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs)
+ let area=0
+ for(let i=0;i<p.length;i++){const j=(i+1)%p.length;area+=p[i][0]*p[j][1]-p[j][0]*p[i][1]}
+ area=Math.abs(area)/2
+ const opens=[]
+ ears.forEach(([ia,ib,ic],ti)=>{if(bldHash(bi*17+ti,5)<.22)opens.push([p[ia],p[ib],p[ic]])})
+ // Roof cover: masses on a loose grid (about 25 cells at most), each kept inside the outline and off the open holes.
+ const step=Math.max(4,Math.sqrt(area/25))
+ const cols=[OVG_COL.leaf,OVG_COL.leafB,OVG_COL.leafC]
+ for(let x=x0+step/2;x<x1;x+=step)for(let z=z0+step/2;z<z1;z+=step){
+  const px=x+(rng()-.5)*step*.6, pz=z+(rng()-.5)*step*.6
+  const r=Math.min(6,step*(.6+.3*rng()))
+  if(!ovgInside(p,px,pz,r*.5))continue
+  if(opens.some(tri=>bldInTri([px,pz],tri[0],tri[1],tri[2])))continue
+  bldMass(px,b.h,pz,r,1+1.1*rng(),Math.floor(rng()*1e6),cols[Math.floor(rng()*3)])
+ }
+ // Ledges: on each broken wall top, a few leaf clumps sit on the cut line (base at the wall top, no air under them).
+ const sg=bldSign(p)
+ for(let i=0;i<p.length;i++){
+  if(tops[i]>b.h-.1||rng()<.35)continue
+  const a=p[i],c=p[(i+1)%p.length]
+  const L=Math.hypot(c[0]-a[0],c[1]-a[1]); if(L<.5)continue
+  const n=Math.max(1,Math.round(L/4))
+  for(let k=0;k<n;k++){
+   const t=(k+.5)/n+(rng()-.5)*.1
+   const r=.9+rng()*.9
+   bldMass(a[0]+(c[0]-a[0])*t,tops[i],a[1]+(c[1]-a[1])*t,r,.9+rng()*.8,Math.floor(rng()*1e6),OVG_COL.leafB)
+  }
+ }
+ // Trees: about 80% of the open holes have a trunk rising from the light panel (y b.h-.6) through the gap, with a crown above the roof.
+ for(const tri of opens){
+  if(rng()<.2)continue
+  const cx=(tri[0][0]+tri[1][0]+tri[2][0])/3,cz=(tri[0][1]+tri[1][1]+tri[2][1])/3
+  const tr=.12+rng()*.08
+  if(!ovgInside(tri,cx,cz,tr+.05))continue
+  const H=2.5+rng()*2
+  ovgTrunk(cx,b.h-.6,cz,b.h+H,tr,OVG_COL.trunk)
+  bldMass(cx,b.h+H-.4,cz,1.8+rng()*1.2,1.6+rng()*1,Math.floor(rng()*1e6),OVG_COL.leaf)
+ }
+}
 // Existing geometry as it was before this module ran. Buildings added here are not tested against each other (their outlines are disjoint).
 const BLD_BASE_SOLIDS=solids.slice(),BLD_BASE_WALLS=walls.slice()
 // The check against the existing geometry: returns a reason when the building's bounding box overlaps something already built.
@@ -154,7 +227,7 @@ function bldBuild(b,bi){
    }
   }
   // Vine curtain: hangs from the top of this edge, continuous along the edge, two layers (the outer one is thicker).
-  if(bldHash(bi*13+i,4)<.6){
+  if(bldHash(bi*13+i,4)<.85){
    const segs=Math.max(2,Math.round(L/1.5))
    const drop=[]
    for(let s=0;s<=segs;s++){drop.push(3.5+6*bldHash(bi*13+i,20+s))}
@@ -188,6 +261,7 @@ function bldBuild(b,bi){
    bldMass(cx,b.h,cz,r,1+1.2*bldHash(bi+ti,9),bi*50+ti,BLD_COL.mass)
   }
  }
+ ovgBuild(b,bi,p,tops,ears)
  // Solids and boat walls: each edge is cut into pieces of at most BLD_EDGE_PIECE metres, and each piece gets its own axis-aligned box
  // (thickened by .29 m, as world-tower.js does), from the sea bed up to the full height. A diagonal edge then blocks only a thin strip
  // of water, not the whole bounding rectangle of the edge.
