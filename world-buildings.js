@@ -242,14 +242,15 @@ function bdLeafSize(p){
 // A curtain along the edge a..c (length L, outward normal nx,nz) hanging from height top: columns of cards, spaced about 0.85 card
 // widths apart, narrowing toward the hem. Each column starts on the ledge itself and each card overlaps the one above by about half,
 // so no clump floats. Cards face roughly out of the wall (edge-on cards would leave gaps). Each column hangs a different depth
-// (3.5 to 9.5 m, estimate). key seeds the depth; the cards use bdLeafRng. The hem stops at -0.4 m (the sea bed is -4.2 m).
+// (3.5 to 9.5 m, estimate; longer when the wall is higher, so the hem never floats). key seeds the depth; the cards use bdLeafRng. The hem stops at -0.4 m (the sea bed is -4.2 m).
 function bdLeafCurtain(a,c,L,nx,nz,top,sz,key){
  const cols=Math.max(1,Math.round(L/(sz*.85)))
  const face=Math.atan2(nx,nz)
  for(let j=0;j<cols;j++){
   const t=(j+.5)/cols+bdLeafR(-.2,.2)/cols
   const off=.35+sz*.15*bldHash(key,j+40)
-  const D=3.5+6*bldHash(key,j)
+  // The hem always reaches the surface below (-0.4 m): a random length that ended in the air left a column floating over the water.
+  const D=Math.max(3.5+6*bldHash(key,j),top+.4)
   for(let d=0;d<D;d+=sz*.5){
    const y=top-d
    if(y<-.4)break

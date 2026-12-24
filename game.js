@@ -286,7 +286,10 @@ function locationName(){
  if(boat.on)return '海上（船上）'
  if(zaInside(x,z))return 'フライトオブドリームズ（内部）'
  if(zaInStage(x,z))return '船着き（フライトオブドリームズ）'
- if(x<-71&&y<7)return (z<28?'国内線':'国際線')+(y<2.5?'・手荷物受取所':'・搭乗待合室')
+ // Terminal hall west of T1 (floor(): x -98.59..-71, z -8.6..64.6). Only inside that footprint does the domestic/international label apply.
+ if(x<-71&&x>-98.59&&z>-8.6&&z<64.6&&y<7)return (z<28?'国内線':'国際線')+(y<2.5?'・手荷物受取所':'・搭乗待合室')
+ // Apron, causeway and airfield outside the hall footprint: never a terminal label.
+ if(x<-71&&y<7)return '空港エプロン'
  // Sky deck: x below -89 along z 21.35..34.65, at height 10 (floor(): the X < -89 band).
 if(x<-89&&Math.abs(z-28)<6.65&&y>7)return 'スカイデッキ'
  // Brick street and lantern alley: x -89..-71 at height 10, away from the z 28 cross street.
@@ -297,7 +300,8 @@ if(x<-71&&x>=-89&&y>9&&Math.abs(z-28)>5)return z<28?'レンガ通り':'ちょう
  if(z>60)return '空港島'
  if(z>14)return 'アクセスプラザ'
  if(z>8)return '改札口'
- if(z<-3&&x<-4)return 'ミュースカイ車内'
+ // Open dock strip (floor(): x -7..-3.85, z -75..-3). The train body stands on this strip at the same height, so it is not labelled as inside the car.
+ if(z<-3&&z>-75&&x>-7&&x<=-3.85)return '船着き'
  return x>9&&z<0?'３番線ホーム':'中部国際空港駅'
 }
 function guide(){
