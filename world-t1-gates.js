@@ -363,8 +363,11 @@ for(const row of SKY.rows){
   const xc=SKY.x0-(k+.5)*SKY.pitch,{i,uv}=nextName()
   lbox(xc,11.6,row.zb,SKY.pitch-.1,3.2,.2,row.c,true)                        // back wall (solid)
   lbox(xc+SKY.pitch/2,11.6,zc,.15,3.2,depth,row.c,true)                      // partition at the east edge (solid)
-  lbox(xc,10.5,row.zf-sg*.45,SKY.pitch-.4,1,.5,pick([0x7a6650,0x5f7478,0x8a8574],i),true) // counter (solid)
-  lbox(xc,11.03,row.zf-sg*.45,SKY.pitch-.34,.06,.6,0xbdb6a0)
+  // Unit 9 of the north row (centre x -115.65, holds discovery 7): its counter is broken away, so the unit opens onto the aisle.
+  if(!(row===SKY.rows[0]&&k===9)){
+   lbox(xc,10.5,row.zf-sg*.45,SKY.pitch-.4,1,.5,pick([0x7a6650,0x5f7478,0x8a8574],i),true) // counter (solid)
+   lbox(xc,11.03,row.zf-sg*.45,SKY.pitch-.34,.06,.6,0xbdb6a0)
+  }
   fitOut({cx:xc,cz:row.zf,nx:0,nz:sg,w:2.6,d:depth,y:10},i,pick([0x9d9886,0x8a9894,0xa08f7c],i))
   if(H(i,31)<.75)lbox(xc,13.25,zc,SKY.pitch-.1,.12,depth+.2,0x66736f)       // unit roof (some have fallen in)
   lbox(xc,13.05,row.zf+sg*.04,SKY.pitch-.12,.62,.06,0x1f282a)

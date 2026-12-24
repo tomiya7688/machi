@@ -422,6 +422,33 @@ const acAirframe=(cz,ox=AC_X,oy=0)=>{
   acRod(P(u+.2,r+.2,v),P(u+.65,1.55,v),.07,AC_COL.strut);acRod(P(u+.65,1.55,v),P(u+.2,2.2,v),.07,AC_COL.strut) // torque links
   acPlate([[u-.75,4.1],[u+.55,4.15],[u+.35,2.1],[u-.45,2.0]].map(([a,b])=>[X(a),Y(b)]),cz+v+s*.36,.07,AC_COL.paint) // strut door
  }
+ // Collision only (walls, not `solids`). A walker is 1.68 m tall and a wall blocks only where its bottom is below that, so each box
+ // starts at the lowest skin point of its piece: the fuselage belly is 2.17 m up and the wing lower skin about 2.9 m, so a walker passes under them.
+ // The gear reaches the ground and blocks.
+ {
+  // Fuselage: one box per 3 m of length, from the lowest belly point to the crown, half width of the widest section.
+  for(let u0=0;u0<55.86;u0+=3){
+   const u1=Math.min(55.86,u0+3);let lo=1e9,hi=-1e9,w=0
+   for(let k=0;k<=6;k++){const [t,b,hw]=AC_FUS(u0+(u1-u0)*k/6);lo=Math.min(lo,b);hi=Math.max(hi,t);w=Math.max(w,hw)}
+   walls.push([X(u1),X(u0),cz-w,cz+w,G+lo,G+hi])
+  }
+  // Wings: one box per 4 m of span on each side, from the lowest lower-skin point to the highest upper-skin point.
+  for(const s of [-1,1])for(let v0=1.5;v0<30;v0+=4){
+   const v1=Math.min(30.06,v0+4);let lo=1e9,hi=-1e9,xa=1e9,xb=-1e9
+   for(let k=0;k<=8;k++){
+    const [,le,te,h,th]=acLerp(AC_WING,v0+(v1-v0)*k/8);xa=Math.min(xa,le);xb=Math.max(xb,te)
+    for(const c of [0,.25,.5,.75,1]){lo=Math.min(lo,h-th*acFoil(c)*.92);hi=Math.max(hi,h+th*acFoil(c)*1.08)}
+   }
+   walls.push([X(xb),X(xa),Math.min(cz+s*v0,cz+s*v1),Math.max(cz+s*v0,cz+s*v1),G+lo,G+hi])
+  }
+  // Gear: the nose gear, then each main bogie, as one box from the ground to the top of its strut (nose 2.7 m, bogie 4.3 m).
+  {
+   const [u,v]=AC_GEAR[0]
+   walls.push([X(u)-.6,X(u)+.6,cz+v-.6,cz+v+.6,G,G+2.7])
+  }
+  for(const [u,v] of AC_GEAR.slice(1))walls.push([X(u)-1.05,X(u)+1.05,cz+v-1,cz+v+1,G,G+4.3])
+ }
+
  let tris=0
  for(const m of acList.slice(first))tris+=(m.geometry.index?m.geometry.index.count:m.geometry.attributes.position.count)/3
  AC_TRIS.push(tris)

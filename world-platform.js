@@ -1,14 +1,28 @@
 // Floor cracks as surface rects [x0,x1,z0,z1,y] and tiled floor tops [x0,x1,z0,z1,y]. world-floor.js draws the cracks and grows moss and grass from them.
 const cracks=[],floors=[]
+// Broken-through bays in the departures floor, seen from the arrival hall below (world-arrival.js). [x0,x1,z0,z1] on the 2 m tile grid.
+// The floor stays walkable: world-arrival.js lays an open steel grating across each bay. Positions and sizes are estimates.
+const ARRIVAL_HOLES=[[-55,-49,1,7],[-47,-41,-5,1],[-63,-59,-3,3],[-53,-47,13,19],[-63,-57,19,25],[-67,-61,33,39],[-55,-49,31,35],
+ [-49,-43,21,27],[-45,-39,35,43],[-53,-47,43,49],[-61,-55,49,55]]
+const inArrivalHole=(x,z,m=0)=>ARRIVAL_HOLES.some(h=>x>h[0]-m&&x<h[1]+m&&z>h[2]-m&&z<h[3]+m)
 function tiles(x,y,z,w,d,col=0xbbc1b7){
- box(x,y-.45,z,w,.85,d,steel)
+ const open=x===-54&&y===5
+ if(!open)box(x,y-.45,z,w,.85,d,steel)
+ else for(let cz=z-d/2+1;cz<z+d/2;cz+=2){ // the slab in 2 m strips, skipping the open bays
+  let from=null
+  for(let cx=x-w/2+1;cx<=x+w/2+1;cx+=2){
+   const solid=cx<x+w/2&&!inArrivalHole(cx,cz)
+   if(solid){if(from===null)from=cx-1}else if(from!==null){box((from+cx-1)/2,y-.45,cz,cx-1-from,.85,2,steel);from=null}
+  }
+ }
  floors.push([x-w/2,x+w/2,z-d/2,z+d/2,y])
  for(let i=0;i<w;i+=2)for(let j=0;j<d;j+=2)
  {
   const cx=x-w/2+i+1,cz=z-d/2+j+1
-  box(cx,y-.04,cz,1.986,.08,1.986,col)
+  const gone=open&&inArrivalHole(cx,cz)
+  if(!gone)box(cx,y-.04,cz,1.986,.08,1.986,col)
   // Hairline cracks in the paving (about 6% of tiles).
-  if(rand()<.06){const px=cx+rand()*1.6-.8,pz=cz+rand()*1.6-.8,cw=.05+rand()*.2,cl=1+rand()*2;cracks.push([px-cw/2,px+cw/2,pz-cl/2,pz+cl/2,y])}
+  if(rand()<.06){const px=cx+rand()*1.6-.8,pz=cz+rand()*1.6-.8,cw=.05+rand()*.2,cl=1+rand()*2;if(!gone)cracks.push([px-cw/2,px+cw/2,pz-cl/2,pz+cl/2,y])}
  }
 }
 // Facing north, the airport express is on the west side of the island.
