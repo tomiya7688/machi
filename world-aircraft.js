@@ -11,8 +11,9 @@ const acPRNG=(()=>{let s=7717;return()=>{s=(Math.imul(1664525,s)+1013904223)>>>0
 const acMats=new Map()
 const acMat=c=>{if(!acMats.has(c))acMats.set(c,new T.MeshStandardMaterial({color:c,roughness:.88,metalness:.06,side:T.DoubleSide}));return acMats.get(c)}
 const acParts=[] // axis-aligned boxes of the aircraft meshes, for the layout check
+let acList=[] // plain meshes of the airframe being built; acMergeAll() bakes them into one mesh per material
 function acAdd(geo,color,x,y,z){
- const m=new T.Mesh(geo,acMat(color));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m)
+ const m=new T.Mesh(geo,acMat(color));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;acList.push(m)
  geo.computeBoundingBox();const b=geo.boundingBox
  acParts.push({x0:b.min.x+x,x1:b.max.x+x,y0:b.min.y+y,y1:b.max.y+y,z0:b.min.z+z,z1:b.max.z+z})
  return m
@@ -64,8 +65,35 @@ function acGrid(rows,mat){
  const vert=(i,j)=>{pos.push(...rows[i][j]);uv.push(j/(nc-1),i/(nr-1))}
  for(let i=0;i<nr-1;i++)for(let j=0;j<nc-1;j++)for(const [p,q] of [[i,j],[i,j+1],[i+1,j+1],[i,j],[i+1,j+1],[i+1,j]])vert(p,q)
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.computeVertexNormals()
- const m=new T.Mesh(g,mat);m.castShadow=true;m.receiveShadow=true;scene.add(m)
+ const m=new T.Mesh(g,mat);m.castShadow=true;m.receiveShadow=true;acList.push(m)
  return m
+}
+// Bakes the plain meshes of one airframe into one mesh per material (shadow flags kept as a group key).
+// Geometry is moved into world space with each mesh's own matrix, so the picture is the same; no rand() is used.
+function acMergeAll(){
+ const groups=new Map()
+ for(const m of acList){
+  m.updateMatrix()
+  const k=m.material.uuid+(m.castShadow?'s':'-')+(m.receiveShadow?'r':'-')
+  if(!groups.has(k))groups.set(k,{mat:m.material,cs:m.castShadow,rs:m.receiveShadow,gs:[]})
+  const g=m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone()
+  g.applyMatrix4(m.matrix);groups.get(k).gs.push(g)
+ }
+ for(const {mat,cs,rs,gs} of groups.values()){
+  const n=gs.reduce((a,g)=>a+g.attributes.position.count,0)
+  const pos=new Float32Array(n*3),nor=new Float32Array(n*3),hasUV=gs.every(g=>g.attributes.uv),uv=hasUV?new Float32Array(n*2):null
+  let o=0
+  for(const g of gs){
+   pos.set(g.attributes.position.array,o*3);nor.set(g.attributes.normal.array,o*3)
+   if(hasUV)uv.set(g.attributes.uv.array,o*2)
+   o+=g.attributes.position.count
+  }
+  const mg=new T.BufferGeometry()
+  mg.setAttribute('position',new T.BufferAttribute(pos,3));mg.setAttribute('normal',new T.BufferAttribute(nor,3))
+  if(hasUV)mg.setAttribute('uv',new T.BufferAttribute(uv,2))
+  const m=new T.Mesh(mg,mat);m.castShadow=cs;m.receiveShadow=rs;scene.add(m)
+ }
+ acList=[]
 }
 // Curtain hanging straight down from a row of surface points tops[j]; drop[j] is each column's length.
 function acCurtain(tops,drop,mat){
@@ -154,6 +182,7 @@ const acAirframe=cz=>{
 for(const cz of AC_Z){
  box(-139.75,(-.9-4.2)/2,cz,60.5,3.3,62,0x6f7470)
  acAirframe(cz)
+ acMergeAll()
  // Grass and moss tufts on the apron top, rooted in the cracks; skipped under the gear and off any solid.
  for(let i=0;i<22;i++){
   const x=-169+acPRNG()*58, z=cz-29+acPRNG()*58
