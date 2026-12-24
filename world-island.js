@@ -270,7 +270,8 @@ const ISLAND_BASIN=[[-10,-36],[-10,-90],[18.5,-90],[18.5,-36],[14.75,-36],[14.75
 const ISLAND_CHANNELS=[
  [[16.5,-47],[15.5,-47.8],[15.3,-44.7],[63.9,3.8],[67.9,3.8],[70.9,6.8],[83.9,6.8],[86.9,9.8],[202.9,9.8],[206.9,13.8],[312,14],[312,8],[209.1,8.2],[205.1,4.2],[89.1,4.2],[86.1,1.2],[73.1,1.2],[70.1,-1.8],[66.1,-1.8],[20.7,-47.3],[19.5,-52.2],[16.5,-53]], // channel A: right arm to open sea. A 6 m strip around a centre line that avoids the building walls (found by a grid search over the walls and floor); it leaves the outline at x about 296 (estimate)
  [[-109,-48],[-9,-48],[-9,-40],[-109,-40]], // channel B: left arm to the apron east edge (estimate, 8 m wide)
- [[-108,-48],[-102,-48],[-102,20],[-108,20]] // channel C: along the apron east face from channel B to z 20 (the sky deck at z 21.35-34.65 is floor, so it stops there; estimate)
+ [[-108,-48],[-102,-48],[-102,20],[-108,20]], // channel C: along the apron east face from channel B to z 20 (the sky deck at z 21.35-34.65 is floor, so it stops there; estimate)
+ [[-5.9,1061.6],[-3.5,1075.3],[-4.6,1078.6],[3.4,1119.9],[20.1,1116.6],[12.1,1075.4],[9.1,1072.9],[6.4,1059.2]] // channel D: the flooded south end of Terminal 2 (world-t2.js) and a pool outside its broken wall (estimate)
 ]
 const ISLAND_DREDGE=[ISLAND_BASIN,...ISLAND_CHANNELS]
 const ISLAND_BOUNDS=[Math.min(...ISLAND_OUTLINE.map(p=>p[0])),Math.max(...ISLAND_OUTLINE.map(p=>p[0])),Math.min(...ISLAND_OUTLINE.map(p=>p[1])),Math.max(...ISLAND_OUTLINE.map(p=>p[1]))]
