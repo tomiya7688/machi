@@ -441,6 +441,216 @@ function buildIslandGround(){
  islandMesh(pos,ISLAND_MAT.ground)
  return tris.length
 }
+// Decay after a hundred years: cracks in the pavement and the ground with grass and shrubs growing out of them, thickets and young
+// trees on the old grass strips, faded runway paint, toppled lights and puddles. Every placed item must pass islandClear (ground inside
+// the outline, not in the dredged water or basin, with a margin) and rests on the ground top ISLAND_GROUND_Y or the pavement top
+// ISLAND_GROUND_Y+ISLAND_SURFACE_LIFT. Geometry is instanced or merged. A local seeded RNG is used, never the shared rand().
+const ISLAND_MUTED_GREENS=[0x3c4a38,0x44533f,0x4d5a45,0x35423a,0x56634c]
+function islandRng(s){return()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+// Distance from (x,z) to a polyline in the x,z plane.
+function islandPolyDist(L,x,z){
+ let best=Infinity
+ for(let i=0;i+1<L.length;i++){
+  const [ax,az]=L[i],[bx,bz]=L[i+1],dx=bx-ax,dz=bz-az,l2=dx*dx+dz*dz
+  const t=l2>0?Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/l2)):0
+  best=Math.min(best,Math.hypot(ax+dx*t-x,az+dz*t-z))
+ }
+ return best
+}
+// Distance from the pavement edge: at most 0 on the runway or a taxiway, positive beside them.
+function islandEdgeDist(x,z){
+ let d=islandPolyDist(ISLAND_RUNWAY,x,z)-ISLAND_RUNWAY_W/2
+ for(const L of ISLAND_TAXIWAYS)d=Math.min(d,islandPolyDist(L,x,z)-ISLAND_TAXIWAY_W/2)
+ return d
+}
+function islandOnPaved(x,z){return islandEdgeDist(x,z)<=0}
+// True when island ground lies under the point and under a ring of radius m around it.
+function islandClear(x,z,m){
+ if(!islandGroundAt(x,z))return false
+ for(let k=0;k<8;k++){const a=k*Math.PI/4;if(!islandGroundAt(x+m*Math.cos(a),z+m*Math.sin(a)))return false}
+ return true
+}
+// Evenly spaced points along a polyline, with a random start offset. Each point carries the local heading a.
+function islandSample(L,step,rnd){
+ const out=[]
+ for(let i=0;i+1<L.length;i++){
+  const [ax,az]=L[i],[bx,bz]=L[i+1],l=Math.hypot(bx-ax,bz-az)
+  if(l<1e-6)continue
+  for(let d=rnd()*step;d<l;d+=step)out.push({x:ax+(bx-ax)*d/l,z:az+(bz-az)*d/l,a:Math.atan2(bz-az,bx-ax)})
+ }
+ return out
+}
+// A crack as a random walk that stops at the first point off island ground.
+function islandCrack(x,z,dir,n,step,rnd){
+ const pts=[[x,z]]
+ for(let i=0;i<n;i++){
+  dir+=(rnd()-.5)*.9
+  x+=Math.cos(dir)*step;z+=Math.sin(dir)*step
+  if(!islandGroundAt(x,z))break
+  pts.push([x,z])
+ }
+ return pts
+}
+// Cracks starting beside a polyline, at a lateral offset between lo and hi on either side, across or along the line.
+function islandCracks(L,step,p,lo,hi,rnd){
+ const out=[]
+ for(const s of islandSample(L,step,rnd)){
+  if(rnd()>p)continue
+  const u=(rnd()<.5?-1:1)*(lo+(hi-lo)*rnd()),px=-Math.sin(s.a),pz=Math.cos(s.a)
+  const x=s.x+px*u,z=s.z+pz*u
+  if(!islandGroundAt(x,z))continue
+  const dir=(rnd()<.5?s.a:s.a+Math.PI/2)+(rnd()-.5)*.6
+  const pts=islandCrack(x,z,dir,3+Math.floor(rnd()*4),3.2,rnd)
+  if(pts.length>=2)out.push(pts)
+ }
+ return out
+}
+// Instance matrix: position, yaw, scale, and a small lean (tx about x, tz about z, applied after the yaw).
+function islandXf(x,y,z,yaw,sx,sy,sz,tx=0,tz=0){
+ const q=new T.Quaternion().setFromEuler(new T.Euler(tx,yaw,tz,'YXZ'))
+ return new T.Matrix4().compose(new T.Vector3(x,y,z),q,new T.Vector3(sx,sy,sz))
+}
+// Moves a geometry so its lowest point is at y 0, so a scaled instance stands on the point it is placed at.
+function islandBaseZero(g){g.computeBoundingBox();g.translate(0,-g.boundingBox.min.y,0);return g}
+// One InstancedMesh; returns its triangle count (instances times the geometry's triangles).
+function islandInst(geo,mat,list,cols){
+ if(!list.length)return 0
+ const m=new T.InstancedMesh(geo,mat,list.length)
+ list.forEach((mx,i)=>{m.setMatrixAt(i,mx);if(cols)m.setColorAt(i,cols[i])})
+ m.receiveShadow=true;m.castShadow=false;m.computeBoundingSphere();scene.add(m)
+ return (geo.index?geo.index.count:geo.attributes.position.count)/3*list.length
+}
+function buildIslandDecay(){
+ const rnd=islandRng(7733)
+ const pick=a=>a[Math.floor(rnd()*a.length)]
+ const span=(a,b)=>a+(b-a)*rnd()
+ const B=ISLAND_BOUNDS,RW=ISLAND_RUNWAY_W/2,TW=ISLAND_TAXIWAY_W/2
+ const H=ISLAND_GROUND_Y,SURF=ISLAND_GROUND_Y+ISLAND_SURFACE_LIFT
+ const yOf=(x,z)=>islandOnPaved(x,z)?SURF:H
+ const color=()=>new T.Color(pick(ISLAND_MUTED_GREENS))
+ const tilt=()=>span(-.12,.12)
+ const crackP=[],crackG=[],dashes=[],bars=[]
+ const grassM=[],grassC=[],shrubM=[],shrubC=[],trunkM=[],crownM=[],crownC=[]
+ const lyingM=[],headM=[],stumpM=[],puddleM=[]
+ // Clumps of grass or low shrubs on a crack, leaning a little; each sits on the surface under it.
+ const sprout=pts=>{
+  pts.forEach(([x,z],i)=>{
+   if(i===0||rnd()>.5)return
+   const y=yOf(x,z),yaw=rnd()*6.3
+   if(rnd()<.6){grassM.push(islandXf(x,y,z,yaw,span(.1,.16),span(.35,.8),span(.1,.16),tilt(),tilt()));grassC.push(color())}
+   else{const s=span(.25,.45);shrubM.push(islandXf(x,y,z,yaw,s,s*span(.5,.75),s,tilt(),tilt()));shrubC.push(color())}
+  })
+ }
+ // Cracks: across and along the runway and taxiways, and a few running out from their edges into the ground.
+ const paved=islandCracks(ISLAND_RUNWAY,14,.8,0,RW-2,rnd)
+ for(const L of ISLAND_TAXIWAYS)paved.push(...islandCracks(L,18,.6,0,TW-1,rnd))
+ const edge=islandCracks(ISLAND_RUNWAY,30,.3,RW+1,RW+10,rnd)
+ for(const L of ISLAND_TAXIWAYS)edge.push(...islandCracks(L,40,.15,TW+1,TW+6,rnd))
+ crackP.push(...paved);crackG.push(...edge)
+ for(const pts of paved)sprout(pts)
+ for(const pts of edge)sprout(pts)
+ // Faded centre dashes on the runway (some missing or short) and worn threshold bars at both ends.
+ for(const s of islandSample(ISLAND_RUNWAY,40,rnd)){
+  if(rnd()<.3||!islandGroundAt(s.x,s.z))continue
+  const k=span(.4,1)*12,dx=Math.cos(s.a)*k,dz=Math.sin(s.a)*k
+  dashes.push([[s.x-dx,s.z-dz],[s.x+dx,s.z+dz]])
+ }
+ const R0=ISLAND_RUNWAY,n0=R0.length-1
+ for(const [e,d,sgn] of [[R0[0],[R0[1][0]-R0[0][0],R0[1][1]-R0[0][1]],1],[R0[n0],[R0[n0][0]-R0[n0-1][0],R0[n0][1]-R0[n0-1][1]],-1]]){
+  const l=Math.hypot(d[0],d[1]),ux=d[0]/l*sgn,uz=d[1]/l*sgn,px=-uz,pz=ux
+  for(let k=0;k<4;k++){
+   if(rnd()<.35)continue
+   const t=14+k*9,cx=e[0]+ux*t,cz=e[1]+uz*t
+   if(!islandGroundAt(cx+px*24,cz+pz*24)||!islandGroundAt(cx-px*24,cz-pz*24))continue
+   bars.push([[cx-px*24,cz-pz*24],[cx+px*24,cz+pz*24]])
+  }
+ }
+ // Toppled edge lights: a pole lying on the ground with its lamp head at one end; a few stumps still standing, broken and leaning.
+ const placeLights=(L,step,off)=>{
+  for(const s of islandSample(L,step,rnd)){
+   for(const side of [-1,1]){
+    if(rnd()<.55)continue
+    const x=s.x-Math.sin(s.a)*side*off,z=s.z+Math.cos(s.a)*side*off
+    if(!islandClear(x,z,1.5)||islandEdgeDist(x,z)<1.5)continue
+    const yaw=rnd()*Math.PI
+    if(rnd()<.7){
+     lyingM.push(islandXf(x,H+.14,z,yaw,1,1,1,0,Math.PI/2))
+     headM.push(islandXf(x+Math.cos(yaw)*1.35,H+.15,z-Math.sin(yaw)*1.35,yaw,1,1,1))
+    }else stumpM.push(islandXf(x,H,z,yaw,1,span(.5,1.2),1,span(.05,.15),span(-.1,.1)))
+   }
+  }
+ }
+ placeLights(ISLAND_RUNWAY,90,RW+2.5)
+ for(const L of ISLAND_TAXIWAYS)placeLights(L,70,TW+2.5)
+ // Puddles lie flat on the ground (or the pavement top), clear of the water.
+ for(let t=0;t<30000&&puddleM.length<70;t++){
+  const x=span(B[0],B[1]),z=span(B[2],B[3]),r=span(1.5,4.5)
+  if(!islandClear(x,z,r*.8))continue
+  if(islandOnPaved(x,z)&&rnd()<.6)continue
+  puddleM.push(islandXf(x,yOf(x,z)+.015,z,rnd()*6.3,r,1,r*span(.5,.9)))
+ }
+ // Young ground on the old grass strips: a random point with its edge distance in [lo,hi], clear of the water.
+ const sample=(lo,hi)=>{
+  for(let t=0;t<40000;t++){
+   const x=span(B[0],B[1]),z=span(B[2],B[3]),e=islandEdgeDist(x,z)
+   if(e<lo||e>hi)continue
+   if(islandClear(x,z,3))return [x,z]
+  }
+  return null
+ }
+ // Thickets: 110 clusters of 10 to 20 shrubs, 5.5 m across at most.
+ for(let c=0;c<110;c++){
+  const ctr=sample(6,90)
+  if(!ctr)break
+  const n=10+Math.floor(rnd()*11)
+  for(let k=0;k<n;k++){
+   const a=rnd()*6.283,r=Math.sqrt(rnd())*5.5,x=ctr[0]+Math.cos(a)*r,z=ctr[1]+Math.sin(a)*r
+   if(!islandClear(x,z,1)||islandEdgeDist(x,z)<3)continue
+   const s=span(1.3,2.6)
+   shrubM.push(islandXf(x,H,z,rnd()*6.3,s,s*span(.55,.8),s,tilt(),tilt()));shrubC.push(color())
+  }
+ }
+ // Young trees: a trunk standing on the ground and a crown whose lower part sits inside the trunk top.
+ for(let i=0;i<420;i++){
+  const p=sample(8,140)
+  if(!p)break
+  const [x,z]=p,h=span(2.5,5.5),t=span(.8,1.1),yaw=rnd()*6.3,c=span(1.5,2.4)
+  trunkM.push(islandXf(x,H,z,yaw,t,h,t,tilt()*.5,tilt()*.5))
+  crownM.push(islandXf(x,H+h*.6,z,yaw,c,c*span(.9,1.2),c,tilt(),tilt()));crownC.push(color())
+ }
+ // Geometry. Plants: cone grass, octahedron shrubs, icosahedron crowns (all base at y 0). Trunks, poles, lamps, puddles as simple shapes.
+ const coneG=new T.ConeGeometry(1,1,4,1).translate(0,.5,0)
+ const icoG=islandBaseZero(new T.IcosahedronGeometry(1,0))
+ const bushG=islandBaseZero(new T.OctahedronGeometry(1,0)) // 8 triangles: keeps the thickets cheap
+ const trunkG=new T.CylinderGeometry(.12,.17,1,5).translate(0,.5,0)
+ const poleG=new T.CylinderGeometry(.14,.12,2.6,6)
+ const headG=new T.BoxGeometry(.5,.3,.5)
+ const stumpG=new T.CylinderGeometry(.16,.2,1,6).translate(0,.5,0)
+ const puddleG=new T.CircleGeometry(1,14).rotateX(-Math.PI/2)
+ const plantMat=new T.MeshStandardMaterial({color:0xffffff,roughness:.95,metalness:0})
+ const woodMat=new T.MeshStandardMaterial({color:0x3d3a34,roughness:1,metalness:0})
+ const ironMat=new T.MeshStandardMaterial({color:0x3a4040,roughness:.8,metalness:0})
+ const lampMat=new T.MeshStandardMaterial({color:0x4d5450,roughness:.8,metalness:0})
+ const puddleMat=new T.MeshStandardMaterial({color:0x2c3538,roughness:.15,metalness:0,transparent:true,opacity:.8,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3})
+ const crackMat=new T.MeshStandardMaterial({color:0x1d2423,roughness:1,metalness:0,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4})
+ const paintMat=new T.MeshStandardMaterial({color:0x8a9088,roughness:.95,metalness:0,transparent:true,opacity:.5,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3})
+ let tris=0,instances=0
+ const add=(geo,mat,list,cols)=>{const t=islandInst(geo,mat,list,cols);if(t)instances+=list.length;tris+=t}
+ const ribbon=(lines,w,y,mat)=>{const pos=islandRibbon(lines,w,y);if(pos.length){islandMesh(pos,mat,false);tris+=pos.length/9}}
+ ribbon(crackP,.2,SURF+.012,crackMat)
+ ribbon(crackG,.2,H+.012,crackMat)
+ ribbon(dashes,1.2,SURF+.02,paintMat)
+ ribbon(bars,3.2,SURF+.02,paintMat)
+ add(coneG,plantMat,grassM,grassC)
+ add(bushG,plantMat,shrubM,shrubC)
+ add(trunkG,woodMat,trunkM)
+ add(icoG,plantMat,crownM,crownC)
+ add(poleG,ironMat,lyingM)
+ add(headG,lampMat,headM)
+ add(stumpG,ironMat,stumpM)
+ add(puddleG,puddleMat,puddleM)
+ return {tris,instances,cracks:crackP.length+crackG.length,grass:grassM.length,shrubs:shrubM.length,trees:trunkM.length,lights:lyingM.length+stumpM.length,puddles:puddleM.length}
+}
 function buildIsland(){
  const groundTris=buildIslandGround()
  const basinEdges=buildIslandDredge()
@@ -449,6 +659,7 @@ function buildIsland(){
  islandMesh(runwayPos,ISLAND_MAT.runway)
  const taxiPos=islandRibbon(ISLAND_TAXIWAYS,ISLAND_TAXIWAY_W,ISLAND_GROUND_Y+ISLAND_SURFACE_LIFT)
  islandMesh(taxiPos,ISLAND_MAT.taxiway)
- return {groundTris,basinEdges,wallQuads,runwayTris:runwayPos.length/9,taxiTris:taxiPos.length/9}
+ const decay=buildIslandDecay()
+ return {groundTris,basinEdges,wallQuads,runwayTris:runwayPos.length/9,taxiTris:taxiPos.length/9,decay}
 }
 const ISLAND_STATS=buildIsland()
