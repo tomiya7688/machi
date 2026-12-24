@@ -54,7 +54,9 @@ function update(){
  crystals.forEach((a,i)=>a.visible=!found.has(i)||i===6&&found.size===7)
 }
 function read(){
- if(near<0||modal.open)return
+ if(modal.open)return
+ // Terminal 2 departure board: a single note, not part of the record.
+ if(near<0){if(t2NearBoard(x,z))show('第２ターミナル・４番ゲート','破れた出発案内板','<p>一行だけ、文字が残っている。「最終便」。\n下には、半分溶けた搭乗券。行き先の欄は、もう読めない。</p>');return}
  if(found.size===7)return finish()
  let i=near;found.add(i);update();tone(440+i*55)
  show(names[i],notes[i][2],'<p>'+notes[i][3]+'</p>',found.size===7&&i===6?'録音機を再生':'探索に戻る',found.size===7&&i===6?finish:undefined)
@@ -136,6 +138,7 @@ function floor(X,Z){
  if(X<=-99&&X>-109.5&&Z>-2.5&&Z<.5)return crossingOpen?causewayTop(-X):undefined
  if(X<=-109.5&&X>-170&&Z>-42&&Z<20)return crossingOpen?CAUSEWAY_APRON:undefined
  if(X<-71&&X>=-89&&Z>6.4&&Z<49.6||X<-89&&X>-238.6&&Math.abs(Z-28)<6.65)return 10
+ const t2=t2FloorAt(X,Z); if(t2!==undefined)return t2 // Terminal 2 interior (world-t2.js)
  return zaFloorAt(X,Z) // ZA001 ground floor and stage (world-za001.js)
 }
 // Boat: free movement on open water. Walking stays on land; the boat moves only where there is no land floor and no wall.
@@ -156,19 +159,20 @@ function nearDock(X,Z){ return DOCKS.some(d=>Math.abs(Z-d.water[1])<3&&Math.abs(
 // The apron (X -170..-109.5, Z -42..20, same extent as floor()) stays solid. The causeway strip (Z -3.5..1.5) blocks the boat only while its deck top is above the keel, so a submerged causeway leaves the channel open.
 const BOAT_DRAFT=.3 // keel depth below the water surface (estimate)
 function boatBlocked(X,Z){
- return Math.abs(Z+40)<3&&(X>-7.75&&X<-6||X>14&&X<15.5)||(X>-170&&X<-109.5&&Z>-42&&Z<20)||(X>-109.5&&X<-98.5&&Z>-3.5&&Z<1.5&&causewayTop(-X)>waterY-BOAT_DRAFT)
+ return Math.abs(Z+40)<3&&(X>-7.75&&X<-6||X>14&&X<15.5)||(X>-170&&X<-109.5&&Z>-42&&Z<20)||(X>-109.5&&X<-98.5&&Z>-3.5&&Z<1.5&&causewayTop(-X)>waterY-BOAT_DRAFT)||t2BoatBlocked(X,Z)
 }
 // Island ground (world-island.js, top ISLAND_GROUND_Y) is a solid for the boat: it can cross only when the keel (waterY - BOAT_DRAFT) clears the ground top.
 function floatsOn(X,Z){ return !islandGroundAt(X,Z)||waterY>=ISLAND_GROUND_Y+BOAT_DRAFT }
 // Hard solids for the boat: out of bounds, a floor (land or causeway deck), island ground the keel cannot clear, and walls. Zones in boatBlocked are not included.
-// Sea bounds: |Z|<330, plus a corridor south of it for the Flight of Dreams approach (ZA001 pier at Z≈512; world-za001.js).
-function boatClear(X,Z){ return X>-440&&X<340&&(Math.abs(Z)<330||X>-20&&X<120&&Z>=330&&Z<560)&&floor(X,Z)===undefined&&floatsOn(X,Z)&&!walls.some(([a,b,c,d,lo,hi])=>X>a&&X<b&&Z>c&&Z<d&&lo<waterY+1.2&&hi>waterY) }
+// Sea bounds: |Z|<330, plus corridors south of it for the Flight of Dreams approach (ZA001 pier at Z≈512; world-za001.js)
+// and, further south, for Terminal 2 (world-t2.js).
+function boatClear(X,Z){ return X>-440&&X<340&&(Math.abs(Z)<330||X>-20&&X<120&&Z>=330&&Z<560||X>-60&&X<200&&Z>=330&&Z<1180)&&floor(X,Z)===undefined&&floatsOn(X,Z)&&!walls.some(([a,b,c,d,lo,hi])=>X>a&&X<b&&Z>c&&Z<d&&lo<waterY+1.2&&hi>waterY) }
 function onWater(X,Z){ return boatClear(X,Z)&&!boatBlocked(X,Z) }
 function dockHint(){
  if(!boat.on){ for(const d of DOCKS) if(Math.hypot(x-d.land[0],z-d.land[1])<2.4&&floor(x,z)===0)return '乗る'
-  if(zaAtPier(x,z)&&zaBoatAtPier()&&zaDeckOK())return '乗る' }
+  if(zaAtPier(x,z)&&zaBoatAtPier()&&zaDeckOK()||t2AtWaterStair(x,z)&&t2BoatInPool())return '乗る' }
  else{ for(const d of DOCKS) if(Math.hypot(boat.x-d.water[0],boat.z-d.water[1])<2.6)return boat.auto?'渡航中':'降りる（Qで対岸へ）'
-  if(zaBoatAtPier()&&zaDeckOK())return '上陸' }
+  if(zaBoatAtPier()&&zaDeckOK()||t2BoatInPool())return '上陸' }
  return ''
 }
 // Ladder climbing (replaces the teleport). ladder: {i: dock index, mode: 'board' | 'leave'}. y is on the rung grid (0 .. -3).
@@ -211,10 +215,12 @@ function boatKey(){
   for(let i=0;i<DOCKS.length;i++){const d=DOCKS[i]; if(Math.hypot(x-d.land[0],z-d.land[1])<2.4&&floor(x,z)===0){ ladderStart(i,'board');return true }}
   // ZA001 pier: a step aboard, only while the deck is level with the stage (zaDeckOK)
   if(zaAtPier(x,z)&&zaBoatAtPier()&&zaDeckOK()){boat.on=true;x=boat.x;z=boat.z;y=waterY+.4;airborne=false;vx=vz=0;return true}
+  if(t2AtWaterStair(x,z)&&t2BoatInPool()){boat.on=true;x=boat.x;z=boat.z;y=waterY+.4;airborne=false;vx=vz=0;return true}
   return false
  }
  for(let i=0;i<DOCKS.length;i++){const d=DOCKS[i]; if(Math.hypot(boat.x-d.water[0],boat.z-d.water[1])<2.6){ ladderStart(i,'leave');return true }}
  if(zaBoatAtPier()&&zaDeckOK()){x=ZA_PIER.land[0];z=ZA_PIER.land[1];y=ZA_STAGE_Y;boat.on=false;airborne=false;vx=vz=0;return true}
+ if(t2BoatInPool()){const L=t2Landing();x=L.x;z=L.z;y=eyeY=L.y;boat.on=false;airborne=false;vx=vz=0;return true}
  return false
 }
 // ZA001 pier helpers (world-za001.js). The step needs the deck (waterY + .4) within .25 m of the stage top, so it works only near high tide.
@@ -278,12 +284,15 @@ function move(X,Z){
  let Y=floor(X,Z)
  // While airborne the 0.25 step limit is skipped; walls still block using the ground height under the target, so a jump cannot pass through them
  if(Y===undefined||(!airborne&&Math.abs(Y-y)>.25))return
+ // Terminal 2: no jumping off an edge to a lower level, and no wading down the water stair past knee depth (going up is always allowed).
+ if(t2Inside(x,z)){const g=floor(x,z);if(g!==undefined&&(airborne&&g-Y>.25||Y<g&&Y<waterY-.45))return}
  for(const [a,b,c,d,lo,hi] of walls)if(X>a&&X<b&&Z>c&&Z<d&&Y+1.68>lo&&Y+.15<hi)return
  x=X;z=Z;if(!airborne)y=Y
 }
 function locationName(){
  if(ladder)return '岸壁のはしご'
  if(boat.on)return '海上（船上）'
+ if(t2Inside(x,z)||x<-10&&z>990&&z<1060&&y>3)return '第２ターミナル（廃墟）'
  if(zaInside(x,z))return 'フライトオブドリームズ（内部）'
  if(zaInStage(x,z))return '船着き（フライトオブドリームズ）'
  // Terminal hall west of T1 (floor(): x -98.59..-71, z -8.6..64.6). Only inside that footprint does the domestic/international label apply.
@@ -364,7 +373,7 @@ function loop(now){
  pitch=Math.min(1.44,Math.max(-1.44,pitch+(key('ArrowUp')-key('ArrowDown'))*dt))
  let f=key('KeyW')-key('KeyS')-joyY,r=key('KeyD')-key('KeyA')+joyX
  // Target speed (walk 3.1 / run 6 m/s) in the input direction; the real velocity eases toward it for weighted start and stop
- let goal=(key('ShiftLeft')||key('ShiftRight')||Math.abs(joyY)>.93?6:3.1)/Math.max(1,Math.hypot(f,r))
+ let goal=(key('ShiftLeft')||key('ShiftRight')||Math.abs(joyY)>.93?6:3.1)/Math.max(1,Math.hypot(f,r))*t2Slow(x,z)
  let ease=Math.min(1,dt*10)
  vx+=((r*cos(yaw)-f*sin(yaw))*goal-vx)*ease
  vz+=((-f*cos(yaw)-r*sin(yaw))*goal-vz)*ease
@@ -386,7 +395,7 @@ function loop(now){
  if(walk>=6&&!document.body.classList.contains('walked'))document.body.classList.add('walked')
  const bob=Math.min(1.4,Math.hypot(vx,vz)/3.1) // head bob amplitude scales with speed (0 when still)
  boatUpdate(now)
- camera.position.set(x,eyeY+1.63+sin(walk)*.028*bob,z);camera.rotation.set(pitch,yaw,0,'YXZ')
+ camera.position.set(x,Math.min(eyeY+1.63+sin(walk)*.028*bob,boat.on?t2Duck(x,z):1e9),z);camera.rotation.set(pitch,yaw,0,'YXZ')
  if(Math.hypot(x-sun.target.position.x,z-sun.target.position.z)>14)shadows(x,z)
  water.material.uniforms.time.value=now*.00058;atmo.update(now,camera)
  near=-1
@@ -398,6 +407,7 @@ function loop(now){
  $('#action').hidden=near<0&&!dh
  if(near>=0)$('#action').textContent='E　'+(found.size===7?'録音機を再生':notes[near][2])
  else if(dh)$('#action').textContent='E　'+dh
+ else if(!boat.on&&t2NearBoard(x,z)){$('#action').hidden=false;$('#action').textContent='E　破れた出発案内板'}
  $('#name').textContent=locationName();guide()
  renderer.render(scene,camera);requestAnimationFrame(loop)
 }
