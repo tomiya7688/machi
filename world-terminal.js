@@ -47,10 +47,28 @@ for(let z=-8;z<65;z+=2){
  box(-65,2.25,z,.18,4.5,2,Math.abs(z-28)<16?white:steel,true)
  box(-64.87,1.58,z,.09,1.49,1.89,0x253943)
 }
+// Apron causeway (tide-gated), from the hall door west to the aircraft apron. s = -X, metres from the station origin.
+// The lowest deck point, -1.8, is 0.1 m above the island ground top (-1.9, world-island.js), so the deck never sinks into the ground.
+// Closed (game.js floor() undefined) when the water reaches CAUSEWAY_LOW. Deck top: door strip 0 at s 98.59..99, descent 0.45 per m to s 103,
+// flat trough s 103..105, rise 0.3 per m to the apron top -0.9 at s 108. Slopes are estimates. The step per 0.025 m sample is at most 0.011 m.
+const CAUSEWAY_LOW=-1.8,CAUSEWAY_APRON=-.9
+function causewayTop(s){return s<=99?0:s<=103?-.45*(s-99):s<=105?CAUSEWAY_LOW:s<=108?CAUSEWAY_LOW+(s-105)*.3:CAUSEWAY_APRON}
+for(let i=0;i<42;i++){ // support boxes, 0.25 m each, from the deck down to the sea bed (-4.2); not solid
+ const xc=-99.125-i*.25,top=causewayTop(-xc)
+ box(xc,(top-4.2)/2,-1,.25,top+4.2,3,steel)
+}
 for(let z of [-1,57]){
  for(let level of [0,5])tiles(-85,level,z,28,14)
  for(let end of [z-7,z+7])mullions(-85.0275,0,end,27.875,10,.055)
- mullions(-99,0,z,.07,10,14)
+ if(z===-1){ // door cut: Z -3..1 is open (walk opening Z -2.71..0.71 with the 0.29 margin)
+ for(const zc of [-5.5,3.5]){ // glazed segments Z -8..-3 and Z 1..6
+ box(-99,5,zc,.07,10,5,white,true,pane)
+ box(-99,.2,zc,.115,.36,5.045,steel)
+ box(-99,10,zc,.115,.11,5.045,frame)
+ }
+ for(const pz of [-8,-6,-4,2,4,6])box(-99,5,pz,.084,10,.084,aluminium) // posts -2 and 0 removed
+ box(-99,9.25,-1,.07,1.5,4,steel) // header above the door, Y 8.5..10, not solid
+ }else mullions(-99,0,z,.07,10,14)
  for(let x=-98;x<-71;x+=2){
  box(x,10.7,z,1.98,.14,14,white)
  box(x,10.46,z,.15,.33,14,steel)
