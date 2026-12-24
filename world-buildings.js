@@ -51,6 +51,7 @@ const BLD_DATA=[
 // Own hash for variation (no rand() call), so the shared rand() sequence of the other modules is not changed.
 // Each building is checked against the geometry that already exists (solids, walls, the aircraft apron) by AABB; an overlap skips that building.
 const BLD_FOUND_Y=-4.2
+const BLD_EDGE_PIECE=1 // longest piece of a building edge that gets its own box (m)
 const BLD_FLOOR_H=3.4 // storey height used when a height is an estimate (推定)
 const bldHash=(a,b=0)=>{const s=Math.sin(a*127.1+b*311.7+17.3)*43758.5453;return s-Math.floor(s)}
 const bldMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.93,metalness:.04,side:T.DoubleSide})
@@ -187,12 +188,19 @@ function bldBuild(b,bi){
    bldMass(cx,b.h,cz,r,1+1.2*bldHash(bi+ti,9),bi*50+ti,BLD_COL.mass)
   }
  }
- // Solids and boat walls: one box per edge (thickened by .29 m, as world-tower.js does), from the sea bed up to the full height.
+ // Solids and boat walls: each edge is cut into pieces of at most BLD_EDGE_PIECE metres, and each piece gets its own axis-aligned box
+ // (thickened by .29 m, as world-tower.js does), from the sea bed up to the full height. A diagonal edge then blocks only a thin strip
+ // of water, not the whole bounding rectangle of the edge.
  for(let i=0;i<n;i++){
   const a=p[i],c=p[(i+1)%n]
-  const ex0=Math.min(a[0],c[0]),ex1=Math.max(a[0],c[0]),ez0=Math.min(a[1],c[1]),ez1=Math.max(a[1],c[1])
-  walls.push([ex0-.29,ex1+.29,ez0-.29,ez1+.29,BLD_FOUND_Y,b.h])
-  solids.push({x0:ex0,x1:ex1,y0:BLD_FOUND_Y,y1:b.h,z0:ez0,z1:ez1})
+  const pieces=Math.max(1,Math.ceil(Math.hypot(c[0]-a[0],c[1]-a[1])/BLD_EDGE_PIECE))
+  for(let s=0;s<pieces;s++){
+   const t0=s/pieces,t1=(s+1)/pieces
+   const x0=a[0]+(c[0]-a[0])*t0,x1=a[0]+(c[0]-a[0])*t1,z0=a[1]+(c[1]-a[1])*t0,z1=a[1]+(c[1]-a[1])*t1
+   const ex0=Math.min(x0,x1),ex1=Math.max(x0,x1),ez0=Math.min(z0,z1),ez1=Math.max(z0,z1)
+   walls.push([ex0-.29,ex1+.29,ez0-.29,ez1+.29,BLD_FOUND_Y,b.h])
+   solids.push({x0:ex0,x1:ex1,y0:BLD_FOUND_Y,y1:b.h,z0:ez0,z1:ez1})
+  }
  }
  return true
 }

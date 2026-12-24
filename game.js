@@ -152,7 +152,7 @@ function boatBlocked(X,Z){ return Math.abs(Z+40)<3&&(X>-7.75&&X<-6||X>14&&X<15.5
 // Island ground (world-island.js, top ISLAND_GROUND_Y) is a solid for the boat: it can cross only when the keel (waterY - BOAT_DRAFT) clears the ground top.
 const BOAT_DRAFT=.3 // keel depth below the water surface (estimate)
 function floatsOn(X,Z){ return !islandGroundAt(X,Z)||waterY>=ISLAND_GROUND_Y+BOAT_DRAFT }
-function onWater(X,Z){ return Math.abs(X+90)<340&&Math.abs(Z)<330&&floor(X,Z)===undefined&&!boatBlocked(X,Z)&&floatsOn(X,Z)&&!walls.some(([a,b,c,d,lo,hi])=>X>a&&X<b&&Z>c&&Z<d&&lo<waterY+1.2&&hi>waterY) }
+function onWater(X,Z){ return X>-440&&X<340&&Math.abs(Z)<330&&floor(X,Z)===undefined&&!boatBlocked(X,Z)&&floatsOn(X,Z)&&!walls.some(([a,b,c,d,lo,hi])=>X>a&&X<b&&Z>c&&Z<d&&lo<waterY+1.2&&hi>waterY) }
 function dockHint(){
  if(!boat.on){ for(const d of DOCKS) if(Math.hypot(x-d.land[0],z-d.land[1])<2.4&&floor(x,z)===0)return '乗る' }
  else for(const d of DOCKS) if(Math.hypot(boat.x-d.water[0],boat.z-d.water[1])<2.6)return boat.auto?'渡航中':'降りる（Qで対岸へ）'
@@ -225,18 +225,23 @@ function boatStep(f,r,dt){
  }
  x=boat.x;z=boat.z;y=waterY+.4;airborne=false;vx=vz=0
 }
-// If the tide drops while the boat is over the ground, move it to the nearest basin point (dock or channel), so it is never left under the ground.
+// If the tide drops while the boat is over the island ground, move it a short step to the nearest water cell (searched in rings
+// of 0.5 m out to 6 m). If there is none that close, the boat rests on the ground where it is (grounded) until the tide rises.
+// It never jumps to another place.
 function boatNudge(){
+ boat.grounded=false
  if(floatsOn(boat.x,boat.z))return
- const C=[...DOCKS.map(d=>d.water),...[-8.4,0,8,16.4].map(cx=>[cx,CHANNEL_Z])]
- let best=C[0],bd=1e9
- for(const c of C){const dd=Math.hypot(c[0]-boat.x,c[1]-boat.z);if(dd<bd){bd=dd;best=c}}
- boat.x=best[0];boat.z=best[1]
- if(boat.on){x=boat.x;z=boat.z}
+ let best=null
+ for(let r=.5;r<=6&&!best;r+=.5)for(let k=0;k<24&&!best;k++){
+  const a=k*Math.PI/12,X=boat.x+Math.cos(a)*r,Z=boat.z+Math.sin(a)*r
+  if(onWater(X,Z))best=[X,Z]
+ }
+ if(best){boat.x=best[0];boat.z=best[1];if(boat.on){x=boat.x;z=boat.z}}
+ else boat.grounded=true
 }
 function boatUpdate(now){
  boatNudge()
- boat.mesh.position.set(boat.x,waterY+.1+sin(now*.0017)*.025,boat.z)
+ boat.mesh.position.set(boat.x,boat.grounded?ISLAND_GROUND_Y+.05:waterY+.1+sin(now*.0017)*.025,boat.z)
  // Moored at a dock the hull is quay-parallel (long axis along z), so the bow cannot reach the ladder
  const parallel=!boat.auto&&nearDock(boat.x,boat.z)
  if(boat.on||parallel)boat.mesh.rotation.set(boat.on?sin(now*.0013)*.02:0,parallel?Math.PI/2:boat.auto&&boat.heading!=null?boat.heading:yaw+Math.PI/2,0,'YXZ')
@@ -256,8 +261,10 @@ function locationName(){
  if(ladder)return '岸壁のはしご'
  if(boat.on)return '海上（船上）'
  if(x<-71&&y<7)return (z<28?'国内線':'国際線')+(y<2.5?'・手荷物受取所':'・搭乗待合室')
- if(x<-89)return 'スカイデッキ'
- if(x<-71&&y>9&&Math.abs(z-28)>5)return z<28?'レンガ通り':'ちょうちん横丁'
+ // Sky deck: x below -89 along z 21.35..34.65, at height 10 (floor(): the X < -89 band).
+if(x<-89&&Math.abs(z-28)<6.65&&y>7)return 'スカイデッキ'
+ // Brick street and lantern alley: x -89..-71 at height 10, away from the z 28 cross street.
+if(x<-71&&x>=-89&&y>9&&Math.abs(z-28)>5)return z<28?'レンガ通り':'ちょうちん横丁'
  if(y>7)return 'スカイタウン'
  if(x<-37)return y>3?'第１ターミナル・出発':'第１ターミナル・到着'
  if(z>14)return 'アクセスプラザ'

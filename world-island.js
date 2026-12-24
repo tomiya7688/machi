@@ -221,6 +221,89 @@ const ISLAND_MAT={
  taxiway:new T.MeshStandardMaterial({color:0x414b49,roughness:.9,metalness:0}),
  wall:new T.MeshStandardMaterial({color:0x3b4548,roughness:.92,metalness:0,side:T.DoubleSide})
 }
+// Dredged boat water. The basin is a horseshoe pond around the two docks (the arms end at z -36 and are closed there), joined to the
+// channel at z -85. Two channels are cut through the island ground: channel A runs east from the right arm through the outline to open
+// water (the outline is at x about 282 near z -50); channel B runs west from the left arm and ends beside the aircraft apron.
+// Every dredged area is a simple polygon in x,z. The ground is the outline minus their union, found by splitting edges where they cross
+// (no polygon library), so a channel can cut through the outline. Channel widths and ends are estimates.
+const ISLAND_BASIN=[[-10,-36],[-10,-90],[18.5,-90],[18.5,-36],[14.75,-36],[14.75,-77.8],[-7,-77.8],[-7,-36]]
+const ISLAND_CHANNELS=[
+ [[16.5,-47],[15.5,-47.8],[15.3,-44.7],[63.9,3.8],[67.9,3.8],[70.9,6.8],[83.9,6.8],[86.9,9.8],[202.9,9.8],[206.9,13.8],[312,14],[312,8],[209.1,8.2],[205.1,4.2],[89.1,4.2],[86.1,1.2],[73.1,1.2],[70.1,-1.8],[66.1,-1.8],[20.7,-47.3],[19.5,-52.2],[16.5,-53]], // channel A: right arm to open sea. A 6 m strip around a centre line that avoids the building walls (found by a grid search over the walls and floor); it leaves the outline at x about 296 (estimate)
+ [[-109,-48],[-9,-48],[-9,-40],[-109,-40]], // channel B: left arm to the apron east edge (estimate, 8 m wide)
+ [[-108,-48],[-102,-48],[-102,20],[-108,20]] // channel C: along the apron east face from channel B to z 20 (the sky deck at z 21.35-34.65 is floor, so it stops there; estimate)
+]
+const ISLAND_DREDGE=[ISLAND_BASIN,...ISLAND_CHANNELS]
+const ISLAND_BOUNDS=[Math.min(...ISLAND_OUTLINE.map(p=>p[0])),Math.max(...ISLAND_OUTLINE.map(p=>p[0])),Math.min(...ISLAND_OUTLINE.map(p=>p[1])),Math.max(...ISLAND_OUTLINE.map(p=>p[1]))]
+// Even-odd point-in-polygon test in the x,z plane.
+function islandPointIn(P,x,z){
+ let c=false
+ for(let i=0,j=P.length-1;i<P.length;j=i++){
+  const [xi,zi]=P[i],[xj,zj]=P[j]
+  if((zi>z)!==(zj>z)&&x<(xj-xi)*(z-zi)/(zj-zi)+xi)c=!c
+ }
+ return c
+}
+function islandInAny(polys,x,z){ for(const P of polys)if(islandPointIn(P,x,z))return true; return false }
+// Signed area (shoelace). Used to put the outline and the dredged polygons in a fixed winding, so their edges chain into rings.
+function islandRingArea(R){ let a=0; for(let i=0;i<R.length;i++){const p=R[i],q=R[(i+1)%R.length]; a+=p[0]*q[1]-q[0]*p[1]} return a/2 }
+function islandOriented(P,positive){ return (islandRingArea(P)>0)===positive?P.slice():P.slice().reverse() }
+// ISLAND_POLYS[0] is the outline (counter-clockwise); the rest are dredged polygons (clockwise).
+const ISLAND_POLYS=[islandOriented(ISLAND_OUTLINE,true),...ISLAND_DREDGE.map(P=>islandOriented(P,false))]
+// True where the island ground (top y ISLAND_GROUND_Y) lies under the point: inside the outline and outside every dredged polygon.
+function islandGroundAt(X,Z){
+ if(X<ISLAND_BOUNDS[0]||X>ISLAND_BOUNDS[1]||Z<ISLAND_BOUNDS[2]||Z>ISLAND_BOUNDS[3])return false
+ return islandPointIn(ISLAND_OUTLINE,X,Z)&&!islandInAny(ISLAND_DREDGE,X,Z)
+}
+// Splits every edge of polys at its crossings with the other edges. Returns [{own,a,b}] where own is the polygon index.
+function islandSplit(polys){
+ const E=[]
+ polys.forEach((P,own)=>P.forEach((p,i)=>E.push({own,a:p,b:P[(i+1)%P.length]})))
+ const out=[]
+ for(let s=0;s<E.length;s++){
+  const e=E[s],ts=[0,1],d1x=e.b[0]-e.a[0],d1z=e.b[1]-e.a[1]
+  for(let r=0;r<E.length;r++){
+   if(r===s)continue
+   const f=E[r],d2x=f.b[0]-f.a[0],d2z=f.b[1]-f.a[1],den=d1x*d2z-d1z*d2x
+   if(Math.abs(den)<1e-12)continue
+   const wx=f.a[0]-e.a[0],wz=f.a[1]-e.a[1]
+   const t=(wx*d2z-wz*d2x)/den, u=(wx*d1z-wz*d1x)/den
+   if(t>1e-9&&t<1-1e-9&&u>=-1e-9&&u<=1+1e-9)ts.push(t)
+  }
+  ts.sort((p,q)=>p-q)
+  for(let k=0;k+1<ts.length;k++){
+   if(ts[k+1]-ts[k]<1e-9)continue
+   out.push({own:e.own,a:[e.a[0]+d1x*ts[k],e.a[1]+d1z*ts[k]],b:[e.a[0]+d1x*ts[k+1],e.a[1]+d1z*ts[k+1]]})
+  }
+ }
+ return out
+}
+const islandKey=p=>Math.round(p[0]*1e4)+','+Math.round(p[1]*1e4)
+// Chains kept sub-segments (consistently oriented) into closed rings.
+function islandRings(segs){
+ const byStart=new Map()
+ segs.forEach((s,i)=>{const k=islandKey(s.a);if(!byStart.has(k))byStart.set(k,[]);byStart.get(k).push(i)})
+ const used=new Array(segs.length).fill(false),rings=[]
+ for(let i=0;i<segs.length;i++){
+  if(used[i])continue
+  const ring=[]
+  let cur=i
+  while(cur!==null){
+   used[cur]=true;ring.push(segs[cur].a)
+   const nx=(byStart.get(islandKey(segs[cur].b))||[]).find(j=>!used[j])
+   cur=nx===undefined?null:nx
+  }
+  if(ring.length>=3)rings.push(ring)
+ }
+ return rings
+}
+// Triangulates rings (the largest is the outer boundary, the rest are holes). Returns triangle indices into all, the vertex list.
+function islandTriangulate(rings){
+ const outer=rings.reduce((b,r)=>Math.abs(islandRingArea(r))>Math.abs(islandRingArea(b))?r:b)
+ const holes=rings.filter(r=>r!==outer)
+ const V=r=>r.map(([x,z])=>new T.Vector2(x,z))
+ const all=[...V(outer),...holes.flatMap(V)]
+ return {tris:T.ShapeUtils.triangulateShape(V(outer),holes.map(V)),all}
+}
 // Adds triangle a,b,c to the position array, with its winding chosen so the normal points along want ([x,y,z]).
 function islandTri(pos,a,b,c,want){
  const e1=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],e2=[c[0]-a[0],c[1]-a[1],c[2]-a[2]]
@@ -247,31 +330,69 @@ function islandRibbon(lines,w,y){
  }
  return pos
 }
-// Dredged boat basin: a U-shaped hole in the ground, around the two docks, ladders and the channel between them.
-// Open to the sea on the north; the arms end at z -36 (south of the docks). The notch between the arms is the quay land (floor 0).
-// Coordinates (estimate, from game.js: docks at z -40, ladders at x -7.1 and 14.85, channel at z -85).
-const ISLAND_BASIN=[[-10,-36],[-10,-90],[18.5,-90],[18.5,-36],[14.75,-36],[14.75,-77.8],[-7,-77.8],[-7,-36]]
-const ISLAND_BOUNDS=[Math.min(...ISLAND_OUTLINE.map(p=>p[0])),Math.max(...ISLAND_OUTLINE.map(p=>p[0])),Math.min(...ISLAND_OUTLINE.map(p=>p[1])),Math.max(...ISLAND_OUTLINE.map(p=>p[1]))]
-// Even-odd point-in-polygon test in the x,z plane.
-function islandPointIn(P,x,z){
- let c=false
- for(let i=0,j=P.length-1;i<P.length;j=i++){
-  const [xi,zi]=P[i],[xj,zj]=P[j]
-  if((zi>z)!==(zj>z)&&x<(xj-xi)*(z-zi)/(zj-zi)+xi)c=!c
+// Ground: the outline minus the dredged water, as rings from the split edges. Outline edges outside the dredge are kept, and dredged
+// edges that lie inside the outline and outside the other dredged polygons are kept (they border the ground).
+function islandGroundRings(){
+ const segs=islandSplit(ISLAND_POLYS)
+ const kept=segs.filter(s=>{
+  const m=[(s.a[0]+s.b[0])/2,(s.a[1]+s.b[1])/2]
+  const others=ISLAND_POLYS.slice(1).filter((_,j)=>j+1!==s.own)
+  if(s.own===0)return !islandInAny(ISLAND_POLYS.slice(1),m[0],m[1])
+  return islandPointIn(ISLAND_POLYS[0],m[0],m[1])&&!islandInAny(others,m[0],m[1])
+ })
+ return {rings:islandRings(kept),kept}
+}
+// Dredged water: the sea bed (one flat floor, the union of all dredged polygons) and one vertical wall per edge that borders the ground.
+function buildIslandDredge(){
+ const segs=islandSplit(ISLAND_POLYS.slice(1))
+ const floorSegs=segs.filter(s=>{const m=[(s.a[0]+s.b[0])/2,(s.a[1]+s.b[1])/2];return !islandInAny(ISLAND_POLYS.slice(1).filter((_,j)=>j!==s.own),m[0],m[1])})
+ const bed=islandTriangulate(islandRings(floorSegs))
+ const pos=[]
+ for(const [i,j,k] of bed.tris){const p=v=>[v.x,ISLAND_SEA_BED_Y,v.y];islandTri(pos,p(bed.all[i]),p(bed.all[j]),p(bed.all[k]),[0,1,0])}
+ islandMesh(pos,ISLAND_MAT.ground)
+ const wpos=[]
+ const {kept}=islandGroundRings()
+ let walls=0
+ for(const s of kept){
+  if(s.own===0)continue
+  const [ax,az]=s.a,[bx,bz]=s.b,dx=bx-ax,dz=bz-az,l=Math.hypot(dx,dz)
+  if(l<1e-6)continue
+  const mx=(ax+bx)/2,mz=(az+bz)/2
+  // The wall faces into the dredged polygon it belongs to.
+  let out=[-dz/l,0,dx/l]
+  if(!islandPointIn(ISLAND_POLYS[s.own],mx+out[0]*.05,mz+out[2]*.05))out=[dz/l,0,-dx/l]
+  const p0=[ax,ISLAND_SEA_BED_Y,az],p1=[bx,ISLAND_SEA_BED_Y,bz],p2=[bx,ISLAND_GROUND_Y,bz],p3=[ax,ISLAND_GROUND_Y,az]
+  islandTri(wpos,p0,p1,p2,out);islandTri(wpos,p0,p2,p3,out)
+  walls++
  }
- return c
+ islandMesh(wpos,ISLAND_MAT.wall)
+ return walls
 }
-// True where the island ground (top y ISLAND_GROUND_Y) lies under the point: inside the outline and outside the basin.
-function islandGroundAt(X,Z){
- if(X<ISLAND_BOUNDS[0]||X>ISLAND_BOUNDS[1]||Z<ISLAND_BOUNDS[2]||Z>ISLAND_BOUNDS[3])return false
- return islandPointIn(ISLAND_OUTLINE,X,Z)&&!islandPointIn(ISLAND_BASIN,X,Z)
+// Seawall: one vertical quad per outline edge outside the dredge, from the sea bed up to the wall top, facing outward.
+function buildIslandSeawall(){
+ let cx=0,cz=0
+ for(const [x,z] of ISLAND_OUTLINE){cx+=x;cz+=z}
+ cx/=ISLAND_OUTLINE.length;cz/=ISLAND_OUTLINE.length
+ const pos=[]
+ let n=0
+ for(const s of islandSplit(ISLAND_POLYS)){
+  if(s.own!==0)continue
+  const [ax,az]=s.a,[bx,bz]=s.b,dx=bx-ax,dz=bz-az,l=Math.hypot(dx,dz)
+  if(l<1e-6)continue
+  const mx=(ax+bx)/2,mz=(az+bz)/2
+  if(islandInAny(ISLAND_POLYS.slice(1),mx,mz))continue
+  let out=[dz/l,0,-dx/l] // horizontal normal; flipped below if it points inward
+  if(out[0]*(mx-cx)+out[2]*(mz-cz)<0)out=[-out[0],0,-out[2]]
+  const p0=[ax,ISLAND_SEA_BED_Y,az],p1=[bx,ISLAND_SEA_BED_Y,bz],p2=[bx,ISLAND_WALL_TOP_Y,bz],p3=[ax,ISLAND_WALL_TOP_Y,az]
+  islandTri(pos,p0,p1,p2,out);islandTri(pos,p0,p2,p3,out)
+  n++
+ }
+ islandMesh(pos,ISLAND_MAT.wall)
+ return n
 }
-// Ground: the outline triangulated as one flat polygon, with the basin as a hole. Triangles are wound to face up.
 function buildIslandGround(){
- const shape=ISLAND_OUTLINE.map(([x,z])=>new T.Vector2(x,z))
- const hole=ISLAND_BASIN.map(([x,z])=>new T.Vector2(x,z))
- const tris=T.ShapeUtils.triangulateShape(shape,[hole])
- const all=shape.concat(hole)
+ const {rings}=islandGroundRings()
+ const {tris,all}=islandTriangulate(rings)
  const pos=[]
  for(const [i,j,k] of tris){
   const p=v=>[v.x,ISLAND_GROUND_Y,v.y]
@@ -280,50 +401,9 @@ function buildIslandGround(){
  islandMesh(pos,ISLAND_MAT.ground)
  return tris.length
 }
-// Basin: a sea-bed floor at ISLAND_SEA_BED_Y and one vertical wall per basin edge, from the bed up to the ground top, facing into the basin.
-function buildIslandBasin(){
- const pos=[],n=ISLAND_BASIN.length
- let area2=0
- for(let i=0;i<n;i++){const [ax,az]=ISLAND_BASIN[i],[bx,bz]=ISLAND_BASIN[(i+1)%n];area2+=ax*bz-bx*az}
- const bed=ISLAND_BASIN.map(([x,z])=>new T.Vector2(x,z))
- for(const [i,j,k] of T.ShapeUtils.triangulateShape(bed,[])){
-  const p=v=>[v.x,ISLAND_SEA_BED_Y,v.y]
-  islandTri(pos,p(bed[i]),p(bed[j]),p(bed[k]),[0,1,0])
- }
- for(let i=0;i<n;i++){
-  const [ax,az]=ISLAND_BASIN[i],[bx,bz]=ISLAND_BASIN[(i+1)%n]
-  const dx=bx-ax,dz=bz-az,l=Math.hypot(dx,dz)
-  if(l<1e-6)continue
-  // Left normal of the edge points into the basin for a counter-clockwise polygon (area2 > 0), right normal otherwise.
-  const out=area2>0?[-dz/l,0,dx/l]:[dz/l,0,-dx/l]
-  const p0=[ax,ISLAND_SEA_BED_Y,az],p1=[bx,ISLAND_SEA_BED_Y,bz],p2=[bx,ISLAND_GROUND_Y,bz],p3=[ax,ISLAND_GROUND_Y,az]
-  islandTri(pos,p0,p1,p2,out);islandTri(pos,p0,p2,p3,out)
- }
- islandMesh(pos,ISLAND_MAT.wall)
- return n
-}
-// Seawall: one vertical quad per outline edge, from the sea bed up to the wall top, facing outward.
-function buildIslandSeawall(){
- let cx=0,cz=0
- for(const [x,z] of ISLAND_OUTLINE){cx+=x;cz+=z}
- cx/=ISLAND_OUTLINE.length;cz/=ISLAND_OUTLINE.length
- const pos=[],n=ISLAND_OUTLINE.length
- for(let i=0;i<n;i++){
-  const [ax,az]=ISLAND_OUTLINE[i],[bx,bz]=ISLAND_OUTLINE[(i+1)%n]
-  const dx=bx-ax,dz=bz-az,l=Math.hypot(dx,dz)
-  if(l<1e-6)continue
-  let out=[dz/l,0,-dx/l] // horizontal normal; flipped below if it points inward
-  const mx=(ax+bx)/2-cx,mz=(az+bz)/2-cz
-  if(out[0]*mx+out[2]*mz<0)out=[-out[0],0,-out[2]]
-  const p0=[ax,ISLAND_SEA_BED_Y,az],p1=[bx,ISLAND_SEA_BED_Y,bz],p2=[bx,ISLAND_WALL_TOP_Y,bz],p3=[ax,ISLAND_WALL_TOP_Y,az]
-  islandTri(pos,p0,p1,p2,out);islandTri(pos,p0,p2,p3,out)
- }
- islandMesh(pos,ISLAND_MAT.wall)
- return n
-}
 function buildIsland(){
  const groundTris=buildIslandGround()
- const basinEdges=buildIslandBasin()
+ const basinEdges=buildIslandDredge()
  const wallQuads=buildIslandSeawall()
  const runwayPos=islandRibbon([ISLAND_RUNWAY],ISLAND_RUNWAY_W,ISLAND_GROUND_Y+ISLAND_SURFACE_LIFT)
  islandMesh(runwayPos,ISLAND_MAT.runway)
