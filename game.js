@@ -136,6 +136,7 @@ function floor(X,Z){
  if(X<=-99&&X>-109.5&&Z>-2.5&&Z<.5)return crossingOpen?causewayTop(-X):undefined
  if(X<=-109.5&&X>-170&&Z>-42&&Z<20)return crossingOpen?CAUSEWAY_APRON:undefined
  if(X<-71&&X>=-89&&Z>6.4&&Z<49.6||X<-89&&X>-238.6&&Math.abs(Z-28)<6.65)return 10
+ return zaFloorAt(X,Z) // ZA001 ground floor and stage (world-za001.js)
 }
 // Boat: free movement on open water. Walking stays on land; the boat moves only where there is no land floor and no wall.
 // Two docks, each with a land point (player stands) and a water point (boat moored).
@@ -160,11 +161,14 @@ function boatBlocked(X,Z){
 // Island ground (world-island.js, top ISLAND_GROUND_Y) is a solid for the boat: it can cross only when the keel (waterY - BOAT_DRAFT) clears the ground top.
 function floatsOn(X,Z){ return !islandGroundAt(X,Z)||waterY>=ISLAND_GROUND_Y+BOAT_DRAFT }
 // Hard solids for the boat: out of bounds, a floor (land or causeway deck), island ground the keel cannot clear, and walls. Zones in boatBlocked are not included.
-function boatClear(X,Z){ return X>-440&&X<340&&Math.abs(Z)<330&&floor(X,Z)===undefined&&floatsOn(X,Z)&&!walls.some(([a,b,c,d,lo,hi])=>X>a&&X<b&&Z>c&&Z<d&&lo<waterY+1.2&&hi>waterY) }
+// Sea bounds: |Z|<330, plus a corridor south of it for the Flight of Dreams approach (ZA001 pier at Z≈512; world-za001.js).
+function boatClear(X,Z){ return X>-440&&X<340&&(Math.abs(Z)<330||X>-20&&X<120&&Z>=330&&Z<560)&&floor(X,Z)===undefined&&floatsOn(X,Z)&&!walls.some(([a,b,c,d,lo,hi])=>X>a&&X<b&&Z>c&&Z<d&&lo<waterY+1.2&&hi>waterY) }
 function onWater(X,Z){ return boatClear(X,Z)&&!boatBlocked(X,Z) }
 function dockHint(){
- if(!boat.on){ for(const d of DOCKS) if(Math.hypot(x-d.land[0],z-d.land[1])<2.4&&floor(x,z)===0)return '乗る' }
- else for(const d of DOCKS) if(Math.hypot(boat.x-d.water[0],boat.z-d.water[1])<2.6)return boat.auto?'渡航中':'降りる（Qで対岸へ）'
+ if(!boat.on){ for(const d of DOCKS) if(Math.hypot(x-d.land[0],z-d.land[1])<2.4&&floor(x,z)===0)return '乗る'
+  if(zaAtPier(x,z)&&zaBoatAtPier()&&zaDeckOK())return '乗る' }
+ else{ for(const d of DOCKS) if(Math.hypot(boat.x-d.water[0],boat.z-d.water[1])<2.6)return boat.auto?'渡航中':'降りる（Qで対岸へ）'
+  if(zaBoatAtPier()&&zaDeckOK())return '上陸' }
  return ''
 }
 // Ladder climbing (replaces the teleport). ladder: {i: dock index, mode: 'board' | 'leave'}. y is on the rung grid (0 .. -3).
@@ -205,11 +209,18 @@ function boatKey(){
  if(boat.auto||ladder)return true
  if(!boat.on){
   for(let i=0;i<DOCKS.length;i++){const d=DOCKS[i]; if(Math.hypot(x-d.land[0],z-d.land[1])<2.4&&floor(x,z)===0){ ladderStart(i,'board');return true }}
+  // ZA001 pier: a step aboard, only while the deck is level with the stage (zaDeckOK)
+  if(zaAtPier(x,z)&&zaBoatAtPier()&&zaDeckOK()){boat.on=true;x=boat.x;z=boat.z;y=waterY+.4;airborne=false;vx=vz=0;return true}
   return false
  }
  for(let i=0;i<DOCKS.length;i++){const d=DOCKS[i]; if(Math.hypot(boat.x-d.water[0],boat.z-d.water[1])<2.6){ ladderStart(i,'leave');return true }}
+ if(zaBoatAtPier()&&zaDeckOK()){x=ZA_PIER.land[0];z=ZA_PIER.land[1];y=ZA_STAGE_Y;boat.on=false;airborne=false;vx=vz=0;return true}
  return false
 }
+// ZA001 pier helpers (world-za001.js). The step needs the deck (waterY + .4) within .25 m of the stage top, so it works only near high tide.
+function zaDeckOK(){ return Math.abs(waterY+.4-ZA_STAGE_Y)<=.25 }
+function zaAtPier(X,Z){ return Math.hypot(X-ZA_PIER.land[0],Z-ZA_PIER.land[1])<2.4&&floor(X,Z)===ZA_STAGE_Y }
+function zaBoatAtPier(){ return Math.hypot(boat.x-ZA_PIER.water[0],boat.z-ZA_PIER.water[1])<2.6 }
 // Sailing: Q at a dock sends the boat along a fixed channel north of the quay to the other dock. Keys are ignored while sailing.
 const CHANNEL_Z=-85
 function startSail(){
@@ -273,6 +284,8 @@ function move(X,Z){
 function locationName(){
  if(ladder)return '岸壁のはしご'
  if(boat.on)return '海上（船上）'
+ if(zaInside(x,z))return 'フライトオブドリームズ（内部）'
+ if(zaInStage(x,z))return '船着き（フライトオブドリームズ）'
  if(x<-71&&y<7)return (z<28?'国内線':'国際線')+(y<2.5?'・手荷物受取所':'・搭乗待合室')
  // Sky deck: x below -89 along z 21.35..34.65, at height 10 (floor(): the X < -89 band).
 if(x<-89&&Math.abs(z-28)<6.65&&y>7)return 'スカイデッキ'
