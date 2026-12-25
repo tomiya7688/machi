@@ -50,8 +50,77 @@ dialog .hint{color:#6b5233;font-size:13px}
 #tideTxt{white-space:pre-line}
 #tideFill{position:absolute;left:0;right:0;bottom:0;height:0;background:#5c7c82aa}
 @media(max-width:760px){#tide{display:none}}
+/* Loading screen: painted by the HTML before any script runs; the loader at the end of the page fades it out after the first rendered frame. */
+#ldScreen{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:6vh 8vw;background:radial-gradient(ellipse at 50% 42%,#1a2e32 0,#0f1f22 58%,#081214 100%);color:#cfd6cb;font-family:"Yu Mincho","Noto Serif CJK JP",serif;letter-spacing:.14em;text-align:center;transition:opacity .9s ease}
+#ldScreen.done{opacity:0;pointer-events:none}
+#ldScreen h1{font-size:clamp(22px,2.4vw,34px);font-weight:500;letter-spacing:.2em;margin:0 0 8px;color:#e4dfc6}
+.ldSub{font-size:12px;color:#97a8a2;margin:0 0 30px}
+#ldBar{position:relative;width:min(300px,70vw);height:2px;margin:0 auto;background:#9fb3b133}
+#ldFill{position:absolute;left:0;top:0;bottom:0;width:0;background:#7f9a9e99;transition:width .3s ease}
+#ldMsg{font-size:12px;color:#97a8a2;margin:14px 0 0;min-height:1.6em}
+#ldErr{font-size:13px;line-height:1.9;color:#e2cf99;max-width:34em;margin:20px auto 0}
+#ldErr[hidden],#ldMsg[hidden]{display:none}
+@media(prefers-reduced-motion:reduce){#ldScreen{transition:none}#ldFill{transition:none}}
 </style>
+<div id="ldScreen" role="status" aria-live="polite"><div><h1>潮の終着駅</h1><p class="ldSub">中部国際空港　／　放棄から百年</p><div id="ldBar"><i id="ldFill"></i></div><p id="ldMsg">描画の準備をしています</p><p id="ldErr" hidden></p></div></div>
 <div id="hud"><header><div><small>放棄から百年　 /　潮の終着駅</small><h1 id="name"></h1><small class="credit">地図データ © OpenStreetMap contributors</small></div><div><button id="audio">音 OFF</button> <button id="book">手帳<span class="kb">　M</span></button><div id="tide" aria-label="潮位計"><div id="tideBar"><i id="tideFill"></i></div><div id="tideTxt"></div></div></div></header>
 <div id="direction"><span id="arrow">↑</span><span id="target"></span></div><div id="cross"></div><button hidden id="action"></button><button hidden id="sail">出航</button><div id="pad"><div id="stick"></div></div>
 <footer><div><small id="score"></small><div id="mission"></div></div><b id="help">WASD　移動　 /　マウス　視点　 /　Shift　走る　 /　Space　跳ぶ　 /　E　調べる　 /　H　表示</b></footer></div>
-<dialog></dialog><script src="three.js"></script><script src="world-core.js"></script><script src="world-plants-base.js"></script><script src="world-platform.js"></script><script src="world-train.js"></script><script src="world-link.js"></script><script src="world-terminal.js"></script><script src="world-skytown.js"></script><script src="world-t1-gates.js"></script><script src="world-aircraft.js"></script><script src="world-plants.js"></script><script src="world-track.js"></script><script src="world-ruins.js"></script><script src="world-roots.js"></script><script src="world-quay.js"></script><script src="world-tower.js"></script><script src="world-buildings.js"></script><script src="world-facilities.js"></script><script src="world-bridges.js"></script><script src="world-arrival.js"></script><script src="world-floor.js"></script><script src="world-flush.js"></script><script src="world-water.js"></script><script src="world-island.js"></script><script src="world-za001.js"></script><script src="world-t2.js"></script><script src="world-growth.js"></script><script src="atmosphere.js"></script><script src="game.js"></script></html>
+<dialog></dialog><script type="text/x-deferred" src="three.js"></script><script type="text/x-deferred" src="world-core.js"></script><script type="text/x-deferred" src="world-plants-base.js"></script><script type="text/x-deferred" src="world-platform.js"></script><script type="text/x-deferred" src="world-train.js"></script><script type="text/x-deferred" src="world-link.js"></script><script type="text/x-deferred" src="world-terminal.js"></script><script type="text/x-deferred" src="world-skytown.js"></script><script type="text/x-deferred" src="world-t1-gates.js"></script><script type="text/x-deferred" src="world-aircraft.js"></script><script type="text/x-deferred" src="world-plants.js"></script><script type="text/x-deferred" src="world-track.js"></script><script type="text/x-deferred" src="world-ruins.js"></script><script type="text/x-deferred" src="world-roots.js"></script><script type="text/x-deferred" src="world-quay.js"></script><script type="text/x-deferred" src="world-tower.js"></script><script type="text/x-deferred" src="world-buildings.js"></script><script type="text/x-deferred" src="world-facilities.js"></script><script type="text/x-deferred" src="world-bridges.js"></script><script type="text/x-deferred" src="world-arrival.js"></script><script type="text/x-deferred" src="world-floor.js"></script><script type="text/x-deferred" src="world-flush.js"></script><script type="text/x-deferred" src="world-water.js"></script><script type="text/x-deferred" src="world-island.js"></script><script type="text/x-deferred" src="world-za001.js"></script><script type="text/x-deferred" src="world-t2.js"></script><script type="text/x-deferred" src="world-growth.js"></script><script type="text/x-deferred" src="atmosphere.js"></script><script type="text/x-deferred" src="game.js"></script>
+<script>
+// Loads the scripts marked text/x-deferred one at a time, in document order, so each runs after the previous one.
+// A double requestAnimationFrame before each file lets the browser paint the progress screen in between.
+(function(){
+ var screen=document.getElementById('ldScreen'),fill=document.getElementById('ldFill'),msg=document.getElementById('ldMsg'),err=document.getElementById('ldErr')
+ var files=[].map.call(document.querySelectorAll('script[type="text/x-deferred"]'),function(s){return s.getAttribute('src')})
+ var N=files.length,i=0,failed=false
+ function stage(f){
+  if(f==='three.js')return '描画エンジンを読み込んでいます'
+  if(/^world-/.test(f))return '島と建物を組み立てています'
+  if(f==='atmosphere.js')return '霧と空気を整えています'
+  if(f==='game.js')return '探索の準備をしています'
+  return '読み込んでいます'
+ }
+ function fail(text){
+  failed=true;msg.hidden=true;err.hidden=false;err.textContent=text
+ }
+ function hasWebGL(){
+  try{var c=document.createElement('canvas');return !!(c.getContext('webgl2')||c.getContext('webgl'))}catch(e){return false}
+ }
+ function frames(fn){requestAnimationFrame(function(){requestAnimationFrame(fn)})}
+ function finish(){
+  fill.style.width='100%';msg.textContent='最初の一枚を描いています'
+  // The game's first loop() renders in the next frame; fade after that frame has been painted.
+  frames(function(){
+   screen.classList.add('done')
+   setTimeout(function(){screen.remove()},1000)
+  })
+ }
+ // Errors that reach the window before the first frame are shown instead of a blank page.
+ window.addEventListener('error',function(e){
+  if(!screen.isConnected||screen.classList.contains('done'))return
+  var m=String(e.message||'')
+  if(/webgl/i.test(m))fail('この環境では WebGL を使えないため、島を描けません。WebGL が有効なブラウザで開いてください。')
+  else fail('描画の準備中にエラーが起きました（'+m+'）。ページを再読み込みしてください。')
+ })
+ if(!hasWebGL()){
+  fail('この環境では WebGL を使えないため、島を描けません。WebGL が有効なブラウザで開いてください。')
+  return
+ }
+ function next(){
+  if(failed)return
+  if(i>=N){finish();return}
+  var f=files[i]
+  fill.style.width=(i/N*100).toFixed(1)+'%'
+  msg.textContent=stage(f)+'　'+(i+1)+' / '+N
+  frames(function(){
+   var s=document.createElement('script')
+   s.src=f
+   s.onload=function(){i++;next()}
+   s.onerror=function(){fail('ファイル「'+f+'」を読み込めませんでした。ファイルが揃っているか確かめて、ページを再読み込みしてください。')}
+   document.body.appendChild(s)
+  })
+ }
+ next()
+})()
+</script></html>
