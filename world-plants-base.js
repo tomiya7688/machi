@@ -21,19 +21,29 @@ const grass=new T.MeshStandardMaterial({side:T.DoubleSide,alphaTest:.4,roughness
   c.beginPath();c.moveTo(x-w,256);c.quadraticCurveTo(x+lean*.2,256-L*.5,x+lean,256-L);c.quadraticCurveTo(x+lean*.2+w*.3,256-L*.5,x+w,256);c.fill()
  }
 })})
-// Ivy: a thin climbing stem with small heart-shaped leaves, for walls and hanging vines.
-const ivy=new T.MeshStandardMaterial({side:T.DoubleSide,alphaTest:.4,roughness:.85,color:0x6f7a66,map:texture(256,512,c=>{
- c.clearRect(0,0,256,512)
- c.strokeStyle='#4a5f2e';c.lineWidth=3;c.beginPath();c.moveTo(128,512)
- for(let y=512;y>0;y-=8)c.lineTo(128+sin(y*.05)*18,y)
- c.stroke()
- for(let i=0;i<80;i++){
-  const y=rand()*512,side=rand()<.5?-1:1,x=128+sin(y*.05)*18+side*(8+rand()*30),r=7+rand()*9
-  c.save();c.translate(x,y);c.rotate(side*(.4+rand()*.8))
-  c.fillStyle=['#434f30','#2c3d24','#4f5d36','#5a5530'][Math.floor(rand()*4)]
-  c.beginPath();c.moveTo(0,0);c.bezierCurveTo(-r,-r*.4,-r,-r*1.3,0,-r*1.2);c.bezierCurveTo(r,-r*1.3,r,-r*.4,0,0);c.fill();c.restore()
+// Ivy: thin climbing stems with many small pointed leaves, for walls and hanging vines. The cards are seen from under a metre,
+// so the leaves are small (about 5 to 9 cm on a 1.2 m card, estimate) and the sheet is open between them.
+const ivy=new T.MeshStandardMaterial({side:T.DoubleSide,alphaTest:.4,roughness:.85,color:0x8a957c,map:texture(512,1024,c=>{
+ for(let i=0;i<480;i++)rand() // the draws of the earlier ivy texture, so later plants keep their places
+ let s=8731
+ const R=()=>(s=(Math.imul(1664525,s)+1013904223)>>>0)/4294967296
+ for(const [x0,amp,ph,top] of [[250,40,0,0],[150,28,2,230],[370,30,4,120]]){
+  const at=y=>x0+sin(y*.022+ph)*amp
+  c.strokeStyle='#4f5536';c.lineWidth=3;c.beginPath();c.moveTo(at(1024),1024)
+  for(let y=1024;y>top;y-=12)c.lineTo(at(y),y)
+  c.stroke()
+  for(let y=top;y<1020;y+=7){
+   const side=R()<.5?-1:1,x=at(y)+side*(8+R()*66),r=10+R()*11
+   c.lineWidth=1.5;c.beginPath();c.moveTo(at(y),y+9);c.lineTo(x,y);c.stroke()
+   c.save();c.translate(x,y);c.rotate(side*(.6+R()*1.6))
+   c.fillStyle=['#556540','#465a35','#697548','#6e6a40','#3f5232'][Math.floor(R()*5)]
+   c.beginPath();c.moveTo(0,0);c.lineTo(-r*.9,-r*.15);c.lineTo(-r*.4,-r*.6);c.lineTo(0,-r*1.5);c.lineTo(r*.4,-r*.6);c.lineTo(r*.9,-r*.15);c.fill()
+   c.strokeStyle='#8c9268';c.beginPath();c.moveTo(0,0);c.lineTo(0,-r*1.1);c.stroke();c.strokeStyle='#4f5536';c.restore()
+  }
  }
 })})
+// A faint self-light of the leaf colour keeps cards seen from their shaded side from reading as black cut-outs (estimate).
+for(const m of [leaves,grass,ivy]){m.emissiveMap=m.map;m.emissive.set(0x1c2318)}
 // Hanging and climbing plants use ivy; low tufts use grass; everything higher is tree canopy.
 const plantMat=(y,h,hang)=>hang?ivy:((y<1.5||h<1.6)&&h<2.6?grass:leaves)
 // A plant may not overlap a solid that rises above its base: sphere (radius from its size) against each solid box.

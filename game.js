@@ -1,5 +1,6 @@
 // Floor cover is built here, after every world file has loaded (see world-floor.js).
 {const t0=performance.now();buildFloorCover();window.__floorBuildMs=performance.now()-t0}
+buildGrowth()
 const $=s=>document.querySelector(s),modal=$('dialog')
 const notes=[
 [24,52,'眠る先頭車','青い帯の下に「2000」の数字が残っている。名古屋と海の上の空港を結んだ、ミュースカイだ。\n割れた窓から伸びた木の根が、車輪をすっかり抱き込んでいる。'],
