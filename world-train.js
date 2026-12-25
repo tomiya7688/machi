@@ -91,15 +91,17 @@ function trDoor(x,s,Z,w){
 }
 // One seat of a 2+2 row: cushion on a pedestal, narrow high back with a rounded top and side wings, white cover wrapped over the headrest, armrest.
 const trRoll=new T.Quaternion().setFromAxisAngle(new V(0,0,1),pi/2)
+const Q3=(x,y,z)=>new T.Quaternion().setFromEuler(new T.Euler(x,y,z))
 function trSeat(X,Z,s){
  const fab=trFab[rand()<.5?0:1]
- tb(X,.43,Z+.01,.41,.14,.46,fab)
+ const P=(k,x,y,z,w,h,d,c,m=MATS.leather)=>piece(SHAPE_BEVEL[k],x,y,z,w,h,d,c,m)
+ P('cushion',X,.43,Z+.01,.43,.15,.48,fab)
  tb(X,.345,Z-.01,.39,.04,.4,trFrame)
  tb(X,.19,Z-.04,.1,.38,.26,trFrame)
- tb(X,.77,Z-.25,.39,.62,.13,fab)
- tb(X,.77,Z-.19,.24,.5,.05,fab) // padded centre of the back
- piece(SHAPE_BEVEL.soft,X,1.15,Z-.25,.34,.2,.14,fab,MATS.leather) // rounded headrest
- for(const dx of[-1,1])tb(X+dx*.182,.82,Z-.215,.05,.44,.11,trFabDark) // side bolsters
+ P('back',X,.79,Z-.25,.42,.7,.15,fab)
+ P('pad',X,.73,Z-.185,.27,.46,.08,fab) // lumbar swell
+ P('pad',X,1.15,Z-.245,.34,.23,.17,fab) // rounded headrest
+ for(const dx of[-1,1])P('pad',X+dx*.178,.79,Z-.205,.085,.5,.12,trFabDark) // side bolsters
  tb(X,.72,Z-.322,.3,.26,.016,0x8a5a3a,false,MATS.wood) // folded table on the back
  tb(X,.865,Z-.33,.3,.018,.02,trFrame)
  tb(X-s*.215,.6,Z-.03,.05,.06,.36,0x8a5a3a,false,MATS.wood) // walnut armrest with brass end
@@ -108,12 +110,15 @@ function trSeat(X,Z,s){
  const r=rand()
  if(r>.17){
  const low=r<.27?.09:0 // slipped cover
- piece(SHAPE_BEVEL.soft,X,1.17-low,Z-.25,.27,.17,.158,trHead,MATS.lacquer) // linen cover drawn over the headrest
+ P('pad',X,1.17-low,Z-.245,.28,.18,.19,trHead,MATS.lacquer) // linen cover drawn over the headrest
  tb(X,1.07-low,Z-.333,.12,.014,.004,trFrame)
  }else if(r>.08)tb(X+.03,.498,Z+.03,.29,.016,.24,0xc9c8ba) // cover fallen on the cushion
  else tb(X,.014,Z+.2,.3,.016,.22,0xaaa799) // cover fallen on the floor
  if(rand()<.2)tb(X+.04,.492,Z+.08,.18,.004,.14,trStain)
- if(rand()<.1)tb(X-.06,1.0,Z-.309,.07,.13,.006,0x8b8a72) // torn fabric
+ if(rand()<.1){ // torn open: the foam shows, a flap of leather hangs from it
+  P('pad',X-.06,.96,Z-.32,.09,.16,.035,0x9a7a46,MATS.lacquer)
+  piece(0,X-.11,.86,Z-.34,.07,.13,.006,fab,MATS.leather,Q3(.35,0,.3))
+ }
 }
 for(let car=0;car<4;car++){
  const z=-12-car*19.6
@@ -170,6 +175,9 @@ for(let car=0;car<4;car++){
  }
  // A ceiling panel hanging loose beside the cove.
  piece(0,TR_AX+(car%2?1:-1)*.96,1.89,z-3.5+car*1.7,.3,.012,.55,0x9d9480,MATS.lacquer,new T.Quaternion().setFromAxisAngle(new V(0,0,1),(car%2?1:-1)*.75))
+ // Ceiling panels down in the aisle (thin, not solid).
+ for(const [dx,y,dz,w,l,rx,ry,rz] of [[.05,.03,-4.3+car,.5,.8,.03,.5,-.04],[-.16,.045,-4.9+car,.3,.34,-.07,-.9,.05]])
+  piece(SHAPE_BEVEL.edge,TR_AX+dx,y,z+dz,w,.02,l,0x8d8471,MATS.lacquer,Q3(rx,ry,rz))
  // Seats: 2+2, window and aisle seat on each side.
  for(const s of[-1,1])for(const j of TR_ROWS){
  trSeat(TR_AX+s*.955,z+j,s)
