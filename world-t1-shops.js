@@ -15,7 +15,7 @@ const lit=new T.MeshStandardMaterial({map:patina,roughness:.86,emissive:0x2c383b
 const bright=new T.MeshStandardMaterial({map:patina,roughness:.8,emissive:0x58696c,emissiveMap:patina})
 const steelM=new T.MeshStandardMaterial({map:patina,roughness:.45,metalness:.35,emissive:0x394649,emissiveMap:patina})
 const lampM=new T.MeshBasicMaterial()
-const acrylic=new T.MeshStandardMaterial({color:0xa9d0d0,roughness:.2,transparent:true,opacity:.3,depthWrite:false,emissive:0x24464a})
+const acrylic=new T.MeshStandardMaterial({color:0x8f9c98,roughness:.06,metalness:.1,transparent:true,opacity:.22,depthWrite:false,envMap:MATS.env,envMapIntensity:1.4})
 
 // Instances this file adds are counted as they are pushed.
 let instances=0,tris=0
@@ -45,7 +45,7 @@ function art(w,h,draw){
  const uv=[(ax+1)/2048,1-(ay+H-1)/2048,(ax+W-1)/2048,1-(ay+1)/2048]
  ax+=W+4;arow=Math.max(arow,H);return uv
 }
-const words=(text,sub,bg,fg,line='#d8b65a')=>(c,W,H)=>{
+const words=(text,sub,bg,fg,line='#a88c58')=>(c,W,H)=>{
  c.fillStyle=bg;c.fillRect(0,0,W,H);c.textAlign='center';c.fillStyle=fg
  if(line){c.fillStyle=line;c.fillRect(0,H*.92,W,H*.08);c.fillStyle=fg}
  if(sub){c.font='bold '+H*.5+'px sans-serif';c.fillText(text,W/2,H*.55,W*.92);c.font=H*.23+'px sans-serif';c.fillText(sub,W/2,H*.84,W*.9)}
@@ -184,14 +184,14 @@ function booth(zone,x,y,z,f,n){
  bx(x-.25,y+1.13,fz-f*.3,.4,.3,.04,0x1a2224,lit,Q(0,.2,0));bx(x-.25,y+.945,fz-f*.3,.14,.04,.14,0x2a3234)
  stool(x,y,z-f*.2)
  bx(x,y+2.62,fz,.5,.38,.08,0x1b2326)
- for(const s of [-1,1])face(zone,art(.44,.32,words(String(n),'','#d8b65a','#141d1e',null)),x,y+2.62,fz+s*.045,.44,.32,0,s)
+ for(const s of [-1,1])face(zone,art(.44,.32,words(String(n),'','#a88c58','#141d1e',null)),x,y+2.62,fz+s*.045,.44,.32,0,s)
  hard(x-W/2,x+W/2,y,y+2.43,z-D/2,z+D/2)
 }
 
 // ====================== 3F departure security (x -70.8..-62, z 33..57) and immigration (z 58.6..60.1) ======================
 {
 const y=5
-gantry('dep',-70.5,-63.8,34.4,y,2.75,3.0,.5,words('保安検査場','SECURITY CHECK','#14313a','#eceee2'))
+gantry('dep',-70.5,-63.8,34.4,y,2.75,3.0,.5,words('保安検査場','SECURITY CHECK','#1c2a2b','#eceee2'))
 // Queue lanes: three belt runs along z; walk between them.
 barrier(y,[[-69.4,35.4],[-69.4,37.2],[-69.4,39]],2)
 barrier(y,[[-67.3,35.4],[-67.3,37.2],[-67.3,39]])
@@ -212,7 +212,7 @@ for(const [k,cx,ax2,sx] of [[0,-69.95,-68.3,-69.02],[1,-66.05,-64.4,-65.12]]){
  suitcase(cx,y+.83,43.1,[0x8d4a36,0x35606a][k],1.5,true);suitcase(cx,y+.83,49.2-k*1.5,[0x8a7a45,0x5a4a6a][k],.2,true)
  // posts with lane lamps and number
  cy(ax2+.86,y+1.2,44.4,.07,2.4,0x3c4a4f,steelM);hard(ax2+.82,ax2+.9,y,y+2.4,44.36,44.44)
- plate('dep',ax2+.86,y+2.56,44.36,.42,.42,0,-1,words(k?'B':'A','','#14313a','#eceee2'))
+ plate('dep',ax2+.86,y+2.56,44.36,.42,.42,0,-1,words(k?'B':'A','','#1c2a2b','#eceee2'))
  dust(cx,y+1.999,45.4,.4);dust(cx+.9,y,42.2,.5);tuft(cx-.5,y,46.7,.3);tuft(cx+.45,y,41,.22)
 }
 // Divider between the lanes: glazed low screen.
@@ -228,7 +228,7 @@ for(const [x,z] of [[-68.35,50.6],[-64.1,50]]){
 tray(-68.6,y,42.9,.7,0x6f8794,0);tray(-65,y+.0,52.3,2.1);tray(-63.6,y+.2,43.2,.4,0x6f8794,1.35)
 bx(-68.5,y+.02,52.2,.3,.025,.42,0x8a5a4a,lit,Q(0,1.1,0));bx(-64.9,y+.05,51.7,.34,.09,.24,0x4a5a6a,bright,Q(0,.3,0))
 // Departure immigration: three booths and a lane board on posts in front of them.
-gantry('dep',-70.75,-63.85,56.6,y,2.95,3.0,.48,words('出国審査','DEPARTURE IMMIGRATION','#14313a','#eceee2'))
+gantry('dep',-70.75,-63.85,56.6,y,2.95,3.0,.48,words('出国審査','DEPARTURE IMMIGRATION','#1c2a2b','#eceee2'))
 ;[-69.85,-67.15,-64.45].forEach((x,i)=>booth('dep',x,y,59.2,-1,i+1))
 barrier(y,[[-68.5,54],[-68.5,56],[-68.5,58]],2);barrier(y,[[-65.8,54],[-65.8,56],[-65.8,58]])
 for(const [x,z] of [[-70.6,58.2],[-66.4,60.2],[-63.6,59.9],[-70.6,50.9]])tuft(x,y,z,.34)
@@ -238,12 +238,12 @@ for(const [x,z] of [[-70.6,58.2],[-66.4,60.2],[-63.6,59.9],[-70.6,50.9]])tuft(x,
 {
 const y=0
 ;[-69.55,-66.85].forEach((x,i)=>booth('arr',x,y,-6.4,1,i+1))
-gantry('arr',-70.65,-65.55,-4.1,y,3.0,2.7,.46,words('入国審査','IMMIGRATION','#14313a','#eceee2'))
+gantry('arr',-70.65,-65.55,-4.1,y,3.0,2.7,.46,words('入国審査','IMMIGRATION','#1c2a2b','#eceee2'))
 barrier(y,[[-68.2,-5.3],[-68.2,-3.6]])
 plate('arr',-65.11,2.3,-6.9,1.4,.34,-1,0,words('検疫','QUARANTINE','#24393f','#e4e8dc'))
 tuft(-70.7,y,-4.8,.3);tuft(-66,y,-8.2,.26)
 // Customs: two long benches across the flow (passengers walk west to east between them).
-{const uv=art(2.6,.46,words('税関','CUSTOMS','#14313a','#eceee2')),x=-60
+{const uv=art(2.6,.46,words('税関','CUSTOMS','#1c2a2b','#eceee2')),x=-60
  for(const z of [51.3,60.2]){cy(x,1.45,z,.1,2.9,0x3c4a4f,steelM);cy(x,.02,z,.34,.04,0x252c2e,steelM);hard(x-.05,x+.05,0,2.9,z-.05,z+.05)}
  bx(x,2.93,55.75,.07,.07,9,0x3c4a4f,steelM);bx(x,2.62,55.75,.05,.52,2.66,0x1b2326)
  for(const z of [54.6,56.9])bx(x,2.89,z,.04,.06,.04,0x3c4a4f,steelM)
@@ -553,9 +553,9 @@ for(const b of batches.values()){ if(!(b.mat.alphaTest>0))continue
 
 // ---- Merge the painted signs, one mesh per zone.
 {const map=new T.CanvasTexture(atlas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=8
- const mat=new T.MeshBasicMaterial({map,color:0xc8cec8})
+ const mat=new T.MeshStandardMaterial({map,color:0x8d897f,roughness:.35,metalness:.15,envMap:MATS.env,envMapIntensity:.5,emissive:0x8a8478,emissiveMap:map})
  for(const Z of Object.values(zones)){
-  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(Z.p,3));g.setAttribute('uv',new T.Float32BufferAttribute(Z.u,2))
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(Z.p,3));g.setAttribute('uv',new T.Float32BufferAttribute(Z.u,2));g.computeVertexNormals()
   const m=new T.Mesh(g,mat);scene.add(m);cullBy(m)
  }}
 
