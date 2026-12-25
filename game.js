@@ -65,7 +65,7 @@ function read(){
 }
 function journal(){
  if(modal.open)return modal.close()
- show('潮の終着駅　 /　放棄から百年','探索手帳','<p>放棄されて百年。潮と緑に呑まれた駅で、七つの記憶を探す。２階の両端に手荷物受取所、３階の両端に搭乗待合室がある。矢印は次の目印の方向を示す。</p><p>車内へは１番線の先頭近くにある開いた扉から。ホーム南端の改札を出て右へ。左右の上り通路から３階へ進み、中央の階段を上ると海に出る。</p>'+notes.map((n,i)=>'<details><summary>'+(found.has(i)?'◆ '+n[2]:'◇ '+names[i])+'</summary>'+(found.has(i)?'<img src="'+(i>>1)+'.png"><p>'+n[3]+'</p>':'未調査')+'</details>').join('')+'<p>WASD で移動、Shift で走る、Space で跳ぶ、E で調べる。H で画面表示の切り替え。クリックで視点を固定、Esc で解除。矢印キーでも周囲を見渡せます。タッチ操作は左の円で移動、画面をなぞって視点変更。</p>')
+ show('潮の終着駅　 /　放棄から百年','探索手帳','<p>放棄されて百年。潮と緑に呑まれた駅で、七つの記憶を探す。２階の両端に手荷物受取所、３階の両端に搭乗待合室がある。矢印は次の目印の方向を示す。</p><p>車内へは１番線の先頭近くにある開いた扉から。ホーム南端の改札を出て右へ。左右の上り通路から３階へ進み、中央の階段を上ると海に出る。</p>'+notes.map((n,i)=>'<details><summary>'+(found.has(i)?'◆ '+n[2]:'◇ '+names[i])+'</summary>'+(found.has(i)?'<img src="'+(i>>1)+'.png"><p>'+n[3]+'</p>':'未調査')+'</details>').join('')+'<p><span class="kb">WASD で移動、Shift で走る、Space で跳ぶ、E で調べる。H で画面表示の切り替え。クリックで視点を固定、Esc で解除。矢印キーでも周囲を見渡せます。</span><span class="tc">左の円で移動、画面をなぞって視点変更。船は桟橋の「乗る」で乗り、「出航」で対岸へ。はしごはスティックの上下で段を移る。</span></p>')
  const close=document.createElement('button')
  close.className='closeJournal'
  close.setAttribute('aria-label','手帳を閉じる')
@@ -74,7 +74,7 @@ function journal(){
  modal.prepend(close)
  floorMap()
 }
-$('#book').onclick=journal;$('#action').onclick=read
+$('#book').onclick=journal;$('#action').onclick=()=>boatKey()||read();$('#sail').onclick=startSail
 let x=-3.23,z=3.35,y=0,eyeY=y,yaw=.204,pitch=-.044,walk=0,joyX=0,joyY=0
 if(camera.aspect<.8){z=5.5;yaw=.31}
 let vx=0,vz=0,vy=0,airborne=false,jumpQ=false // vx/vz: eased ground velocity (m/s); vy: vertical velocity; jumpQ: Space pressed
@@ -179,7 +179,7 @@ function onWater(X,Z){ return boatClear(X,Z)&&!boatBlocked(X,Z) }
 function dockHint(){
  if(!boat.on){ for(const d of DOCKS) if(Math.hypot(x-d.land[0],z-d.land[1])<2.4&&floor(x,z)===0)return '乗る'
   if(zaAtPier(x,z)&&zaBoatAtPier()&&zaDeckOK()||t2AtWaterStair(x,z)&&t2BoatInPool())return '乗る' }
- else{ for(const d of DOCKS) if(Math.hypot(boat.x-d.water[0],boat.z-d.water[1])<2.6)return boat.auto?'渡航中':'降りる（Qで対岸へ）'
+ else{ for(const d of DOCKS) if(Math.hypot(boat.x-d.water[0],boat.z-d.water[1])<2.6)return boat.auto?'渡航中':'降りる（<span class="kb">Qで</span>対岸へ）'
   if(zaBoatAtPier()&&zaDeckOK()||t2BoatInPool())return '上陸' }
  return ''
 }
@@ -187,7 +187,7 @@ function dockHint(){
 // While on a ladder the player moves only by rungs: S goes down, W goes up. Going up always reaches the walkway,
 // so the player cannot be trapped on the ladder.
 const LADDER_BOT=-3
-let ladder=null
+let ladder=null,ladderArm=true // ladderArm: the touch stick has returned to centre, so the next push may step
 // Apron causeway state. Open when the water falls to -2.15 or below; closed again when it reaches CAUSEWAY_LOW (-1.8), the lowest deck point.
 let crossingOpen=false,retreatNoteUntil=0
 function ladderStart(i,mode){
@@ -361,7 +361,7 @@ function tideHUD(){
  if(s!==tideShown){tideShown=s;tideTxt.textContent=s}
  tideFill.style.height=(Math.max(0,Math.min(1,(waterY-TIDE_MIN)/(TIDE_MAX-TIDE_MIN)))*100).toFixed(1)+'%'
 }
-let last=performance.now()
+let last=performance.now(),actLabel=''
 function loop(now){
  const dt=Math.min(.1,(now-last)*.001);last=now
  // Tide: move the water surface and shoreline foam to the current tide height (game time from the page clock)
@@ -389,6 +389,10 @@ function loop(now){
  if(jumpQ&&!airborne&&!boat.on&&!ladder){vy=5.2;airborne=true}
  jumpQ=false
  let dx=vx*dt,dz=vz*dt
+ if(ladder){ // touch: one rung per stick push; the stick must return to centre before the next push
+ if(Math.abs(joyY)<.5)ladderArm=true
+ else if(ladderArm){ladderArm=false;ladderStep(joyY<0?1:-1)}
+ }
  if(ladder){dx=dz=0;vx=vz=0;airborne=false} // on the ladder: no walking, rungs only
  else if(boat.on)boatStep(f,r,dt);else for(let i=0;i<4;i++){move(x+dx/4,z);move(x,z+dz/4)}
  // Vertical step: gravity while airborne; land (snap to floor, vy=0) when the next step would reach the floor
@@ -411,11 +415,17 @@ function loop(now){
  a.rotation.y=now*.001;a.position.y=points[i][1]+sin(now*.002+i)*.048
  if(a.visible&&Math.hypot(a.position.x-x,a.position.y-y-1.63,a.position.z-z)<2.65&&(!(i===2||i===3)||x<-4))near=i
  })
+ // Action button: the E key label is hidden on touch (.kb); on the ladder the hint names the stick instead.
  const dh=near<0?dockHint():''
- $('#action').hidden=near<0&&!dh
- if(near>=0)$('#action').textContent='E　'+(found.size===7?'録音機を再生':notes[near][2])
- else if(dh)$('#action').textContent='E　'+dh
- else if(!boat.on&&t2NearBoard(x,z)){$('#action').hidden=false;$('#action').textContent='E　破れた出発案内板'}
+ let label=''
+ if(ladder)label='<span class="kb">W / S　段を移動</span><span class="tc">スティックで段を移動</span>'
+ else if(near>=0)label='<span class="kb">E　</span>'+(found.size===7?'録音機を再生':notes[near][2])
+ else if(dh)label='<span class="kb">E　</span>'+dh
+ else if(!boat.on&&t2NearBoard(x,z))label='<span class="kb">E　</span>破れた出発案内板'
+ if(label!==actLabel){actLabel=label;$('#action').innerHTML=label}
+ $('#action').hidden=!label
+ // Sail button (touch): shown when the moored boat can cross to the other dock.
+ $('#sail').hidden=!(boat.on&&!boat.auto&&DOCKS.some(d=>Math.hypot(boat.x-d.water[0],boat.z-d.water[1])<2.6))
  $('#name').textContent=locationName();guide()
  renderer.render(scene,camera);requestAnimationFrame(loop)
 }
