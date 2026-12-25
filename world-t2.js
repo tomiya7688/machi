@@ -104,14 +104,18 @@ function t2Card(c,w,h,yw,tilt,k){
  for(const i of [0,1,2,0,2,3,0,2,1,0,3,2]){t2Leaf.pos.push(...P[i]);t2Leaf.uv.push(...UV[i]);t2Leaf.nor.push(N.x,N.y,N.z);t2Leaf.col.push(k*.75,k*t2R(1,1.12),k*.85)}
 }
 // Half-ellipsoid mass resting on a surface at height h0.
-function t2Mass(u,h0,v,r,h){
+function t2Mass(u,h0,v,r,h,limb=false){
  const [X,Z]=t2W(u,v),n=Math.round(10+r*r*13)
+ if(!limb)plantReq.push({k:'mass',x:X,y:h0,z:Z,w:r*2,h,depth:.5})
  for(let i=0;i<n;i++){const a=t2Rnd()*6.283,d=Math.sqrt(t2Rnd()),f=t2Rnd(),s=t2R(.6,1)*(.5+r*.32)
   t2Card([X+Math.cos(a)*d*r,h0+s*.25+f*Math.sqrt(1-d*d*.8)*h,Z+Math.sin(a)*d*r],s,s*.85,t2Rnd()*6.283,t2R(-1.2,.3),1.5+.7*f)}
 }
+// Crown at a limb end of the T2 trees (points in the T2 frame).
+function t2Crown(e,r,limb){const at=p=>{const [X,Z]=t2W(p[0],p[2]);return [X,p[1],Z]},[x,y,z]=at(e);plantReq.push({k:'crown',x,y,z,r,limb:limb.map(at)})}
 // Curtain hanging from the edge (u0,v0)-(u1,v1) at height top, len(±35 %) deep: overlapping cards from the edge down.
 function t2Curtain(u0,v0,u1,v1,top,len){
  const L=Math.hypot(u1-u0,v1-v0),n=Math.max(1,Math.round(L/.55))
+ {const [ax,az]=t2W(u0,v0),[bx,bz]=t2W(u1,v1);plantReq.push({k:'curtain',x:ax,z:az,x1:bx,z1:bz,y:top,len})}
  for(let i=0;i<n;i++){
   const f=(i+.5)/n,[X,Z]=t2W(u0+(u1-u0)*f,v0+(v1-v0)*f),D=len*t2R(.65,1.35)
   for(let d=0;d<D;d+=.42){const s=t2R(.75,1.05)*(1-.4*d/D);t2Card([X+t2R(-.15,.15),top-d,Z+t2R(-.15,.15)],s,s*1.15,t2Rnd()*6.283,t2R(-.3,.3),2-d/D*.7)}
@@ -129,8 +133,8 @@ function t2Tree(u,v,h0,top,r){
  for(let i=0;i<5;i++){const a=r*(1-i*.13);t2Box(u-a,u+a,v-a,v+a,h0+(top-h0)*i/5,h0+(top-h0)*(i+1)/5,0x302b26)}
  t2Solid(u-r,u+r,v-r,v+r,h0,top)
  for(let i=0;i<6;i++){const a=i*1.05+t2R(0,.4),L=t2R(1.6,3),h=top-t2R(.3,2.4),e=[u+Math.cos(a)*L,h+t2R(.3,1.2),v+Math.sin(a)*L]
-  t2Bar([u,h-.8,v],e,.12,0x302b26);t2Mass(e[0],e[1]-.4,e[2],t2R(1,1.7),t2R(1,1.5))}
- t2Mass(u,top-.5,v,2,2)
+  t2Bar([u,h-.8,v],e,.12,0x302b26);const cr=t2R(1,1.7);t2Mass(e[0],e[1]-.4,e[2],cr,t2R(1,1.5),true);t2Crown(e,cr,[[u,h0,v],[u,h-.8,v],e])}
+ t2Mass(u,top-.5,v,2,2,true);t2Crown([u,top,v],1.8,[[u,h0,v],[u,top,v]])
  for(let i=0;i<7;i++){const a=i*.9;t2Bar([u,h0+.35,v],[u+Math.cos(a)*1.5,h0+.01,v+Math.sin(a)*1.5],.13,0x2b2723)} // roots
 }
 const T2_STONE=0x525956,T2_FLOOR=0x4a514e,T2_WOOD=0x574736,T2_DARK=0x2c3332
@@ -309,7 +313,6 @@ const T2_STATS={}
   const m=new T.Mesh(g,mat);m.castShadow=cast;m.receiveShadow=true;scene.add(m);cullBy(m);T2_STATS[name]=g.attributes.position.count/3
  }
  add([['position',t2P,3],['color',t2C,3]],new T.MeshStandardMaterial({vertexColors:true,roughness:.92,metalness:.04,side:T.DoubleSide}),'structure')
- add([['position',t2Leaf.pos,3],['normal',t2Leaf.nor,3],['uv',t2Leaf.uv,2],['color',t2Leaf.col,3]],bdLeafMat,'leaves')
  add([['position',t2Grass.pos,3],['uv',t2Grass.uv,2]],grass,'grass',false)
  console.info('t2: triangles',JSON.stringify(T2_STATS))
 }

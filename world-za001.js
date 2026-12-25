@@ -163,11 +163,12 @@ function zgMesh(geo,mat,shadow=true){ const m=new T.Mesh(geo,mat);m.castShadow=s
 function zgCard(c,w,h,tilt,mat=zgLeaf){
  const g=new T.PlaneGeometry(w,h)
  g.applyQuaternion(new T.Quaternion().setFromEuler(new T.Euler(tilt,zgR(0,6.283),zgR(-.5,.5),'YXZ')))
- g.translate(c[0],c[1],c[2]);zgMesh(g,mat)
+ g.translate(c[0],c[1],c[2]);if(mat!==zgLeaf)zgMesh(g,mat) // leaves are grown by world-growth.js; the draws are kept
 }
 // A plant mass: a thick half-ellipsoid of cards (radius r, height h), its base at y.
-function zgMass(x,y,z,r,h,mat=zgLeaf){
+function zgMass(x,y,z,r,h,mat=zgLeaf,limb=false){
  ZG_STATS.masses++
+ if(!limb)plantReq.push({k:'mass',x,y,z,w:r*2,h,depth:.3})
  const n=Math.round(10+r*r*14)
  for(let i=0;i<n;i++){
   const a=zgPRNG()*6.283,d=Math.sqrt(zgPRNG()),top=Math.sqrt(1-d*d*.8),f=zgPRNG(),s=zgR(.6,1)*(.55+r*.35)
@@ -193,9 +194,10 @@ function zgTree(x,z,h){
   const dir=tip.clone().sub(new V(...b)),len=dir.length()
   const br=new T.CylinderGeometry(h*.006,h*.016,len,6);br.translate(0,len/2,0)
   br.applyQuaternion(new T.Quaternion().setFromUnitVectors(up,dir.normalize()));br.translate(...b);zgMesh(br,zgBark)
-  zgMass(tip.x,tip.y-h*.12,tip.z,h*zgR(.15,.22),h*.2)
+ const cr=h*zgR(.15,.22)
+  zgMass(tip.x,tip.y-h*.12,tip.z,cr,h*.2,zgLeaf,true);plantReq.push({k:'crown',x:tip.x,y:tip.y,z:tip.z,r:cr*1.3,limb:[[x,0,z],b,tip.toArray()]})
  }
- zgMass(x,h*.55,z,h*.2,h*.25)
+ zgMass(x,h*.55,z,h*.2,h*.25,zgLeaf,true);plantReq.push({k:'crown',x,y:h*.55,z,r:h*.2,limb:[[x,0,z],[x,h*.5,z]]})
 }
 
 // Cracks: a random walk from a start point, with side branches. Each run is kept in zgCracks for plant roots.
@@ -404,6 +406,7 @@ const ZG_LIGHT=[58,470]
     const cx=px+(cen[0]-px)/dl*.3,cz=pz+(cen[1]-pz)/dl*.3
     if(zaOnFlight(cx,cz,1.5))continue
     zgCard([cx,L-1.2,cz],1.3,2.3,zgR(-.1,.1))
+    plantReq.push({k:'curtain',x:px-(bx-ax)/E*.6,z:pz-(bz-az)/E*.6,x1:px+(bx-ax)/E*.6,z1:pz+(bz-az)/E*.6,y:L-.05,len:2})
    }
   }
  }

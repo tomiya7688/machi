@@ -54,30 +54,35 @@ function plantClear(x,y,z,s,h){
   const dx=Math.max(o.x0-x,0,x-o.x1), dy=Math.max(o.y0-cy,0,cy-o.y1), dz=Math.max(o.z0-z,0,z-o.z1)
   return dx*dx+dy*dy+dz*dz<r*r })
 }
-// Each canopy mass is the n crossed cards (as before) plus a shell of cards tangent to a sphere, so the mass has depth
-// and does not read as one flat sheet from the camera. The shell uses fixed golden-angle directions, not rand(), so the
-// shared rand() sequence is unchanged.
-const shellDirs=6
-function foliage(x,y,z,s,h=s,hang=false,n=3){
+// Plants are not drawn here: each call queues a request, and world-growth.js grows it from the surface it is fixed to.
+const plantReq=[]
+// No plant here: the train and its doors, the platform screen doors, the track beds and the quay ladders (boxes, estimates).
+function plantKeepout(x,y,z){
+ if(y<3.05&&x>-7.35&&x<-3.35&&z>-81&&z<.3)return true
+ if(y<3.6&&z<1.5&&y>-2&&onTrack(x))return true
+ if(y<2.8&&z<0&&[-3.84,3.84,9.17].some(X=>Math.abs(x-X)<.75)&&[3,15,27,39,51].some(j=>Math.abs(z+.25+1.5*j)<1.3))return true
+ return typeof LADDERS!=='undefined'&&y<2.6&&LADDERS.some(L=>Math.abs(z-L.z)<1.3&&(Math.abs(x-L.cx)<1.3||Math.abs(x-L.land[0])<1))
+}
+// The draws of the earlier crossed cards are kept, so the shared rand() sequence is unchanged.
+function foliage(x,y,z,s,h=s,hang=false,n=3,quiet=false){
  if(!plantClear(x,y,z,s,h))return
- const m=plantMat(y,h,hang)
- for(let i=0;i<n;i++)piece(2,x,y,z,s,h,1,0xffffff,m,new T.Quaternion().setFromEuler(new T.Euler(rand()*.9-.45,i*pi/n+rand()*.6,hang?pi:0,'YXZ')))
- if(hang||m===grass)return
- const phase=((x*37.1+z*91.7)%(2*pi)+2*pi)%(2*pi), r=Math.min(s,h)*.3
- for(let k=0;k<shellDirs;k++){
- const zc=1-2*(k+.5)/shellDirs, rad=Math.sqrt(1-zc*zc), a=k*2.399963+phase
- const dir=new V(rad*cos(a),zc,rad*sin(a))
- piece(2,x+dir.x*r,y+dir.y*r,z+dir.z*r,s*.72,h*.6,1,0xffffff,m,new T.Quaternion().setFromUnitVectors(new V(0,0,1),dir))
- }
+ for(let i=0;i<n;i++){rand();rand()}
+ if(quiet)return
+ if(hang)plantReq.push({k:'hang',x,y:y+h/2,z,w:s,len:h})
+ else plantReq.push({k:'mass',x,y,z,w:s,h:h/2})
 }
 function tree(x,y,z,h){
  box(x,y+.65,z,h*.073,1.3,h*.073,0x574633,true)
  let a=x+.45,b=z+.22
  beam(x,y,z,a,y+h*.68,b,h*.088,0x514334)
+ plantReq.push({k:'base',x,y,z,r:h*.09})
  for(let i=0;i<11;i++){
  let X=a+sin(i*4)*h*.33,Z=b+cos(i*4)*h*.32,Y=y+h*(.56+rand()*.46)
- beam(a,y+h*.51,b,X,Y,Z,h*.028,0x594736)
- foliage(X,Y,Z,h*.62,h*.43,false,4)
+ // The branch starts on the trunk line, at .51 of the height.
+ const u=.51/.68,p=[x+(a-x)*u,y+h*.51,z+(b-z)*u]
+ beam(...p,X,Y,Z,h*.028,0x594736)
+ foliage(X,Y,Z,h*.62,h*.43,false,4,true)
+ plantReq.push({k:'crown',x:X,y:Y,z:Z,r:h*.21,limb:[[x,y,z],p,[X,Y,Z]]})
  beam(x,y+.58,z,x+sin(i)*1.2,y,z+cos(i)*1.2,.14,0x524132)
  }
 }
