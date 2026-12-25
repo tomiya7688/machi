@@ -186,7 +186,9 @@ function boatBlocked(X,Z){
 // Island ground (world-island.js, top ISLAND_GROUND_Y) is a solid for the boat: it can cross only when the keel (waterY - BOAT_DRAFT) clears the ground top.
 function floatsOn(X,Z){ return !islandGroundAt(X,Z)||waterY>=ISLAND_GROUND_Y+BOAT_DRAFT }
 // On foot, the exposed island ground (top ISLAND_GROUND_Y) is walkable while the tide is below it. floor() stays unchanged, because boat physics reads undefined as water.
-function islandWalkable(X,Z){ return waterY<ISLAND_GROUND_Y&&islandGroundAt(X,Z) }
+// Cells the walker must not stand on at island ground height: the track bed (raised, top y 0) and the apron/causeway strip (floor() when open, boatBlocked zones).
+function boatOnlyZone(X,Z){ return X>3.8&&X<9.2&&Z>-77&&Z<1||X>-170&&X<-98.5&&Z>-42&&Z<20 }
+function islandWalkable(X,Z){ return waterY<ISLAND_GROUND_Y&&floor(X,Z)===undefined&&!boatOnlyZone(X,Z)&&islandGroundAt(X,Z) }
 function walkFloor(X,Z){ const g=floor(X,Z); return g!==undefined?g:islandWalkable(X,Z)?ISLAND_GROUND_Y:undefined }
 // Step out of a grounded boat onto the exposed ground beside it (1.5-4 m, clear of walls). Returns false if no such spot exists.
 function stepOutGrounded(){
@@ -255,7 +257,7 @@ function ladderStep(dir){ // dir +1 = up (W), -1 = down (S)
 function boatKey(){
  if(boat.auto||ladder)return true
  if(boat.on&&stepOutGrounded())return true
- if(!boat.on&&boat.grounded&&Math.hypot(x-boat.x,z-boat.z)<2.4){boat.on=true;x=boat.x;z=boat.z;y=ISLAND_GROUND_Y;airborne=false;vx=vz=0;return true}
+ if(!boat.on&&boat.grounded&&Math.hypot(x-boat.x,z-boat.z)<2.4){boat.on=true;boat.grounded=false;x=boat.x;z=boat.z;y=ISLAND_GROUND_Y;airborne=false;vx=vz=0;return true}
  if(!boat.on){
   for(let i=0;i<DOCKS.length;i++){const d=DOCKS[i]; if(Math.hypot(x-d.land[0],z-d.land[1])<2.4&&floor(x,z)===0){ ladderStart(i,'board');return true }}
   // ZA001 pier: a step aboard, only while the deck is level with the stage (zaDeckOK)
@@ -459,7 +461,7 @@ function loop(now){
  }
  tideHUD()
  // Tide over the exposed ground while on foot: the player is put back in the boat, which floats again from waterY -1.6 (boatNudge).
- if(!boat.on&&!ladder&&waterY>=ISLAND_GROUND_Y&&floor(x,z)===undefined&&islandGroundAt(x,z)){boat.on=true;x=boat.x;z=boat.z;y=waterY+.4;airborne=false;vx=vz=0;floodNoteUntil=performance.now()+6000}
+ if(!boat.on&&!ladder&&waterY>=ISLAND_GROUND_Y&&floor(x,z)===undefined&&islandGroundAt(x,z)){boat.on=true;boat.grounded=false;x=boat.x;z=boat.z;y=waterY+.4;airborne=false;vx=vz=0;floodNoteUntil=performance.now()+6000}
  if(modal.open){clear();jumpQ=false;vx=vz=0;if(document.pointerLockElement)document.exitPointerLock();requestAnimationFrame(loop);return}
  const key=k=>Number(keys.has(k))
  yaw+=(key('ArrowLeft')-key('ArrowRight'))*dt*1.9
