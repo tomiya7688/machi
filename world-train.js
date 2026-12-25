@@ -146,7 +146,8 @@ for(let car=0;car<4;car++){
  for(let j=-9;j<=9;j++){
  // Car 2 (index 1) west dock door: bays j -9 and -8 are left open, so the opening is visible from outside (dock 0 land point at z -40).
  if(car===1&&s===-1&&(j===-9||j===-8))continue
- if(j===-5||j===5){trDoor(x,s,z+j,1);continue}
+ // The car 3 far door (z -75.8) lies past the quay edge at z -75 (world-quay.js), so it has no floor and stays a window bay.
+ if((j===-5||j===5)&&z+j>-75){trDoor(x,s,z+j,1);continue}
  tb(x,.37,z+j,.13,.74,1.01,trWall,true) // skirt up to the sill (solid)
  tb(x-s*.02,.752,z+j,.19,.036,1.01,trFrame) // brass sill
  tb(x-s*.07,.4,z+j,.012,.03,1.0,trFrame) // brass rail on the panelling
