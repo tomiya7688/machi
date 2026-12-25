@@ -835,8 +835,8 @@ function islandNoise(x,z){
 }
 const ISLAND_PAVE_SEGS=[[ISLAND_RUNWAY,ISLAND_RUNWAY_W/2],...ISLAND_TAXIWAYS.map(L=>[L,ISLAND_TAXIWAY_W/2])]
  .flatMap(([L,w])=>L.slice(1).map((b,i)=>({L:[L[i],b],w})))
-// Builds one tile of a layer: returns the meshes (possibly none).
-function islandGrowTile(layer,kx,kz){
+// Builds one tile of a layer: a generator that yields while it works and returns the meshes (possibly none).
+function* islandGrowTile(layer,kx,kz){
  const S=layer.S,x0=kx*S,z0=kz*S,cx=x0+S/2,cz=z0+S/2,half=S*.71
  const segs=ISLAND_PAVE_SEGS.filter(s=>islandPolyDist(s.L,cx,cz)<half+s.w+ISLAND_GROW_D)
  if(!segs.length)return []
@@ -849,11 +849,13 @@ function islandGrowTile(layer,kx,kz){
  const lists={tuft:[],bush:[],tree:[]}
  const edge=(x,z)=>{let d=Infinity;for(const s of segs)d=Math.min(d,islandPolyDist(s.L,x,z)-s.w);return d}
  // Jittered grid of spacing step; f(x,z,distance from pavement) adds the plant.
- const grid=(step,f)=>{
+ // A generator: it yields after each grid point, so the tile can be built in slices (see islandGrow). The rnd calls keep their order, so the result does not depend on the slicing.
+ const grid=function*(step,f){
   const n=Math.round(S/step),k=S/n
   for(let i=0;i<n;i++)for(let j=0;j<n;j++){
    const x=x0+(i+rnd())*k,z=z0+(j+rnd())*k,d=edge(x,z)
    if(d<ISLAND_GROW_D)f(x,z,d)
+   yield
   }
  }
  const add=(kind,x,z,d,m,sx,sy,cols,dim)=>{
@@ -861,7 +863,7 @@ function islandGrowTile(layer,kx,kz){
   const y=ISLAND_GROUND_Y+(d<=0?ISLAND_SURFACE_LIFT:0)-.03
   lists[kind].push({m:islandXf(x,y,z,rnd()*6.283,sx,sy,sx,(rnd()-.5)*.14,(rnd()-.5)*.14),c:cols[Math.floor(rnd()*cols.length)].clone().multiplyScalar(dim*(.8+.4*rnd()))})
  }
- layer.grow(rnd,grid,add)
+ yield* layer.grow(rnd,grid,add)
  return Object.entries(lists).filter(([,l])=>l.length).map(([kind,l])=>{
   const m=new T.InstancedMesh(ISLAND_PLANT_GEO[kind],islandLeafMat,l.length)
   l.forEach((p,i)=>{m.setMatrixAt(i,p.m);m.setColorAt(i,p.c)})
@@ -871,8 +873,8 @@ function islandGrowTile(layer,kx,kz){
 }
 // Grass height follows one noise field (swathes) and bare pavement another, so growth comes in masses and not evenly scattered.
 const ISLAND_LAYERS=[
- {S:32,R:48,grow(rnd,grid,add){
-  grid(.98,(x,z,d)=>{
+ {S:32,R:48,*grow(rnd,grid,add){
+  yield* grid(.98,(x,z,d)=>{
    const tall=islandNoise(x/15,z/15),open=islandNoise(x/9+31,z/9),paved=d<=0
    if(paved&&open<.42&&rnd()>.07)return
    let h=.3+1.7*Math.max(0,tall-.25)+.3*rnd()
@@ -881,19 +883,19 @@ const ISLAND_LAYERS=[
    add('tuft',x,z,d,w*1.15,w,h,ISLAND_GRASS_COLS,.75+.45*islandNoise(x/6,z/6+7))
   })
  }},
- {S:80,R:112,grow(rnd,grid,add){
-  grid(3.3,(x,z,d)=>{
+ {S:80,R:112,*grow(rnd,grid,add){
+  yield* grid(3.3,(x,z,d)=>{
    const tall=islandNoise(x/15,z/15),w=1.3+.8*rnd()
    if(d<=0&&islandNoise(x/9+31,z/9)<.5)return
    add('tuft',x,z,d,w*1.15,w,(d<=0?.35:.5)+1.2*tall*tall,ISLAND_GRASS_COLS,.85)
   })
-  grid(3.4,(x,z,d)=>{
+  yield* grid(3.4,(x,z,d)=>{
    const n=islandNoise(x/13+9,z/13+4),woods=islandNoise(x/34+3,z/34+8)
    if(rnd()>(n>.55||woods>.56?.7:.04)*(d<=0?.45:1))return
    const s=.6+.8*rnd()+Math.max(0,n-.5)*1.6
    add('bush',x,z,d,Math.min(3,s*1.1),s*1.15,s*(.65+.4*rnd()),ISLAND_LEAF_COLS,1)
   })
-  grid(5,(x,z,d)=>{
+  yield* grid(5,(x,z,d)=>{
    const woods=islandNoise(x/34+3,z/34+8)
    if(rnd()>(woods>.56?.75:woods>.46?.15:.015)*(d<=0?.35:1))return
    const h=4.4+4.5*rnd()*Math.min(1,Math.max(.25,(woods-.4)*4))
@@ -901,22 +903,42 @@ const ISLAND_LAYERS=[
   })
  }}
 ]
-for(const l of ISLAND_LAYERS)l.tiles=new Map()
-// Shows the tiles within each layer's radius of (px,pz), building missing ones and dropping the ones left far behind.
+for(const l of ISLAND_LAYERS)l.tiles=new Map(),l.pending=new Map()
+const ISLAND_GROW_BUDGET=4 // ms per frame spent building tiles; a tile that does not finish is resumed next frame
+const islandTileDist=(l,kx,kz,px,pz)=>Math.hypot(Math.max(kx*l.S-px,0,px-kx*l.S-l.S),Math.max(kz*l.S-pz,0,pz-kz*l.S-l.S))
+// Shows the tiles within each layer's radius of (px,pz). Missing tiles are built nearest first, in slices that fit the frame budget;
+// a tile is only shown once it is complete, and tiles start building at the layer radius, well before the camera reaches them.
 function islandGrow(px,pz){
+ const end=performance.now()+ISLAND_GROW_BUDGET,jobs=[]
  for(const l of ISLAND_LAYERS){
-  const S=l.S,dist=(kx,kz)=>Math.hypot(Math.max(kx*S-px,0,px-kx*S-S),Math.max(kz*S-pz,0,pz-kz*S-S))
+  const S=l.S
   for(let kx=Math.floor((px-l.R)/S);kx<=Math.floor((px+l.R)/S);kx++)for(let kz=Math.floor((pz-l.R)/S);kz<=Math.floor((pz+l.R)/S);kz++){
    const k=kx+','+kz
-   if(dist(kx,kz)>l.R||l.tiles.has(k))continue
-   const meshes=islandGrowTile(l,kx,kz)
-   for(const m of meshes)ISLAND_VEG.add(m)
-   l.tiles.set(k,{kx,kz,meshes})
+   if(islandTileDist(l,kx,kz,px,pz)>l.R||l.tiles.has(k)||l.pending.has(k))continue
+   l.pending.set(k,{kx,kz,gen:islandGrowTile(l,kx,kz)})
   }
+  for(const [k,p] of l.pending){
+   const d=islandTileDist(l,p.kx,p.kz,px,pz)
+   if(d>l.R+S)l.pending.delete(k) // left behind before it finished
+   else jobs.push({l,k,p,d})
+  }
+ }
+ jobs.sort((a,b)=>a.d-b.d)
+ for(const j of jobs){
+  if(performance.now()>=end)break
+  let r={done:false}
+  while(!r.done&&performance.now()<end)r=j.p.gen.next()
+  if(r.done){
+   j.l.pending.delete(j.k)
+   for(const m of r.value)ISLAND_VEG.add(m)
+   j.l.tiles.set(j.k,{kx:j.p.kx,kz:j.p.kz,meshes:r.value})
+  }
+ }
+ for(const l of ISLAND_LAYERS){
   for(const [k,t] of l.tiles){
-   const d=dist(t.kx,t.kz)
+   const d=islandTileDist(l,t.kx,t.kz,px,pz)
    for(const m of t.meshes)m.visible=d<=l.R
-   if(d>l.R+S){for(const m of t.meshes){ISLAND_VEG.remove(m);m.dispose()}l.tiles.delete(k)}
+   if(d>l.R+l.S){for(const m of t.meshes){ISLAND_VEG.remove(m);m.dispose()}l.tiles.delete(k)}
   }
  }
 }
@@ -937,3 +959,6 @@ function buildIsland(){
  return {groundTris,basinEdges,wallQuads,runwayTris:runwayPos.length/9,taxiTris:taxiPos.length/9,decay}
 }
 const ISLAND_STATS=buildIsland()
+// Compile the shaders now, for the static island and for the vegetation (one probe per plant kind, with instance colours as the tiles use), so the first walk onto new ground does not stall.
+{const probe=new T.Group();for(const kind in ISLAND_PLANT_GEO){const m=new T.InstancedMesh(ISLAND_PLANT_GEO[kind],islandLeafMat,1);m.setColorAt(0,new T.Color(0xffffff));probe.add(m)}
+ scene.add(probe);renderer.compile(scene,camera);scene.remove(probe)}

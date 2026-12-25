@@ -284,6 +284,28 @@ function boatUpdate(now){
  const parallel=!boat.auto&&nearDock(boat.x,boat.z)
  if(boat.on||parallel)boat.mesh.rotation.set(boat.on?sin(now*.0013)*.02:0,parallel?Math.PI/2:boat.auto&&boat.heading!=null?boat.heading:yaw+Math.PI/2,0,'YXZ')
 }
+// Wall grid: walls are bucketed into WALL_CELL m cells by their XZ box, so a test only reads the walls in the point's cell.
+// The walls array is only pushed to (never edited in place), so walls added later are indexed on the next query.
+const WALL_CELL=4,wallCells=new Map(),wallIndexed={n:0}
+const wallKey=(cx,cz)=>(cx+32768)*65536+(cz+32768)
+function wallIndex(){
+ if(walls.length<wallIndexed.n){wallCells.clear();wallIndexed.n=0}
+ for(let i=wallIndexed.n;i<walls.length;i++){
+  const w=walls[i],[a,b,c,d]=w
+  for(let cx=Math.floor(a/WALL_CELL);cx<=Math.floor(b/WALL_CELL);cx++)for(let cz=Math.floor(c/WALL_CELL);cz<=Math.floor(d/WALL_CELL);cz++){
+   const k=wallKey(cx,cz),cell=wallCells.get(k)
+   if(cell)cell.push(w);else wallCells.set(k,[w])
+  }
+ }
+ wallIndexed.n=walls.length
+}
+// True when a walker standing at height Y (feet) at X,Z is blocked by a wall.
+function wallBlocked(X,Y,Z){
+ wallIndex()
+ const cell=wallCells.get(wallKey(Math.floor(X/WALL_CELL),Math.floor(Z/WALL_CELL)))
+ if(cell)for(const [a,b,c,d,lo,hi] of cell)if(X>a&&X<b&&Z>c&&Z<d&&Y+1.68>lo&&Y+.15<hi)return true
+ return false
+}
 function move(X,Z){
  let doorNear=1e9
  for(let c=0;c<4;c++)for(const d of [-5,5])doorNear=Math.min(doorNear,Math.abs(Z-(-12-c*19.6+d)))
@@ -294,7 +316,7 @@ function move(X,Z){
  if(Y===undefined||(!airborne&&Math.abs(Y-y)>.25))return
  // Terminal 2: no jumping off an edge to a lower level, and no wading down the water stair past knee depth (going up is always allowed).
  if(t2Inside(x,z)){const g=floor(x,z);if(g!==undefined&&(airborne&&g-Y>.25||Y<g&&Y<waterY-.45))return}
- for(const [a,b,c,d,lo,hi] of walls)if(X>a&&X<b&&Z>c&&Z<d&&Y+1.68>lo&&Y+.15<hi)return
+ if(wallBlocked(X,Y,Z))return
  x=X;z=Z;if(!airborne)y=Y
 }
 function locationName(){
