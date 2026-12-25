@@ -185,6 +185,13 @@ function floatsOn(X,Z){ return !islandGroundAt(X,Z)||waterY>=ISLAND_GROUND_Y+BOA
 // and, further south, for Terminal 2 (world-t2.js).
 function boatClear(X,Z){ return X>-440&&X<340&&(Math.abs(Z)<330||X>-20&&X<120&&Z>=330&&Z<560||X>-60&&X<200&&Z>=330&&Z<1180)&&floor(X,Z)===undefined&&floatsOn(X,Z)&&!walls.some(([a,b,c,d,lo,hi])=>X>a&&X<b&&Z>c&&Z<d&&lo<waterY+1.2&&hi>waterY) }
 function onWater(X,Z){ return boatClear(X,Z)&&!boatBlocked(X,Z) }
+// Train cars (world-train.js): four cars on the dock strip, centre z -12 - 19.6*car, aisle x -5.6 ±1.35, end walls at ±9.7 from the centre.
+// Dock land point 0 (-6.4, -40) lies inside car 1. Inside a car the HUD shows the train, and the boat prompt appears only within 2.4 m of that land point (the west door opening in world-train.js).
+function inTrain(X,Z){
+ if(!(X>-6.95&&X<-4.25))return false
+ for(let c=0;c<4;c++)if(Math.abs(Z-(-12-c*19.6))<9.8)return true
+ return false
+}
 function dockHint(){
  if(!boat.on){ for(const d of DOCKS) if(Math.hypot(x-d.land[0],z-d.land[1])<2.4&&floor(x,z)===0)return '乗る'
   if(zaAtPier(x,z)&&zaBoatAtPier()&&zaDeckOK()||t2AtWaterStair(x,z)&&t2BoatInPool())return '乗る' }
@@ -348,6 +355,8 @@ if(x<-71&&x>=-89&&y>9&&Math.abs(z-28)>5)return z<28?'レンガ通り':'ちょう
  if(z>60)return '空港島'
  if(z>14)return 'アクセスプラザ'
  if(z>8)return '改札口'
+ // Train cars stand on the dock strip (inTrain). Checked first, so the car is never labelled as the dock.
+ if(y<2.5&&inTrain(x,z))return 'ミュースカイ車内'
  // Open dock strip (floor(): x -7..-3.85, z -75..-3). The train body stands on this strip at the same height, so it is not labelled as inside the car.
  if(z<-3&&z>-75&&x>-7&&x<=-3.85)return '船着き'
  return x>9&&z<0?'３番線ホーム':'中部国際空港駅'

@@ -14,6 +14,8 @@ for(let car=0;car<4;car++){
  const x=-5.6+side*1.28
  for(let j=-9;j<=9;j++){
  if(j===-5||j===5)continue
+ // Car 1 west door at the dock 0 land point (z -40 = z_c - 8.4): the frames and glass of bays j -9 and -8 are left out, so the opening is visible from outside.
+ if(car===1&&side===-1&&(j===-9||j===-8))continue
  box(x,.39,z+j,.13,.78,1.01,white,true)
  box(x,.755,z+j,.15,.05,1.01,0x162833)
  box(x,2.37,z+j,.13,.55,1.01,white)
