@@ -200,7 +200,9 @@ function footing(P,x,y,z,r){
 // Small weed: blades that start at the soil.
 // Walking lines and tactile strips (window.__guideRects, low on the floor): low plants keep clear of them.
 const guided=(x,y,z,m)=>y<1&&(window.__guideRects||[]).some(r=>x>r[0]-m&&x<r[1]+m&&z>r[2]-m&&z<r[3]+m)
+const cleared=(x,y,z,m=0)=>(window.growthClear||[]).some(c=>c[4]===y&&x>c[0]-m&&x<c[1]+m&&z>c[2]-m&&z<c[3]+m)
 function tuft(x,y,z,s){
+ if(cleared(x,y,z))return
  if(!open(x,y+.1,z)||onBed(x,z,y)||!drawn(x,y,z)||guided(x,y,z,.1))return
  const P=plant('tuft',new V(x,y,z));soil(x,y,z,s*.3)
  for(let i=0;i<3;i++){
@@ -212,6 +214,7 @@ function tuft(x,y,z,s){
 // Thicket: one crack with roots, many stems out of it, leaf masses along them down to knee height and at the tips.
 const shrubs=[]
 function shrub(x,y,z,h,w){
+ if(cleared(x,y,z,.8))return false
  if(!open(x,y+.12,z)||!open(x,y+h*.45,z)||onBed(x,z,y)||support(x,y+.02,z,.08)===undefined||!drawn(x,y,z)||guided(x,y,z,w+.25))return false
  if(shrubs.some(p=>Math.abs(p[1]-y)<.5&&Math.hypot(p[0]-x,p[2]-z)<(p[3]+w)*.3))return false
  shrubs.push([x,y,z,w])
@@ -237,6 +240,9 @@ function shrub(x,y,z,h,w){
 // Hanging vine: a cord from a fixed point straight down, dense with sprigs. `len` is its length; it ends above head height.
 function vine(x,y,z,len,size=.3){
  if(!touches(x,y,z,.09))return
+ // Over the checkpoints and shop floors (growthClear) nothing hangs into the walking height.
+ for(const c of window.growthClear||[])if(x>c[0]-.6&&x<c[1]+.6&&z>c[2]-.8&&z<c[3]+.6&&y>c[4]+.6&&y<c[4]+6)len=Math.min(len,y-c[4]-2.45)
+ if(len<.25)return
  const under=support(x,y-.45,z,12)
  if(under!==undefined)len=Math.min(len,y-under-(y-under>2.8?2.5:y-under>2.3?2.2:.05))
  if(len<.25)return

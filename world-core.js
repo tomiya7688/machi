@@ -78,7 +78,7 @@ const signBoxes=[] // [x,y,z,half x,half y,half z] of each sign and the space in
 function sign(x,y,z,w,h,text,sub,angle=0,bg='#103c58'){
  const c=Math.abs(cos(angle)),s=Math.abs(sin(angle));signBoxes.push([x,y,z,c*(w/2+.1)+s*.9,h/2+.12,s*(w/2+.1)+c*.9])
  const map=texture(1024,Math.round(1024*h/w),(c,W,H)=>{
- c.fillStyle=bg;c.fillRect(0,0,W,H);c.fillStyle='#65ced2';c.fillRect(0,H*.94,W,H*.06)
+ c.fillStyle=bg;c.fillRect(0,0,W,H);c.fillStyle='#a88c58';c.fillRect(0,H*.94,W,H*.06)
  c.textAlign='center';c.fillStyle='#fffde8';c.font='bold '+H*.44+'px sans-serif';c.fillText(text,512,H*.55,955)
  c.font=H*.21+'px sans-serif';c.fillText(sub,512,H*.84,950)
  // Weathering: rust-coloured stains and scratches over the faded paint.

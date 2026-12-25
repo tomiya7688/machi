@@ -123,6 +123,7 @@ function mat(x,y,z,r){
  if(!onFloor(x,z,y,.02)||onBed(x,z,y))return
  // Shrink so the mat stays on the floor it rests on.
  while(r>.08&&!onFloor(x,z,y,r))r*=.75
+ if(indoors(x,y,z))r*=.65
  const a=R()*6.283,rx=r*between(.7,1.5),rz=r*between(.55,1),h=y+.006+R()*.006
  const P=(u,v)=>[x+cos(a)*u*rx-sin(a)*v*rz,h,z+sin(a)*u*rx+cos(a)*v*rz]
  const i=Math.floor(R()*4),u0=(i%2)*.5,v0=Math.floor(i/2)*.5,U=[u0,v0],W=[u0+.5,v0],X=[u0+.5,v0+.5],Y=[u0,v0+.5]
@@ -142,13 +143,17 @@ function tuftGeometry(blades){
  g.setAttribute('normal',new T.Float32BufferAttribute(p.map((v,i)=>i%3===1?1:0),3))
  return g
 }
+// Indoors the growth is kept to composed clumps with floor to breathe between them (the draws are unchanged).
+const indoors=(x,y,z)=>(x>-99&&x<-37&&z>-9&&z<65&&y<9)||(x>-6.9&&x<-4.3&&z<-2.9&&z>-81)
+const keep=(x,z)=>{const v=sin(Math.floor(x*.9)*91.7+Math.floor(z*.9)*47.3)*43758.5453;return v-Math.floor(v)<.3}
 const tuftShapes=[tuftGeometry(22),tuftGeometry(30),tuftGeometry(16)],tufts=new Map()
 function tuft(x,y,z,s){
  if(onBed(x,z,y)||blocked(x,y,z,.05))return
  const k=Math.floor(R()*3),key=k+','+Math.floor(x/32)+','+Math.floor(z/32)
- if(!tufts.has(key))tufts.set(key,[])
+ const skip=indoors(x,y,z)&&!keep(x,z)
+ if(!skip&&!tufts.has(key))tufts.set(key,[])
  dummy.position.set(x,y-.004,z);dummy.rotation.set(0,R()*6.283,0);dummy.scale.set(s*between(.75,1.05),s*between(.7,1.2),s*between(.75,1.05));dummy.updateMatrix()
- tufts.get(key).push(dummy.matrix.clone())
+ if(!skip)tufts.get(key).push(dummy.matrix.clone())
 }
 // Cracks: moss creeps along them, and grass grows in clumps out of the gap.
 for(const list of crackSpots){

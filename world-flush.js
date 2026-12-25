@@ -1,3 +1,4 @@
+finishPass() // world-materials.js: indoor pieces get their stone, wood, brass and leather
 function plantFree(m,bb){
  const P=[bb.min,bb.max], e=m.elements; let mnx=1e9,mny=1e9,mnz=1e9,mxx=-1e9,mxy=-1e9,mxz=-1e9
  for(const X of [0,1])for(const Y of [0,1])for(const Z of [0,1]){

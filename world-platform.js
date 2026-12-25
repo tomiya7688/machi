@@ -34,7 +34,7 @@ for(let x of [-6,6,8]){
 }
 // Enclosed waiting areas and platform screen walls.
 const enamel=0xf7f8ef,frame=0x43535a,cobalt=0x125fb7
-const pane=new T.MeshStandardMaterial({color:0x8bc0cb,transparent:true,opacity:.13,depthWrite:false})
+const pane=new T.MeshStandardMaterial({color:0x7f9a98,roughness:.06,transparent:true,opacity:.15,depthWrite:false,envMap:MATS.env,envMapIntensity:1.2})
 for(let z=-77;z<12;z+=2){
  for(let x=-7;x<=15;x+=2){
  if(z<0&&(x===-5||x===5||x===7))continue

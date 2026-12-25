@@ -298,8 +298,8 @@ function shop3F(zc){
  lbox(-41.4,6.6,zc,.2,3.2,6,0x8d958e,true)          // back wall
  lbox(-43.5,6.6,zc-2.9,4,3.2,.2,0x9aa097,true)      // partitions
  lbox(-43.5,6.6,zc+2.9,4,3.2,.2,0x9aa097,true)
- lbox(-44.7,5.55,zc,.6,1.1,4.4,0x7a6650,true)       // counter, front side
- lbox(-44.7,6.13,zc,.74,.07,4.56,0xbdb6a0)
+ lbox(-44.7,5.55,zc+1.35,.6,1.1,2.2,0x7a6650,true)  // counter, front side; the rest of the front is the way in
+ lbox(-44.7,6.13,zc+1.35,.74,.07,2.36,0xbdb6a0)
  fitOut({cx:-45.45,cz:zc,nx:-1,nz:0,w:5.8,d:4,y:5},i,0x9d9886)
  for(const d of [-2.9,2.9])lbox(-45.45,6.65,zc+d,.22,3.3,.22,0x59676a)
  quadSign(uv,-45.62,8.35,zc,5,.78,-1,0,i===3?.3:0); lbox(-45.52,8.35,zc,.1,.9,5.15,0x1f282a,false,i===3?quat(-.12,0,0):null)
