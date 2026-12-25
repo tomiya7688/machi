@@ -197,8 +197,8 @@ const vineMap=texture(512,512,c=>{
   const x=(i+R())*512/74,end=between(.3,1)*504,phase=R()*6
   for(let y=0;y<end;y+=6){
    const t=y/end,px=x+sin(y*.025+phase)*9
-   c.fillStyle='#2c3320';c.fillRect(px,y,2,7)
-   for(let j=0;j<2;j++)leaf(px+between(-11,11)*(1.15-t*.6),y+between(-4,4),between(4,11)*(1.1-t*.45),cols[Math.floor(R()*6)])
+   c.fillStyle='#2c3320';c.fillRect(px-1,y,4,7)
+   for(let j=0;j<2;j++)leaf(px+between(-14,14)*(1.15-t*.6),y+between(-4,4),between(6,14)*(1.1-t*.45),cols[Math.floor(R()*6)])
   }
  }
  for(let i=0;i<900;i++)leaf(R()*512,between(4,70)*R()+6,between(7,15),cols[Math.floor(R()*5)])
@@ -217,7 +217,8 @@ function lowest(x,z,y){
 vineRuns.forEach(([ax,az,bx,bz,y,drop,gap],run)=>{
  const len=Math.hypot(bx-ax,bz-az);if(len<.5)return
  const ux=(bx-ax)/len,uz=(bz-az)/len,n=Math.ceil(len/.3)
- for(const [layer,off,scale] of [[0,0,1],[1,.17,.62],[2,-.15,.42]]){
+ // Layers 3 and 4 widen each run into a band; they are after the others, so the drip draws (layer 0 only) keep their order.
+  for(const [layer,off,scale] of [[0,0,1],[1,.17,.62],[2,-.15,.42],[3,.36,.7],[4,-.34,.56]]){
   let prev=null
   for(let i=0;i<=n;i++){
    const s=len*i/n,q=s+run*17.3
@@ -242,12 +243,74 @@ vineRuns.forEach(([ax,az,bx,bz,y,drop,gap],run)=>{
 })
 moss.build(new T.MeshStandardMaterial({map:mossMap,color:0xb4bba0,roughness:1,transparent:true,alphaTest:.06,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2}),false,true)
 // Up-normals on purpose: the curtains take the flat-top light, which keeps them muted and even against the grey mist (same as moss).
-vines.build(new T.MeshStandardMaterial({map:vineMap,color:0xc4cbb6,roughness:.9,alphaTest:.4,side:T.DoubleSide}),true,true)
+vines.build(new T.MeshStandardMaterial({map:vineMap,color:0x8e9880,roughness:.9,alphaTest:.4,side:T.DoubleSide}),true,true)
 const tuftMat=new T.MeshStandardMaterial({vertexColors:true,color:0xc8cdb8,roughness:.9,side:T.DoubleSide})
 for(const [key,list] of tufts){
  const mesh=new T.InstancedMesh(tuftShapes[+key.split(',')[0]],tuftMat,list.length)
  list.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.receiveShadow=true;scene.add(mesh);cullBy(mesh)
 }
+// --- Thick masses: dome clumps, instanced by 32 m chunk, for floor thickets and roof-edge canopies.
+// Own PRNG (R2), so the crack, moss and curtain draws above are unchanged. Each shape is a dome with a ragged rim, dark muted greens (estimates).
+const R2=(()=>{let s=5531;return()=>{s=(Math.imul(1103515245,s)+12345)>>>0;return s/4294967296}})()
+const b2=(a,b)=>a+R2()*(b-a)
+const massBase=[0x26321f,0x2f3d26,0x354529].map(h=>new T.Color(h)),massTop=new T.Color(0x4a5833)
+function domeGeometry(){
+ const rings=4,seg=9,P=[],p=[],c=[]
+ for(let i=0;i<=rings;i++){
+  const phi=i/rings*pi/2,rr=Math.cos(phi),yy=Math.sin(phi)*.85,row=[]
+  for(let j=0;j<seg;j++){
+   const a=j/seg*2*pi,k=rr*b2(.82,1.12)
+   row.push({v:[cos(a)*k,yy,sin(a)*k],c:massBase[j%3].clone().lerp(massTop,Math.min(1,i/rings*.7))})
+  }
+  P.push(row)
+ }
+ const tri=(a,b,d)=>{for(const q of [a,b,d]){p.push(...q.v);c.push(q.c.r,q.c.g,q.c.b)}}
+ for(let i=0;i<rings;i++)for(let j=0;j<seg;j++){
+  const a=P[i][j],b=P[i][(j+1)%seg],d=P[i+1][j],e=P[i+1][(j+1)%seg]
+  tri(a,d,b);tri(b,d,e)
+ }
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(c,3))
+ g.computeVertexNormals()
+ return g
+}
+const massShapes=[domeGeometry(),domeGeometry(),domeGeometry()],massMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.95,color:0x6d7860,side:T.DoubleSide})
+const massBatches=new Map()
+// One clump: shape k, radius s, height hgt, sitting on (x,y,z). The base sinks slightly so the rim meets the surface.
+function mass(k,x,y,z,s,hgt,tilt=0){
+ const key=k+','+Math.floor(x/32)+','+Math.floor(z/32)
+ if(!massBatches.has(key))massBatches.set(key,[])
+ dummy.position.set(x,y,z);dummy.rotation.set(tilt*b2(-1,1),R2()*6.283,tilt*b2(-1,1));dummy.scale.set(s,hgt,s*b2(.8,1.1));dummy.updateMatrix()
+ massBatches.get(key).push(dummy.matrix.clone())
+}
+// Floor thickets: each crack gets a few clumps on its line, so the cover grows out of the gap. Off the tracks and clear of solids.
+let thickets=0
+for(const list of crackSpots){
+ if(R2()>.8)continue
+ for(let n=Math.round(b2(2,4));n>0;n--){
+  const q=list[Math.floor(R2()*list.length)],x=q[0]+b2(-.25,.25),z=q[2]+b2(-.25,.25),y=q[1]
+  if(!onFloor(x,z,y,.1)||onBed(x,z,y)||blocked(x,y,z,.1))continue
+  mass(Math.floor(R2()*3),x,y-.01,z,b2(.4,.72),b2(.34,.62));thickets++
+ }
+}
+// Roof-edge canopies: clumps on top of the full roof edges (drop 3.8 or more; bay runs are 3.2 and are skipped), with the vine curtains hanging below.
+let canopies=0
+for(const [ax,az,bx,bz,y,drop] of vineRuns){
+ if(drop<3.8)continue
+ const len=Math.hypot(bx-ax,bz-az),ux=(bx-ax)/len,uz=(bz-az)/len
+ for(let s=b2(0,2);s<len;s+=b2(2.6,4.2)){
+  if(R2()<.25)continue
+  mass(Math.floor(R2()*3),ax+ux*s,y-.08,az+uz*s,b2(.9,1.35),b2(.5,.85),.15);canopies++
+ }
+}
+let massTris=0,massInst=0
+for(const [key,list] of massBatches){
+ const k=+key.split(',')[0],mesh=new T.InstancedMesh(massShapes[k],massMat,list.length)
+ list.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.receiveShadow=true;scene.add(mesh);cullBy(mesh)
+ massTris+=list.length*massShapes[k].attributes.position.count/3;massInst+=list.length
+}
+// Counts for the review: instances and triangles of the thick masses (the per-instance triangles are shape-only, so this is the total drawn).
+window.__massStats={thickets,canopies,instances:massInst,triangles:massTris,shapeTris:massShapes.map(g=>g.attributes.position.count/3)}
 // Test hook: the grid-backed predicates, read by the grid check (scratchpad script). No game logic uses it.
 window.__floorProbe={onFloor,blocked,lowest,onBed}
 }

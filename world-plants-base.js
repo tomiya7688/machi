@@ -22,13 +22,13 @@ const grass=new T.MeshStandardMaterial({side:T.DoubleSide,alphaTest:.4,roughness
  }
 })})
 // Ivy: a thin climbing stem with small heart-shaped leaves, for walls and hanging vines.
-const ivy=new T.MeshStandardMaterial({side:T.DoubleSide,alphaTest:.4,roughness:.85,color:0x6f7a66,map:texture(256,512,c=>{
+const ivy=new T.MeshStandardMaterial({side:T.DoubleSide,alphaTest:.4,roughness:.85,color:0x5a6646,map:texture(256,512,c=>{
  c.clearRect(0,0,256,512)
- c.strokeStyle='#4a5f2e';c.lineWidth=3;c.beginPath();c.moveTo(128,512)
+ c.strokeStyle='#3a4a24';c.lineWidth=7;c.beginPath();c.moveTo(128,512)
  for(let y=512;y>0;y-=8)c.lineTo(128+sin(y*.05)*18,y)
  c.stroke()
  for(let i=0;i<80;i++){
-  const y=rand()*512,side=rand()<.5?-1:1,x=128+sin(y*.05)*18+side*(8+rand()*30),r=7+rand()*9
+  const y=rand()*512,side=rand()<.5?-1:1,x=128+sin(y*.05)*18+side*(8+rand()*30),r=11+rand()*10
   c.save();c.translate(x,y);c.rotate(side*(.4+rand()*.8))
   c.fillStyle=['#434f30','#2c3d24','#4f5d36','#5a5530'][Math.floor(rand()*4)]
   c.beginPath();c.moveTo(0,0);c.bezierCurveTo(-r,-r*.4,-r,-r*1.3,0,-r*1.2);c.bezierCurveTo(r,-r*1.3,r,-r*.4,0,0);c.fill();c.restore()
