@@ -24,6 +24,7 @@ function gridOf(list,box){
 const nearby=(idx,x,z)=>{idx.sync();return idx.g.get(cellKey(Math.floor(x/GRID),Math.floor(z/GRID)))||[]}
 const floorGrid=gridOf(floors,f=>[f[0],f[1],f[2],f[3]]),solidGrid=gridOf(solids,o=>[o.x0,o.x1,o.z0,o.z1])
 const onFloor=(x,z,y,m=0)=>!(Math.abs(y-5)<.01&&inArrivalHole(x,z,m))&&nearby(floorGrid,x,z).some(f=>Math.abs(f[4]-y)<.01&&x>f[0]+m&&x<f[1]-m&&z>f[2]+m&&z<f[3]-m)
+const pvList=[] // opaque boxes drawn by world-flush.js (filled below), for the curtain anchors
 const onBed=(x,z,y)=>y>-.1&&y<3&&z<1&&onTrack(x)
 const blocked=(x,y,z,r=.02)=>nearby(solidGrid,x,z).some(o=>o.y1>y+.03&&o.y0<y+.3&&x>o.x0-r&&x<o.x1+r&&z>o.z0-r&&z<o.z1+r)
 // Triangles collected per 32 m chunk, so off-screen chunks are culled.
@@ -193,19 +194,21 @@ const vineMap=texture(512,512,c=>{
    c.beginPath();c.moveTo(0,r);c.bezierCurveTo(-r*1.2,r*.2,-r*.7,-r,0,-r*.5);c.bezierCurveTo(r*.7,-r,r*1.2,r*.2,0,r);c.fill();c.restore()
   }
  }
+ function stalk(ax,ay,bx,by){c.strokeStyle='#2c3320';c.lineWidth=2;c.beginPath();c.moveTo(ax,ay);c.lineTo(bx,by);c.stroke()}
  const cols=['#1f2a1a','#2b3822','#36452a','#425030','#4d5532','#565838']
  for(let i=0;i<74;i++){
   const x=(i+R())*512/74,end=between(.3,1)*504,phase=R()*6
   for(let y=0;y<end;y+=6){
    const t=y/end,px=x+sin(y*.025+phase)*9
-   c.fillStyle='#2c3320';c.fillRect(px,y,2,7)
-   for(let j=0;j<2;j++)leaf(px+between(-11,11)*(1.15-t*.6),y+between(-4,4),between(4,11)*(1.1-t*.45),cols[Math.floor(R()*6)])
+   c.fillStyle='#2c3320';c.fillRect(px-1,y,4,8)
+   for(let j=0;j<2;j++){const lx=px+between(-11,11)*(1.15-t*.6),ly=y+between(-4,4),r=between(4,11)*(1.1-t*.45),col=cols[Math.floor(R()*6)];stalk(px+1,y+3,lx,ly);leaf(lx,ly,r,col)}
   }
  }
- for(let i=0;i<900;i++)leaf(R()*512,between(4,70)*R()+6,between(7,15),cols[Math.floor(R()*5)])
+ for(let i=0;i<900;i++){const lx=R()*512,ly=between(4,70)*R()+6,r=between(7,15),col=cols[Math.floor(R()*5)];stalk(lx,0,lx,ly);leaf(lx,ly,r,col)}
 })
 vineMap.wrapS=T.RepeatWrapping
 const vines=collector()
+const pvIdx=gridOf(pvList,o=>[o.x0,o.x1,o.z0,o.z1]),pvNear=(x,z)=>nearby(pvIdx,x,z)
 const knots=Array.from({length:997},R)
 const noise=s=>{const i=Math.floor(s),f=s-i,a=knots[((i%997)+997)%997],b=knots[(((i+1)%997)+997)%997];return a+(b-a)*f*f*(3-2*f)}
 // Lowest point a curtain may reach: 2.5 m above any floor below the edge, and above any solid under it.
@@ -215,6 +218,7 @@ function lowest(x,z,y){
  for(const o of nearby(solidGrid,x,z))if(o.y1<y-.5&&x>o.x0-.1&&x<o.x1+.1&&z>o.z0-.1&&z<o.z1+.1)low=Math.max(low,o.y1+.05)
  return low
 }
+for(const k of pvBoxes)pvList.push({x0:k[0],x1:k[1],y0:k[2],y1:k[3],z0:k[4],z1:k[5]})
 vineRuns.forEach(([ax,az,bx,bz,y,drop,gap],run)=>{
  const len=Math.hypot(bx-ax,bz-az);if(len<.5)return
  const ux=(bx-ax)/len,uz=(bz-az)/len,n=Math.ceil(len/.3)
@@ -227,7 +231,12 @@ vineRuns.forEach(([ax,az,bx,bz,y,drop,gap],run)=>{
    const L=drop*scale*(.12+.62*noise(q*.34+layer*31)**1.6+.26*noise(q*1.9+layer*7))*Math.min(1,.3+s,.3+len-s)*(bare?.12:1)
    const o=off+(noise(q*.8+layer*13)-.5)*.34
    const x=ax+ux*s-uz*o,z=az+uz*s+ux*o
-   const top=y+(noise(q*1.3+5)-.5)*.14,bottom=Math.max(lowest(x,z,y),top-L)
+   const top=y+(noise(q*1.3+5)-.5)*.14
+   let bottom=Math.max(lowest(x,z,y),top-L)
+   const around=nearby(solidGrid,x,z),held=[...around,...pvNear(x,z)].some(o=>x>o.x0-.28&&x<o.x1+.28&&z>o.z0-.28&&z<o.z1+.28&&y>o.y0-.28&&y<o.y1+.28)
+   // the body it hangs from (one that reaches up to the top) is not an obstacle
+   for(let h=top-.15;h>bottom;h-=.12)if(plantKeepout(x,h,z)||[...around,...pvNear(x,z)].some(o=>o.y1<top-.25&&x>o.x0&&x<o.x1&&z>o.z0&&z<o.z1&&h>o.y0&&h<o.y1)){bottom=h+.12;break}
+   if(!held){prev=null;continue}
    const cur={x,z,top,bottom,u:q/2.6+layer*.37,v:1-Math.min(1,.35+(top-bottom)/2.2)}
    if(prev){
     const A=[prev.x,prev.top,prev.z],B=[x,top,z],C=[x,bottom,z],D=[prev.x,prev.bottom,prev.z]

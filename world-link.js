@@ -8,6 +8,7 @@ for(let x=-7;x<=14;x+=1.65){
 }
 box(0,.012,19,.36,.024,14,yellow)
 box(-8,.012,26,16,.024,.36,yellow)
+;(window.__guideRects=window.__guideRects||[]).push([-.18,.18,12,26],[-16,0,25.82,26.18]) // plaza walking lines: plants keep clear
 for(let z of [19,37])tree(12,0,z,12)
 for(let z of [18,38])bench(5,0,z)
 box(7,.56,28,3,1.12,5,white,true)

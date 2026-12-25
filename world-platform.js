@@ -68,6 +68,7 @@ for(const [x,n,tint] of [[-3.84,1,0x069ee1],[3.84,2,0x009752],[9.17,3,0xdf4330]]
  const side=n===1||n===3?1:-1
  const lane=x+side*1.24
  box(lane,.017,-39,.32,.03,78,yellow)
+ ;(window.__guideRects=window.__guideRects||[]).push([lane-.16,lane+.16,-78,0]) // walking line and tactile strip: plants keep clear (world-growth.js)
  for(let i=-1;i<=1;i++)box(lane+i*.095,.036,-39,.035,.016,78,0xe9b43e)
  for(let j=0;j<52;j++){
  const z=j===0?-.6:-.25-1.5*j,door=j%12===3,open=door&&n===1

@@ -1,173 +1,439 @@
-// Leafy plant masses: canopy clumps on roof edges and ledges with vine curtains under them, and thickets out of the floor cracks
-// and wall feet. Every mass is many small alpha-cut leaf cards (no solid shells), instanced per 32 m cell and distance-culled.
+// Every plant is grown here from the place it is fixed to: a soil crack with roots, a floor or roof top, a wall, a beam or
+// a limb. Stems start at that anchor, each segment starts where its parent ends, and each leaf sprig starts on a stem node.
+// The plant calls of the other world files only queue requests (plantReq); this file turns them into rooted plants.
 // Own PRNG, so the shared rand() sequence is unchanged. No collision is added, so walk routes are unchanged.
 // Sizes and densities are estimates. Called from game.js after buildFloorCover().
 window.buildGrowth=()=>{
 let seed=51877
 const R=()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}
 const between=(a,b)=>a+R()*(b-a)
-const {onFloor,blocked,lowest,onBed}=window.__floorProbe
-// Leaf spray: a few pointed leaves on short twigs, with gaps between them so the card edge stays ragged.
-const sprayMap=texture(256,256,c=>{
- const cols=['#516a37','#66803f','#3e5832','#7b8a4c','#58713a','#707844']
- for(let i=0;i<52;i++){
-  const a=i*2.4+R(),d=Math.sqrt(R())*86,x=128+cos(a)*d,y=128+sin(a)*d,l=between(30,46),w=l*between(.38,.54)
-  c.strokeStyle='#3b3c28';c.lineWidth=2;c.beginPath();c.moveTo(128,128);c.quadraticCurveTo(128,y,x,y);c.stroke()
-  c.save();c.translate(x,y);c.rotate(a+between(-.8,.8))
-  c.fillStyle=cols[Math.floor(R()*6)];c.beginPath();c.moveTo(-l*.2,0);c.quadraticCurveTo(l*.2,-w,l*.8,0);c.quadraticCurveTo(l*.2,w,-l*.2,0);c.fill()
-  c.strokeStyle='#8a9164';c.lineWidth=1.2;c.beginPath();c.moveTo(-l*.2,0);c.lineTo(l*.6,0);c.stroke();c.restore()
- }
-})
-const mat=new T.MeshLambertMaterial({map:sprayMap,vertexColors:true,alphaTest:.36,side:T.DoubleSide,color:0xb9c2a8,emissive:0x2a3324,emissiveMap:sprayMap})
-// Card normals point out of the mass. Without this the back faces flip them inward and the far side of each mass turns black.
-mat.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;')}
-function geometry(cards){
- const p=[],n=[],u=[],c=[]
- for(const {at,out,size,shade} of cards){
-  // Card plane faces roughly outward, tilted and spun at random.
-  const f=out.clone().add(new V(between(-.8,.8),between(-.3,.9),between(-.8,.8))).normalize()
-  const s=new V().crossVectors(f,Math.abs(f.y)>.9?new V(1,0,0):up).normalize().applyAxisAngle(f,R()*6.283)
-  const t=new V().crossVectors(f,s),nm=out.clone().multiplyScalar(.7).add(up).normalize()
-  const q=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>at.clone().addScaledVector(s,a*size/2).addScaledVector(t,b*size/2))
-  for(const i of [0,1,2,0,2,3]){p.push(q[i].x,q[i].y,q[i].z);n.push(nm.x,nm.y,nm.z);u.push(i===1||i===2?1:0,i>1?1:0);c.push(shade,shade,shade*.94)}
- }
- const g=new T.BufferGeometry()
- for(const [k,a,s] of [['position',p,3],['normal',n,3],['uv',u,2],['color',c,3]])g.setAttribute(k,new T.Float32BufferAttribute(a,s))
- return g
+const {onBed}=window.__floorProbe
+
+// ---- What a plant can stand on, hang from or run into: solids, every opaque axis-aligned box, and the walkable floors.
+const GRID=4,boxGrid=new Map(),floorGrid=new Map()
+function index(grid,o){for(let i=Math.floor((o[0]-1)/GRID);i<=Math.floor((o[1]+1)/GRID);i++)for(let k=Math.floor((o[4]-1)/GRID);k<=Math.floor((o[5]+1)/GRID);k++){const q=i+','+k;if(!grid.has(q))grid.set(q,[]);grid.get(q).push(o)}}
+for(const o of solids)index(boxGrid,[o.x0,o.x1,o.y0,o.y1,o.z0,o.z1])
+for(const b of pvBoxes)index(boxGrid,b)
+for(const [x0,x1,z0,z1,y] of floors)index(floorGrid,[x0,x1,y-.08,y,z0,z1])
+const none=[],near=(g,x,z)=>g.get(Math.floor(x/GRID)+','+Math.floor(z/GRID))||none
+const inside=(o,x,y,z,m)=>x>o[0]-m&&x<o[1]+m&&y>o[2]-m&&y<o[3]+m&&z>o[4]-m&&z<o[5]+m
+const hit=(x,y,z,m=-.02)=>near(boxGrid,x,z).some(o=>inside(o,x,y,z,m))
+// Walkable surfaces that world-za001.js and world-t2.js answer by rule, not by a box: the highest one at or below y.
+function ruled(x,y,z){
+ let best
+ if(zaInside(x,z))for(const h of [0,...ZA_LEVELS.filter(L=>zaSlabAt(L,x,z))])if(h<=y+.06&&(best===undefined||h>best))best=h
+ if(t2Inside(x,z)){const [u,v]=t2L(x,z),h=t2Floor(u,v,y-.44);if(h!==undefined&&h<=y+.06&&(best===undefined||h>best))best=h}
+ return best
 }
-// Canopy clump: radius 1 around the origin (its resting point), built from uneven lobes with sprigs sticking out; some leaves droop below.
-function clump(){
- const cards=[],lobes=[[new V(0,.3,0),.6]]
- for(let i=0;i<6;i++){const a=i*1.05+R()*.6,d=between(.35,.75);lobes.push([new V(cos(a)*d,between(0,.55),sin(a)*d),between(.25,.45)])}
- for(let i=0;i<170;i++){
-  const [o,r]=lobes[i%lobes.length],dir=new V(between(-1,1),between(-.7,1),between(-1,1)).normalize(),k=i%11===0?between(1.2,1.55):between(.55,1.05)
-  const at=o.clone().addScaledVector(dir,r*k)
-  if(at.y<-.25)at.y=between(-.25,.05)
-  cards.push({at,out:dir,size:between(.32,.48),shade:Math.min(1.12,.55+Math.max(0,at.y)*.55+(k-.55)*.25)})
- }
- return geometry(cards)
+const touches=(x,y,z,m=.06)=>{const g=ruled(x,y,z);return g!==undefined&&y-g<=m||hit(x,y,z,m)||near(floorGrid,x,z).some(o=>inside(o,x,y,z,m))}
+// A floor listed in `floors` or answered by rule may have nothing drawn at a spot; a root needs something visible under it.
+const merged=[];scene.traverse(o=>{if(o.isMesh&&!o.isInstancedMesh)merged.push(o)})
+const ray=new T.Raycaster(),down=new V(0,-1,0)
+const drawn=(x,y,z)=>{if(hit(x,y-.03,z,.03))return true;ray.set(new V(x,y+.12,z),down);ray.far=.3;return ray.intersectObjects(merged,false).length>0}
+const open=(x,y,z)=>!plantKeepout(x,y,z)&&!hit(x,y,z)
+// Highest top at or below y (within depth) under (x,z); undefined if there is none.
+function support(x,y,z,depth){
+ let best
+ for(const g of [boxGrid,floorGrid])for(const o of near(g,x,z))if(x>o[0]&&x<o[1]&&z>o[4]&&z<o[5]&&o[3]<=y+.06&&o[3]>=y-depth&&(best===undefined||o[3]>best))best=o[3]
+ const g=ruled(x,y,z)
+ if(g!==undefined&&g>=y-depth&&(best===undefined||g>best))best=g
+ if(best!==undefined&&inArrivalHole(x,z,0)&&Math.abs(best-5)<.06)return undefined
+ return best
 }
-// Thicket: rooted at y 0, about 1 wide and 1 tall, several leaning shoots, dense at the foot and open at the tips.
-function thicket(){
- const cards=[]
- for(let s=0;s<9;s++){
-  const a=s*2.4+R(),lean=between(.1,.5),h=s<2?between(.8,1):between(.3,.75)
-  for(let i=0;i<14;i++){
-   const t=(i+R())/14,w=.22*(1-t*.6)
-   const at=new V(cos(a)*lean*t+between(-w,w),h*t*(1.15-.15*t)+.05,sin(a)*lean*t+between(-w,w))
-   cards.push({at,out:new V(cos(a),.4,sin(a)).normalize(),size:between(.23,.36)*(1-t*.35),shade:.5+at.y*.6})
+// Lowest underside at or above y (within up) over (x,z).
+function ceiling(x,y,z,up){
+ let best
+ for(const o of near(boxGrid,x,z))if(x>o[0]&&x<o[1]&&z>o[4]&&z<o[5]&&o[2]>=y-.05&&o[2]<=y+up&&(best===undefined||o[2]<best))best=o[2]
+ return best
+}
+// Nearest side face within reach of (x,y,z): the point on it and its outward normal.
+function side(x,y,z,reach){
+ for(let d=.05;d<=reach;d+=.08)for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]])if(hit(x+dx*d,y,z+dz*d,0))return [x+dx*(d-.02),z+dz*(d-.02),-dx,-dz]
+}
+
+// ---- Textures. A sprig is one thick twig from the bottom centre with every leaf joined to it by a stalk, so no leaf stands alone.
+function sprigMap(){
+ return texture(256,256,c=>{
+  const cols=['#516a37','#647c3e','#3e5832','#748548','#587138','#6c7240','#33492c']
+  const main=t=>[128+sin(t*3)*9,254-t*196]
+  c.lineCap='round'
+  c.strokeStyle='#4a4730';c.lineWidth=9;c.beginPath();c.moveTo(128,256);for(let i=1;i<=12;i++)c.lineTo(...main(i/12));c.stroke()
+  for(let i=0;i<34;i++){
+   const t=(i+R())/34,[sx,sy]=main(t*.98),s=i%2?1:-1,d=between(12,62)*(1-t*.3),x=sx+s*d,y=sy-between(-8,30),l=between(36,54)
+   c.strokeStyle='#4a4730';c.lineWidth=5;c.beginPath();c.moveTo(sx,sy);c.lineTo(x,y);c.stroke()
+   c.save();c.translate(x,y);c.rotate(s*between(.3,1.5))
+   c.fillStyle=cols[Math.floor(R()*7)];c.beginPath();c.moveTo(0,5);c.bezierCurveTo(-l*.5,-l*.15,-l*.42,-l*.75,0,-l);c.bezierCurveTo(l*.42,-l*.75,l*.5,-l*.15,0,5);c.fill()
+   c.strokeStyle='#8a9164';c.lineWidth=1.5;c.beginPath();c.moveTo(0,0);c.lineTo(0,-l*.7);c.stroke();c.restore()
+  }
+ })
+}
+// A fan is a dense mass: twigs spread from the same foot, each covered in leaves to its end.
+function fanMap(){
+ return texture(256,256,c=>{
+  const cols=['#47602f','#587136','#344d2b','#67783f','#4c6431','#60663a','#2b4229']
+  c.lineCap='round'
+  const twigs=Array.from({length:9},(_,i)=>{const a=-pi/2+(i-4)*.34+between(-.1,.1),l=between(150,215)*(1-Math.abs(i-4)*.06);return [128+cos(a)*l*.62,256+sin(a)*l,128+cos(a)*l*.15,256+sin(a)*l*.7]})
+  const at=(T,t)=>[(1-t)*(1-t)*128+2*t*(1-t)*T[2]+t*t*T[0],(1-t)*(1-t)*256+2*t*(1-t)*T[3]+t*t*T[1]]
+  c.strokeStyle='#41422c';c.lineWidth=7
+  for(const T of twigs){c.beginPath();c.moveTo(128,256);c.quadraticCurveTo(T[2],T[3],T[0],T[1]);c.stroke()}
+  for(let i=0;i<190;i++){
+   const [x0,y0]=at(twigs[i%9],between(.22,1)),a=R()*6.283,d=between(6,24),x=Math.max(24,Math.min(232,x0+cos(a)*d)),y=Math.max(30,Math.min(236,y0+sin(a)*d)),l=between(11,25) // smaller and varied; narrower, pointed leaves (ivy, estimate)
+   c.strokeStyle='#41422c';c.lineWidth=4;c.beginPath();c.moveTo(x0,y0);c.lineTo(x,y);c.stroke()
+   c.save();c.translate(x,y);c.rotate(Math.atan2(x-x0,y0-y)+between(-.9,.9))
+   c.fillStyle=cols[Math.floor(R()*7)];c.beginPath();c.moveTo(0,4);c.bezierCurveTo(-l*.38,-l*.12,-l*.3,-l*.85,0,-l);c.bezierCurveTo(l*.3,-l*.85,l*.38,-l*.12,0,4);c.fill()
+   c.strokeStyle='#848c5c';c.lineWidth=1.3;c.beginPath();c.moveTo(0,0);c.lineTo(0,-l*.7);c.stroke();c.restore()
+  }
+ })
+}
+function leafMat(map){
+ const m=new T.MeshLambertMaterial({map,alphaTest:.34,side:T.DoubleSide,color:0xb9c2a8,emissive:0x273023,emissiveMap:map})
+ // Both sides of a card take the sky light, so no sprig turns black from behind.
+ m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','vec3 normal=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);vec3 nonPerturbedNormal=normal;')}
+ return m
+}
+// Sprig card: its base (the foot of the twig) is the origin, it grows along +y.
+const sprigGeo=new T.PlaneGeometry(1,1).translate(0,.5,0)
+const stemGeo=new T.CylinderGeometry(.75,1,1,3,1,true).translate(0,.5,0)
+// Soil patch: thin, irregular cracks full of soil, running out from one point (not a solid dark star).
+// Four cracks, each three zig-zag segments whose strip narrows toward the tip (estimates). Still 14 rand() draws, so later plants keep their places.
+const soilGeo=(()=>{const p=[],rs=Array.from({length:14},()=>R())
+ const tri=(a,b,c)=>p.push(...a,...b,...c)
+ for(let k=0;k<4;k++){
+  let x=0,z=0,a=k*pi/2+(rs[3*k]-.5)*1.2
+  const pts=[[0,0,.05]]
+  for(let s=0;s<3;s++){
+   a+=(rs[3*k+(s+1)%3]-.5)*1.3
+   const L=.26+.2*rs[3*k+s]
+   x+=cos(a)*L;z+=sin(a)*L
+   pts.push([x,z,(.034*(1-(s+1)/3)+.008)*(.6+.8*rs[(3*k+s+5)%14])])
+  }
+  for(let i=1;i<pts.length;i++){
+   const A=pts[i-1],B=pts[i],dx=B[0]-A[0],dz=B[1]-A[1],l=Math.hypot(dx,dz)||1,nx=-dz/l,nz=dx/l
+   const P=(q,o)=>[q[0]+nx*o,0,q[1]+nz*o]
+   tri(P(A,A[2]),P(A,-A[2]),P(B,-B[2]));tri(P(A,A[2]),P(B,-B[2]),P(B,B[2]))
   }
  }
- return geometry(cards)
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.computeVertexNormals();return g})()
+const kinds={
+ sprigA:[sprigGeo,leafMat(sprigMap()),true],sprigB:[sprigGeo,leafMat(sprigMap()),true],
+ sprigFanA:[sprigGeo,leafMat(fanMap()),true],sprigFanB:[sprigGeo,leafMat(fanMap()),true],
+ tuft:[sprigGeo,grass,false],
+ stem:[stemGeo,new T.MeshLambertMaterial({color:0x383222,emissive:0x0e0d09}),false],
+ soil:[soilGeo,new T.MeshLambertMaterial({color:0x4d4531,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-3}),false]
 }
-// Curtain: strands of leaves hanging from y 0 to y -1, across x -.5 .. .5.
-function curtain(){
- const cards=[]
- for(let s=0;s<9;s++){
-  const x=(s+R())/9-.5,len=s%3===0?between(.8,1):between(.25,.7),ph=R()*6,z=between(-.07,.07)
-  const n=Math.ceil(len*24)
-  for(let i=0;i<n;i++){
-   const t=i/n
-   cards.push({at:new V(x+sin(t*5+ph)*.05+between(-.04,.04),-len*t,z+between(-.05,.05)),out:new V(0,0,i%2?1:-1),size:between(.15,.25)*(1-t*.45),shade:.95-t*.3})
-  }
- }
- return geometry(cards)
-}
-const shapesOf={clump:[clump(),clump(),clump(),clump()],thicket:[thicket(),thicket(),thicket(),thicket()],curtain:[curtain(),curtain(),curtain()]}
-const cells=new Map(),count={clump:0,thicket:0,curtain:0},d=new T.Object3D()
-function add(kind,x,y,z,sx,sy,sz,yaw){
- const v=Math.floor(R()*shapesOf[kind].length),key=kind+','+v+','+Math.floor(x/32)+','+Math.floor(z/32)
+const cells=new Map(),d=new T.Object3D(),count={sprigA:0,sprigB:0,sprigFanA:0,sprigFanB:0,tuft:0,stem:0,soil:0},tone=new T.Color()
+// `lod`: 1 marks detail (thin stems, the extra leaf cards) that is dropped beyond FAR metres; the masses stay.
+const FAR=30,CELL=32
+function add(kind,pos,q,sx,sy,sz,col,lod=0){
+ const key=kind+','+Math.floor(pos.x/CELL)+','+Math.floor(pos.z/CELL)+','+lod
  if(!cells.has(key))cells.set(key,[])
- d.position.set(x,y,z);d.rotation.set(0,yaw,0);d.scale.set(sx,sy,sz);d.updateMatrix()
- const col=new T.Color().setHSL(between(.2,.27),between(.04,.2),between(.62,.82))
- cells.get(key).push([d.matrix.clone(),col]);count[kind]++
+ d.position.copy(pos);d.quaternion.copy(q);d.scale.set(sx,sy,sz);d.updateMatrix()
+ cells.get(key).push([d.matrix.clone(),col.clone()]);count[kind]++
 }
-// Room for a box of half width r from y0 to y1: no solid (walls, pillars, trains) inside it.
-const free=(x,z,y0,y1,r)=>!solids.some(o=>o.x0<x+r&&o.x1>x-r&&o.z0<z+r&&o.z1>z-r&&o.y0<y1&&o.y1>y0)
-// ---- Canopy clumps along the real roof edges and ledges that carry the vine runs, each with curtains under it.
+
+// ---- A plant: an anchor on a surface, a chain of stems from it, sprigs on the stem nodes. Nodes are [point, segment].
+const plants=window.__plants=[],white=new T.Color(1,1,1)
+const plant=(kind,p)=>{const P={kind,a:p.clone(),segs:[],sprigs:[]};plants.push(P);return P}
+const qUp=v=>new T.Quaternion().setFromUnitVectors(up,v)
+// One stem segment from node n to point b; returns the new node, or null when b is blocked.
+function seg(P,n,b,r,free=false){
+ const a=n[0]
+ if(!free&&[.34,.67,1].some(t=>!open(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t,a.z+(b.z-a.z)*t)))return null
+ const v=b.clone().sub(a),l=v.length()
+ add('stem',a,qUp(v.normalize()),r,l+r*.6,r,white,r<.022?1:0)
+ P.segs.push([a.x,a.y,a.z,b.x,b.y,b.z,n[1]])
+ return [b.clone(),P.segs.length-1]
+}
+// A sprig at node n pointing along dir (turned until its card is clear of everything).
+const CARD=[[0,.5],[0,1],[-.45,.55],[.45,.55],[-.45,1],[.45,1],[-.45,.12],[.45,.12]]
+function sprig(P,n,dir,s,shade=1){
+ const at=n[0],q=new T.Quaternion(),v=new V()
+ for(let turn=0;turn<5;turn++){
+  const dv=dir.clone().normalize()
+  if(turn)dv.applyAxisAngle(up,turn*1.26)
+  q.setFromUnitVectors(up,dv).multiply(new T.Quaternion().setFromAxisAngle(up,R()*6.283))
+  const k=turn>2?s*.65:s
+  if(CARD.some(([u,w])=>!open(...v.set(u*k,w*k,0).applyQuaternion(q).add(at).toArray())))continue
+  tone.setHSL(between(.2,.27),between(.05,.22),between(.6,.82)*shade)
+  add(R()<.5?'sprigA':'sprigB',at,q,k,k,k,tone,1)
+  P.sprigs.push([at.x,at.y,at.z,n[1]])
+  return
+ }
+}
+// A fan mass at node n growing along dir; `face` turns its plane to lie against that normal (ivy on a wall).
+function fan(P,n,dir,s,shade=1,face,lod=0){
+ const at=n[0],q=new T.Quaternion(),v=new V(),x=new V(),z=new V(),m=new T.Matrix4()
+ for(let turn=0;turn<5;turn++){
+  const dv=dir.clone().normalize(),k=turn<2?s:turn<4?s*.72:s*.5
+  if(face){z.copy(face).addScaledVector(dv,-face.dot(dv)).normalize();x.crossVectors(dv,z);q.setFromRotationMatrix(m.makeBasis(x,dv,z))}
+  else{if(turn)dv.applyAxisAngle(up,turn*1.26);q.setFromUnitVectors(up,dv).multiply(new T.Quaternion().setFromAxisAngle(up,R()*6.283))}
+  if(CARD.some(([u,w])=>!open(...v.set(u*k,w*k,0).applyQuaternion(q).add(at).toArray()))){if(face)dir=dir.clone().applyAxisAngle(face,1.9);continue}
+  tone.setHSL(between(.2,.27),between(.05,.22),between(.6,.84)*shade)
+  add(R()<.5?'sprigFanA':'sprigFanB',at,q,k,k,k,tone,lod)
+  P.sprigs.push([at.x,at.y,at.z,n[1]])
+  return
+ }
+}
+const flat=new T.Quaternion()
+function soil(x,y,z,r){
+ // The patch stays on what carries it: it shrinks until it does not reach past an edge into the air.
+ const on=(u,w)=>support(x+u,y+.02,z+w,.05)!==undefined
+ while(r>.05&&![[1,0],[-1,0],[0,1],[0,-1],[.7,.7],[-.7,.7],[.7,-.7],[-.7,-.7]].every(([u,w])=>on(u*r*1.2,w*r*1.2)))r*=.65
+ if(r<=.05)return
+ flat.setFromAxisAngle(up,R()*6.283)
+ add('soil',new V(x,y+.007+R()*.004,z),flat,r,1,r,white)
+}
+// Soil and surface roots at a floor anchor: roots run out from the foot of the stems and dive into the crack.
+function footing(P,x,y,z,r){
+ soil(x,y,z,r)
+ for(let i=0,a=R()*6.283;i<4;i++,a+=between(1.2,1.9)){
+  let n=[P.a,-1],ang=a
+  for(let k=1;k<=3;k++){
+   ang+=between(-.4,.4)
+   const q=new V(n[0].x+cos(ang)*r*.4,y+(k===3?.002:.02),n[0].z+sin(ang)*r*.4)
+   if(support(q.x,y+.02,q.z,.06)===undefined)break
+   const m=seg(P,n,q,.028*(1-k*.22)*Math.min(1.3,r*2.5),true)
+   n=m
+  }
+ }
+}
+// Small weed: blades that start at the soil.
+// Walking lines and tactile strips (window.__guideRects, low on the floor): low plants keep clear of them.
+const guided=(x,y,z,m)=>y<1&&(window.__guideRects||[]).some(r=>x>r[0]-m&&x<r[1]+m&&z>r[2]-m&&z<r[3]+m)
+function tuft(x,y,z,s){
+ if(!open(x,y+.1,z)||onBed(x,z,y)||!drawn(x,y,z)||guided(x,y,z,.1))return
+ const P=plant('tuft',new V(x,y,z));soil(x,y,z,s*.3)
+ for(let i=0;i<3;i++){
+  const q=new T.Quaternion().setFromEuler(new T.Euler(between(-.25,.25),i*pi/3+R(),0,'YXZ')),k=s*between(.7,1.1)
+  if(CARD.some(([u,w])=>!open(...new V(u*k*1.2,w*k,0).applyQuaternion(q).add(P.a).toArray())))continue
+  add('tuft',P.a,q,k*1.2,k,k,white);P.sprigs.push([x,y,z,-1])
+ }
+}
+// Thicket: one crack with roots, many stems out of it, leaf masses along them down to knee height and at the tips.
+const shrubs=[]
+function shrub(x,y,z,h,w){
+ if(!open(x,y+.12,z)||!open(x,y+h*.45,z)||onBed(x,z,y)||support(x,y+.02,z,.08)===undefined||!drawn(x,y,z)||guided(x,y,z,w+.25))return false
+ if(shrubs.some(p=>Math.abs(p[1]-y)<.5&&Math.hypot(p[0]-x,p[2]-z)<(p[3]+w)*.3))return false
+ shrubs.push([x,y,z,w])
+ const P=plant('shrub',new V(x,y,z)),stems=Math.round(between(5,7)+Math.min(3,w*1.5)),size=Math.max(.24,Math.min(.8,h*.44))
+ footing(P,x,y,z,Math.max(.2,Math.min(.55,w*.32)))
+ const bias=R()*6.283,skew=between(0,.3)
+ for(let s=0,a=R()*6.283;s<stems;s++,a+=2*pi/stems+between(-.4,.4)){
+  let n=[P.a,-1]
+  const reach=w*between(.15,.55)*(1+skew*cos(a-bias)),top=h*(s?between(.35,.85):.95)*(1-skew*.3)
+  for(let k=1;k<=3;k++){
+   const t=k/3,q=new V(x+cos(a)*reach*t*t+between(-.05,.05),y+top*(t*1.15-t*t*.15),z+sin(a)*reach*t*t+between(-.05,.05))
+   const m=seg(P,n,q,Math.max(.008,h*.03*(1-t*.65)))
+   if(!m)break
+   n=m
+   const b=a+between(-1.4,1.4)
+   fan(P,n,new V(cos(b),between(.2,1.1),sin(b)),size*between(.75,1.15),.72+t*.32,undefined,k===1?1:0)
+   if(k>1)fan(P,n,new V(cos(b+2.6),between(.4,1.4),sin(b+2.6)),size*between(.6,1),.7+t*.3,undefined,1)
+  }
+  fan(P,n,new V(cos(a)*.4,1,sin(a)*.4),size*between(.7,1.05),1.08,undefined,s%2)
+ }
+ return true
+}
+// Hanging vine: a cord from a fixed point straight down, dense with sprigs. `len` is its length; it ends above head height.
+function vine(x,y,z,len,size=.3){
+ if(!touches(x,y,z,.09))return
+ const under=support(x,y-.45,z,12)
+ if(under!==undefined)len=Math.min(len,y-under-(y-under>2.8?2.5:y-under>2.3?2.2:.05))
+ if(len<.25)return
+ const P=plant('vine',new V(x,y,z)),steps=Math.ceil(len/.24),ph=R()*6
+ let n=[P.a,-1]
+ for(let k=1;k<=steps;k++){
+  const t=k/steps,q=new V(x+sin(t*4+ph)*.07*t+between(-.025,.025),y-len*t,z+cos(t*3+ph)*.07*t+between(-.025,.025))
+  const m=seg(P,n,q,.014*(1-t*.6))
+  if(!m)break
+  n=m
+  const a=R()*6.283,low=under===undefined||y-len*t-under>2.3
+  fan(P,n,new V(cos(a)*.25,-1,sin(a)*.25),(low?1.5:1.1)*size*between(.85,1.2)*(1-t*.35),1.05-t*.3)
+  if(t<.55)fan(P,n,new V(cos(a+pi)*.7,between(-1,-.1),sin(a+pi)*.7),size*between(.9,1.3),1-t*.25,undefined,1)
+  sprig(P,n,new V(cos(a+1.6),between(-1.2,0),sin(a+1.6)),size*.8*(1-t*.3),1.1-t*.25)
+ }
+ sprig(P,n,new V(0,-1,0),size*.6,.8)
+}
+// Curtain: vines side by side along an edge or beam. Each one looks for the underside or face it hangs from near (x,y,z).
+function curtain(ax,az,bx,bz,y,len,size=.42,step=.17){
+ const L=Math.hypot(bx-ax,bz-az),ph=R()*6
+ for(let s=step*R();s<L;s+=step*between(.7,1.3)){
+  const f=L?s/L:0,x=ax+(bx-ax)*f+between(-.05,.05),z=az+(bz-az)*f+between(-.05,.05)
+  const l=len*Math.max(.25,.65+.45*sin(s*1.7+ph)*sin(s*.63+ph*2)+between(-.25,.35))
+  hang(x,y,z,l,size)
+ }
+}
+// Fix a vine at (x,y,z) or on the nearest surface above or beside it; nothing is built when there is none.
+function hang(x,y,z,len,size=.3){
+ if(touches(x,y,z,.05))return vine(x,y,z,len,size)
+ const c=ceiling(x,y,z,1.6)
+ if(c!==undefined)return vine(x,c,z,len+c-y,size)
+ const w=side(x,y,z,.45)
+ if(w)vine(w[0],y,w[1],len,size)
+}
+// Ivy sheet: stems from a crack at the foot of a face climb it (outward normal nx,nz), leaf masses lying flat over the face.
+function climber(x,y,z,nx,nz,height,spread){
+ const x0=x+nx*.07,z0=z+nz*.07,face=new V(nx,0,nz)
+ if(!open(x0,y+.15,z0)||onBed(x0,z0,y)||support(x0,y+.02,z0,.1)===undefined||!drawn(x0,y,z0)||!hit(x-nx*.04,y+.3,z-nz*.04,0))return false
+ const P=plant('climber',new V(x0,y,z0))
+ footing(P,x0,y,z0,.3)
+ const along=(u,w,o)=>new V(nz*u+nx*o,w,-nx*u+nz*o)
+ const rise=(u,top)=>{
+  let n=[P.a,-1]
+  for(let k=1;n[0].y<top;k++){
+   u+=between(-.13,.13);u=Math.max(-spread,Math.min(spread,u))
+   const q=new V(x0+nz*u,n[0].y+between(.2,.28),z0-nx*u)
+   if(!hit(q.x-nx*.12,q.y,q.z-nz*.12,0))break
+   const m=seg(P,n,q,.026*(1-.55*(q.y-y)/height))
+   if(!m)break
+   n=m
+   const s=k%2?1:-1,size=between(.2,.4)*(k<2?.7:1),t=(q.y-y)/height
+   fan(P,n,along(s*between(.4,1),between(.1,1),between(0,.12)),size,.82+t*.25+R()*.1,face)
+   fan(P,n,along(-s*between(.6,1),between(-.8,.5),between(0,.14)),size*between(.75,1),.75+R()*.3,face,k%3?0:1)
+   if(k>1)fan(P,n,along(between(-.4,.4),-1,between(.05,.2)),size*.8,.78+R()*.25,face,1)
+  }
+  fan(P,n,along(between(-.3,.3),1,.1),.32,1.05,face)
+ }
+ const lanes=Math.max(1,Math.round(spread*2/.42))
+ for(let i=0;i<lanes;i++)rise(lanes>1?spread*(i/(lanes-1)*2-1)*.8:0,y+height*(i===(lanes>>1)?1:between(.45,1)))
+ return true
+}
+// Growth up a post: sheets on two to four faces from the floor under it.
+function wrap(cx,cz,w,dp,y,height,faces){
+ for(const [nx,nz] of faces)climber(cx+nx*w/2,y,cz+nz*dp/2,nx,nz,height*between(.6,1),Math.max(.05,(nx?dp:w)/2))
+}
+// Crown at the end of a limb: twigs out of the limb end, sprigs on the twigs. `limb` is the chain from the ground to the end.
+function crown(x,y,z,r,limb){
+ const P=plant('crown',new V(...limb[0]))
+ let n=[P.a,-1]
+ for(const p of limb.slice(1)){const q=new V(...p);P.segs.push([n[0].x,n[0].y,n[0].z,q.x,q.y,q.z,n[1]]);n=[q,P.segs.length-1]}
+ const end=n,size=Math.max(.3,Math.min(.6,r*.42))
+ for(let i=0;i<Math.round(7+r*3);i++){
+  const a=i*2.4+R(),e=between(-.4,.9),len=r*between(.25,.55)
+  let tip=seg(P,end,new V(x+cos(a)*len*.6,y+e*len*.4,z+sin(a)*len*.6),.018)
+  if(!tip)continue
+  for(let k=0;k<2;k++)sprig(P,tip,new V(between(-1,1),between(-.6,1),between(-1,1)),size*between(.8,1.15),.85+e*.2)
+  const far=seg(P,tip,new V(x+cos(a)*len,y+e*len*.6,z+sin(a)*len),.009)
+  if(far)for(let k=0;k<3;k++)sprig(P,far,new V(cos(a)+between(-.8,.8),between(-.8,.8),sin(a)+between(-.8,.8)),size*between(.75,1.1),.85+e*.2)
+ }
+}
+
+// ---- Requests queued by the world files.
+for(const q of plantReq){
+ const {k,x,y,z}=q
+ if(k==='crown')crown(x,y,z,q.r,q.limb)
+ else if(k==='base'){const P=plant('trunk',new V(x,y,z));footing(P,x,y,z,q.r);for(let i=0;i<5;i++)shrub(x+cos(i*1.3)*.55,y,z+sin(i*1.3)*.55,between(.3,.6),between(.35,.6))}
+ else if(k==='curtain')curtain(q.x,q.z,q.x1,q.z1,y,q.len,q.size)
+ else if(k==='hang'){for(let i=0,n=Math.max(3,Math.round(q.w*4));i<n;i++)hang(x+between(-q.w,q.w)*.45,y,z+between(-q.w,q.w)*.45,q.len*between(.55,1.1))}
+ else if(k==='face'){ // ivy on a wall face: vines from its top edge down
+  for(let u=-q.half;u<=q.half;u+=between(.16,.3)){
+   const X=x+q.nz*u+q.nx*.09,Z=z-q.nx*u+q.nz*.09,top=q.yt-between(0,.25)
+   if(hit(X-q.nx*.14,top,Z-q.nz*.14,0))vine(X-q.nx*.04,top,Z-q.nz*.04,(q.yt-q.yb)*between(.35,1))
+  }
+ }else{ // a mass resting about (x,y,z): grow it from the surface under it
+  // Moved and resized at random, so the queued spots do not read as planted rows.
+  if(R()<.2)continue
+  let X=x+between(-1.4,1.4),Z=z+between(-2.8,2.8),base=support(X,y+.1,Z,q.depth??1)
+  if(base===undefined){X=x;Z=z;base=support(X,y+.1,Z,q.depth??1)}
+  if(base===undefined)continue
+  const f=R()<.22?between(1.5,2.3):between(.45,1.15)
+  const h=Math.min(2.6,Math.max(.3,(q.h+(y-base))*f)),w=q.w*f*between(.7,1.4)
+  if(Math.max(w,h)<.7)tuft(X,base,Z,h)
+  else if(!shrub(X,base,Z,h,w)&&!shrub(x,base,z,h*.7,w*.7))tuft(X,base,Z,.35)
+  else for(let i=Math.floor(between(0,f>1.4?4:2));i>0;i--){const a=R()*6.283,d=w*between(.5,.9);shrub(X+cos(a)*d,base,Z+sin(a)*d,h*between(.3,.65),w*between(.4,.7))}
+ }
+}
+
+// ---- Station (the passes of world-plants.js): ivy up the platform columns, curtains from the screen-top and roof beams.
+for(let z=-3;z>-78;z-=6)for(const x of [0,12]){
+ if(z<-10&&R()<.3)continue
+ wrap(x,z,.66,.64,0,4.4,[[1,0],[-1,0],[0,1],[0,-1]].filter(()=>R()<.6))
+ for(const s of [-1,1])curtain(x+s*.3,z-.3,x+s*.3,z+.3,4.45,between(.6,1.8))
+}
+for(let z=-3;z>-78;z-=6){
+ for(const x of [-3.68,3.68,9.32]){if(z!==-3&&R()<.25)continue;const a=z+between(-2,2);curtain(x,a-between(.6,2.2),x,a+between(.6,1.4),4.4,between(1.2,2.8))}
+ if(z===-3||R()<.5){const a=between(-3.6,0);curtain(a,z,a+between(1.5,3.5),z,4.5,between(.9,1.8))}
+}
+for(let z=-9;z>-76;z-=12){const a=between(-3.2,1);curtain(a,z+.14,a+between(1.4,2.6),z+.14,6,between(2.2,3.2))}
+for(let x=-7;x<14;x+=3)curtain(x,11,x+between(1,2.6),11,4.5,between(.5,1.4))
+
+// ---- Roof edges and ledges that carry the vine runs: shrubs rooted on the edge, vines spilling over it.
 for(const [ax,az,bx,bz,y,drop] of vineRuns){
  const len=Math.hypot(bx-ax,bz-az);if(len<.5)continue
- const ux=(bx-ax)/len,uz=(bz-az)/len,yaw=Math.atan2(-uz,ux)
- for(let s=between(0,2.5);s<len;s+=between(1.3,3.8)){
+ const ux=(bx-ax)/len,uz=(bz-az)/len
+ for(let s=between(0,1.5);s<len;s+=between(1.3,3.2)){
   const x=ax+ux*s,z=az+uz*s
   if(onBed(x,z,y))continue
-  const r=between(.55,1.15)*(drop>2.5?1:.7),low=lowest(x,z,y)
-  // Headroom: the underside of the clump stays above a walker (lowest() is 2.5 m over any floor below).
-  if(y-.25*r<low||!free(x,z,y+.05,y+r*.8,r*.45))continue
-  add('clump',x,y,z,r,r*between(.7,1),r,R()*6.283)
-  if(R()<.4){const q=r*between(.5,.7),o=between(.7,1.1)*r;if(s+o<len&&free(x+ux*o,z+uz*o,y+.05,y+q,q*.45))add('clump',x+ux*o,y,z+uz*o,q,q,q,R()*6.283)}
-  const L=Math.min(y-low,between(.7,Math.max(1,drop*.7)))
-  if(L>.35)for(const side of [-1,1]){
-   if(R()<.3)continue
-   const o=side*r*between(.15,.4),cx=x-uz*o,cz=z+ux*o,w=r*between(1.1,1.7),h=L*between(.6,1)
-   if(free(cx,cz,y-h,y-.1,w*.25))add('curtain',cx,y+.08,cz,w,h,w,yaw)
-  }
+  const top=support(x,y+.3,z,.8),r=between(.55,1.1)*(drop>2.5?1:.7)
+  if(top!==undefined)shrub(x,top,z,r*between(.7,1),r*1.5)
+  curtain(x-ux*r*.6,z-uz*r*.6,x+ux*r*.6,z+uz*r*.6,top??y,between(.8,Math.max(1.2,drop*.75)),.36,.19)
  }
 }
-// ---- Thickets rooted in floor cracks and at the feet of walls and pillars: tall against something, low in open floor.
-const placed=[]
-function root(x,y,z,h,w){
- if(!onFloor(x,z,y,.12)||onBed(x,z,y)||blocked(x,y,z,w*.4)||!free(x,z,y+.05,y+h,w*.45))return false
- if(y<6&&y>4&&inArrivalHole(x,z,w*.5))return false
- if(placed.some(p=>p[1]===y&&Math.hypot(p[0]-x,p[2]-z)<(p[3]+w)*.3))return false
- placed.push([x,y,z,w]);add('thicket',x,y-.02,z,w,h,w,R()*6.283);return true
-}
-const nearWall=(x,y,z)=>solids.some(o=>o.y1>y+.6&&o.y0<y+.2&&x>o.x0-.9&&x<o.x1+.9&&z>o.z0-.9&&z<o.z1+.9)
+// ---- Floor cracks: low shrubs out of some of them; along a wall they climb it instead.
 for(const list of window.__crackSpots){
- if(R()>.8)continue
+ if(R()>.55)continue
  const [x,y,z]=list[Math.floor(R()*list.length)]
- const wall=nearWall(x,y,z),h=wall?between(1,1.8):between(.35,.8),w=h*between(1.1,1.7)
- if(root(x,y,z,h,w))for(let i=Math.floor(between(1,4));i>0;i--){const k=between(.35,.7);root(x+between(-w,w)*.7,y,z+between(-w,w)*.7,h*k,w*k*1.2)}
+ const w=side(x,y+.4,z,.9)
+ if(w)climber(w[0]-w[2]*.02,y,w[1]-w[3]*.02,w[2],w[3],between(1.2,2.8),.7)
+ const h=w?between(.7,1.4):between(.35,.75)
+ if(shrub(x,y,z,h,h*between(.9,1.4)))for(let i=Math.floor(between(0,3));i>0;i--)tuft(x+between(-.6,.6),y,z+between(-.6,.6),between(.2,.45))
 }
+// ---- Wall and pillar feet: climbers up the face, a shrub beside some of them.
 for(const o of solids){
  const w=o.x1-o.x0,dp=o.z1-o.z0
  for(const y of [0,5,10]){
   if(o.y0>y+.05||o.y1<y+1||o.y1-o.y0<1)continue
-  for(let s=R();s<2*(w+dp);s+=1.3){
-   if(R()>.5)continue
-   const h=between(.6,1.6),size=h*between(.8,1.2),g=size*.5+.03
-   const [x,z]=s<w?[o.x0+s,o.z0-g]:s<2*w?[o.x0+s-w,o.z1+g]:s<2*w+dp?[o.x0-g,o.z0+s-2*w]:[o.x1+g,o.z0+s-2*w-dp]
-   if(root(x,y,z,h,size))for(const t of [-1,1]){const k=between(.4,.7),q=t*size*.6;root(x+(s<2*w?q:0),y,z+(s<2*w?0:q),h*k,size*k*1.2)}
+  for(let s=R();s<2*(w+dp);s+=2.3){
+   if(R()>.34)continue
+   const [x,z,nx,nz]=s<w?[o.x0+s,o.z0,0,-1]:s<2*w?[o.x0+s-w,o.z1,0,1]:s<2*w+dp?[o.x0,o.z0+s-2*w,-1,0]:[o.x1,o.z0+s-2*w-dp,1,0]
+   if(climber(x,y,z,nx,nz,Math.min(o.y1-y,between(1.2,3.6)),between(.5,.9))&&R()<.5)shrub(x+nx*.4,y,z+nz*.4,between(.5,1.1),between(.6,1))
   }
  }
 }
-// ---- Ledges: where a floor ends (no floor just outside), thickets pile up along the edge and, on upper floors, spill over it.
+// ---- Floor edges: shrubs rooted at the edge and, on upper floors, vines over it.
 for(const [x0,x1,z0,z1,y] of floors){
  if(y<0)continue
  for(const [ax,az,bx,bz,nx,nz] of [[x0,z0,x1,z0,0,-1],[x0,z1,x1,z1,0,1],[x0,z0,x0,z1,-1,0],[x1,z0,x1,z1,1,0]]){
   const len=Math.hypot(bx-ax,bz-az)
-  for(let s=between(0,1.5);s<len;s+=between(1.2,3.4)){
+  for(let s=between(0,1.5);s<len;s+=between(.9,3.6)){
    const x=ax+(bx-ax)*s/len,z=az+(bz-az)*s/len
-   if(onFloor(x+nx*.35,z+nz*.35,y,0)||onBed(x,z,y)||R()>.7)continue
-   const h=between(.6,1.4),w=h*between(1.1,1.7),px=x-nx*(w*.3+.1),pz=z-nz*(w*.3+.1)
-   if(!root(px,y,pz,h,w))continue
-   for(let i=0;i<2;i++){const k=between(.4,.7),t=(i?1:-1)*w*.55;root(px-nz*t,y,pz+nx*t,h*k,w*k*1.2)}
-   const cx=x+nx*.12,cz=z+nz*.12,L=Math.min(y-lowest(cx,cz,y),between(.8,2.6))
-   if(y>1&&L>.5&&free(cx,cz,y-L,y-.1,.2))add('curtain',cx,y+.1,cz,w*1.3,L,w,Math.atan2(nx,nz))
+   if(support(x+nx*.35,y+.02,z+nz*.35,.1)!==undefined||onBed(x,z,y)||sin(x*.53+z*.17)+sin(z*.41-x*.23)<.25||R()>.8)continue
+   const h=R()<.25?between(1.3,2.4):between(.3,1),o=between(.25,2),u=between(-.8,.8)
+   if(!shrub(x-nx*o+nz*u,y,z-nz*o-nx*u,h,h*between(.8,1.7)))continue
+   if(y>1){const e=between(.3,.8);curtain(x+nz*e+nx*.06,z-nx*e+nz*.06,x-nz*e+nx*.06,z+nx*e+nz*.06,y-.1,between(.8,2.4))}
   }
  }
 }
-// ---- Pillar heads: a canopy wraps the top of many posts and columns and hangs from it, well above head height.
+// ---- Posts and columns: climbers from the floor to the head, and vines from whatever the head carries.
 for(const o of solids){
  const w=o.x1-o.x0,dp=o.z1-o.z0,h=o.y1-o.y0
- if(w>1.3||dp>1.3||h<3||h>8||R()>.6)continue
- const x=(o.x0+o.x1)/2,z=(o.z0+o.z1)/2,top=o.y1-between(.45,.9)
+ if(w>1.3||dp>1.3||h<3||h>8||R()>.5)continue
+ const x=(o.x0+o.x1)/2,z=(o.z0+o.z1)/2
  if(onBed(x,z,o.y0))continue
- for(let i=0,a=R()*6.283;i<3;i++,a+=2.1){
-  const r=between(.45,.8),px=x+cos(a)*(w/2+r*.4),pz=z+sin(a)*(dp/2+r*.4),py=top-R()*.5
-  if(py-r*.3<lowest(px,pz,py)||!free(px,pz,py,py+r*.5,r*.25))continue
-  add('clump',px,py,pz,r,r,r,R()*6.283)
-  const L=Math.min(py-lowest(px,pz,py),between(.6,1.8))
-  if(L>.4&&free(px,pz,py-L,py-.1,.15))add('curtain',px,py,pz,r*1.3,L,r*1.3,Math.atan2(cos(a),sin(a)))
+ wrap(x,z,w,dp,o.y0,h-.1,[[1,0],[-1,0],[0,1],[0,-1]].filter(()=>R()<.5))
+ for(const s of [-1,1])curtain(x-w/2,z+s*(dp/2+.03),x+w/2,z+s*(dp/2+.03),o.y1-.2,between(.6,1.6))
+}
+// ---- Roof beams: thick curtains hung from stretches of the long beams over the terminal and platforms.
+for(const [x0,x1,y0,y1,z0,z1] of pvBoxes){
+ const w=x1-x0,dp=z1-z0
+ if(y0<3.8||y0>18||y1-y0>.45||Math.min(w,dp)>.45||Math.max(w,dp)<5||x1<-105||x0>20||z1<-80||z0>70)continue
+ const L=Math.max(w,dp)
+ for(let s=between(0,22);s<L-1;s+=between(14,34)){
+  const e=Math.min(L,s+between(1.4,3.4))
+  if(w>dp)curtain(x0+s,(z0+z1)/2,x0+e,(z0+z1)/2,y0,between(1.6,3.6))
+  else curtain((x0+x1)/2,z0+s,(x0+x1)/2,z0+e,y0,between(1.6,3.6))
  }
 }
 let triangles=0
 for(const [key,list] of cells){
- const [kind,v]=key.split(','),g=shapesOf[kind][+v],m=new T.InstancedMesh(g,mat,list.length)
- list.forEach(([mx,col],i)=>{m.setMatrixAt(i,mx);m.setColorAt(i,col)})
- m.castShadow=kind==='clump';m.receiveShadow=true;scene.add(m);cullBy(m)
- triangles+=list.length*g.attributes.position.count/3
+ const [kind,,,lod]=key.split(','),[g,m,cast]=kinds[kind],mesh=new T.InstancedMesh(g,m,list.length)
+ list.forEach(([mx,col],i)=>{mesh.setMatrixAt(i,mx);mesh.setColorAt(i,col)})
+ mesh.name='plant-'+kind;mesh.castShadow=cast&&lod==='0';mesh.receiveShadow=true
+ mesh.layers.set(1) // the main camera sees layer 1; the water reflection pass does not
+ if(lod==='1')mesh.userData.far=FAR
+ scene.add(mesh);cullBy(mesh)
+ triangles+=list.length*(g.index?g.index.count:g.attributes.position.count)/3
 }
-window.__growth={...count,triangles,meshes:cells.size}
+window.__growth={plants:plants.length,...count,triangles,meshes:cells.size}
 console.info('growth:',JSON.stringify(window.__growth))
 }

@@ -50,11 +50,13 @@ for(let i=0;i<46;i++){
 // Own instanced cards for the growth: the plant batches would drop any card that touches the steel it hangs from.
 const cards=new Map()
 function card(mat,x,y,z,w,h,q){
+ if(mat!==grass)return // leaf masses are grown by world-growth.js; the calls keep the R() draws
  if(!cards.has(mat))cards.set(mat,[])
  dummy.position.set(x,y,z);dummy.scale.set(w,h,1);dummy.quaternion.copy(q);dummy.updateMatrix();cards.get(mat).push(dummy.matrix.clone())
 }
 // A thick hanging mass: its top is tucked under the floor edge or a beam, and it tapers downward.
 function hangMass(x,z,len,r){
+ plantReq.push({k:'hang',x,y:CEIL-.1,z,w:r*2,len:len+.3})
  for(let i=0;i<34;i++){
   const t=R()**1.5,h=between(.45,.95),y=Math.max(2.45+h/2,CEIL-.1-t*len-h/2),k=r*(1-.65*t)
   card(i%3?ivy:leaves,x+between(-k,k),Math.min(y,CEIL-h/2),z+between(-k,k),between(.5,.9)*(1-.35*t),h,qe(between(-.2,.2),R()*6.283,Math.PI+between(-.2,.2)))
@@ -65,6 +67,7 @@ const clear=(x,z,r)=>!columnNear(x,z,r)&&!solids.some(o=>o.y0<1.2&&o.y1>.05&&x+r
 // Growth rooted on the floor: a low mound of leaves ringed with grass.
 function thicket(x,z,r){
  if(!clear(x,z,r))return
+ plantReq.push({k:'mass',x,y:0,z,w:r*1.7,h:r*.9,depth:.2})
  for(let i=0;i<22;i++){
   const a=R()*6.283,d=Math.sqrt(R())*r*.75,s=between(.45,.85)*(1.1-d/r*.5),y=s*.34+Math.max(0,(1-d/r)*between(0,.45))
   card(leaves,x+cos(a)*d,y,z+sin(a)*d,s,s*.8,qe(between(-.7,.2),R()*6.283,between(-.3,.3)))

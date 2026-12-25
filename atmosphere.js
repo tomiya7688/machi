@@ -39,7 +39,8 @@ const atmo=(()=>{
  // Under each open bay of the arrival-hall ceiling (ARRIVAL_HOLES, world-platform.js; the grating sits at y 5). The tip is at the grating and the shaft falls toward the floor.
  // Radius scales with the bay (estimate). Opacity is kept low, and the weather factor (w.shaft) scales it below.
  ARRIVAL_HOLES.forEach(([x0,x1,z0,z1])=>{
-  shaft((x0+x1)/2,5,(z0+z1)/2,5*1.45,Math.min(x1-x0,z1-z0)*.4,rnd(.05,.07))
+  const r=Math.min(x1-x0,z1-z0)*.4
+  shaft((x0+x1)/2,5-r*.17,(z0+z1)/2,5*1.45,r,rnd(.05,.07)) // lowered so the tilted top rim stays under the floor above
  })
  // Platform roof light (estimate: the opening is not matched to a roof mesh). Kept from before, tinted only.
  shaft(4,9,-14,9*1.45,rnd(1.4,2.2),rnd(.025,.05))
