@@ -25,9 +25,10 @@ const atmo=(()=>{
   g.fillStyle=l;g.fillRect(0,0,w,h)
  })
  const shafts=[]
+ // Blue-green, muted (estimate): the glass-grate light of CLAUDE.md, not a warm sun.
  function shaft(x,y,z,len,r,op){
   const m=new T.Mesh(new T.CylinderGeometry(r*.25,r,len,16,1,true),
-   new T.MeshBasicMaterial({map:shaftTex,color:0xffd9a0,transparent:true,opacity:op,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,fog:true}))
+   new T.MeshBasicMaterial({map:shaftTex,color:0x9fd8cc,transparent:true,opacity:op,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,fog:true}))
   // sun direction is (-37,58,-31)-ish: light travels toward +x,-y,+z
   const dir=new T.Vector3(37,-58,31).normalize()
   m.position.set(x,y,z).addScaledVector(dir,len/2)
@@ -35,8 +36,13 @@ const atmo=(()=>{
   m.renderOrder=3;scene.add(m)
   shafts.push({m,op,p:rnd(0,6.28),s:rnd(.15,.4)})
  }
- const sp=[[-54,14,20],[-58,15,40],[4,9,-14]]
- sp.forEach((p,i)=>shaft(p[0],p[1],p[2],p[1]*1.45,rnd(1.4,2.2),rnd(.025,.05)))
+ // Under each open bay of the arrival-hall ceiling (ARRIVAL_HOLES, world-platform.js; the grating sits at y 5). The tip is at the grating and the shaft falls toward the floor.
+ // Radius scales with the bay (estimate). Opacity is kept low, and the weather factor (w.shaft) scales it below.
+ ARRIVAL_HOLES.forEach(([x0,x1,z0,z1])=>{
+  shaft((x0+x1)/2,5,(z0+z1)/2,5*1.45,Math.min(x1-x0,z1-z0)*.4,rnd(.05,.07))
+ })
+ // Platform roof light (estimate: the opening is not matched to a roof mesh). Kept from before, tinted only.
+ shaft(4,9,-14,9*1.45,rnd(1.4,2.2),rnd(.025,.05))
  // lamp glow
  const lamps=[[-56,5,22],[6,4,-24]].map((p,i)=>{
   const l=new T.PointLight(0xffb868,.45,10,2);l.position.set(...p);scene.add(l)
@@ -95,6 +101,33 @@ const atmo=(()=>{
  rainGeo.setAttribute('position',new T.BufferAttribute(rp,3))
  const rainMat=new T.LineBasicMaterial({color:0x6a7b82,transparent:true,opacity:0,depthWrite:false,fog:true})
  const rain=new T.LineSegments(rainGeo,rainMat);rain.frustumCulled=false;scene.add(rain)
+ // Roof cover: rain is drawn only where the sky above is open. Each RCELL x RCELL cell (world x/z) stores the highest surface above it,
+ // found by a straight-up raycast from RTOP m against the meshes built at load that reach above RMINH (sky dome, water and the rain are left out).
+ // Cells are computed on demand, RCAP per frame and only while it rains, then kept. A streak whose head is below the stored surface is hidden.
+ // Limits: meshes added after load (island growth tiles, the boat) are not roof candidates; a cell not yet computed hides its streaks for that frame.
+ const RCELL=3,RTOP=60,RMINH=1.5,RCAP=4
+ scene.updateMatrixWorld(true)
+ const roofCand=[],_bb=new T.Box3()
+ scene.traverse(o=>{
+  if(!o.isMesh||o===sky||o===water||o===rain)return
+  let box
+  if(o.isInstancedMesh){o.computeBoundingBox();box=o.boundingBox}
+  else{if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();box=o.geometry.boundingBox}
+  if(!box)return
+  if(_bb.copy(box).applyMatrix4(o.matrixWorld).max.y>RMINH)roofCand.push(o)
+ })
+ const roofMats=roofCand.map(o=>[].concat(o.material))
+ const roofRay=new T.Raycaster(),roofOrg=new T.Vector3(),roofDir=new T.Vector3(0,-1,0)
+ const roofMap=new Map()
+ // Highest surface above (x,z), or -Infinity for open sky. Back faces count too, so the winding of a roof does not matter.
+ function roofAt(x,z){
+  roofOrg.set(x,RTOP,z);roofRay.set(roofOrg,roofDir)
+  const saved=roofMats.map(ms=>ms.map(m=>{const s=m.side;m.side=T.DoubleSide;return s}))
+  const hits=roofRay.intersectObjects(roofCand,false)
+  roofMats.forEach((ms,i)=>ms.forEach((m,k)=>{m.side=saved[i][k]}))
+  return hits.length?hits[0].point.y:-Infinity
+ }
+ const roofKey=(ix,iz)=>(ix+8192)*16384+(iz+8192)
  let lastT=null
  return {update(now,cam){
   const t=now*.001
@@ -118,18 +151,30 @@ const atmo=(()=>{
   sun.intensity=SUN0*w.sun
   HEMI.intensity=HEMI0*w.hemi
   if(WD)WD.value=WD0*w.dist
-  // rain is hidden inside the station hall. ESTIMATE of the hall in world x/z (not measured): x -40..10, z -20..40
-  const p=cam.position,inHall=p.x>-40&&p.x<10&&p.z>-20&&p.z<40
+  const p=cam.position
   rain.position.set(p.x,0,p.z)
+  const rainOn=w.rain>0
+  let budget=RCAP
   for(let i=0;i<RN;i++){
    ry[i]-=9*dtS;if(ry[i]<0)ry[i]+=RH
    const j=i*6
    rp[j]=rx[i];rp[j+1]=ry[i];rp[j+2]=rz[i]
    rp[j+3]=rx[i];rp[j+4]=ry[i]-.9;rp[j+5]=rz[i]
+   if(rainOn){
+    const wx=p.x+rx[i],wz=p.z+rz[i],ix=Math.floor(wx/RCELL),iz=Math.floor(wz/RCELL),key=roofKey(ix,iz)
+    let c=roofMap.get(key)
+    if(c===undefined&&budget>0){budget--;c=roofAt((ix+.5)*RCELL,(iz+.5)*RCELL);roofMap.set(key,c)}
+    // a streak under a surface (or in a cell not computed yet) is collapsed to a point, so it draws nothing
+    if(c===undefined||ry[i]<c){rp[j+3]=rp[j];rp[j+4]=rp[j+1];rp[j+5]=rp[j+2]}
+   }
   }
   rainGeo.attributes.position.needsUpdate=true
-  rainMat.opacity=.6*w.rain*(inHall?0:1)
+  rainMat.opacity=.6*w.rain
  },
+ // TEST ONLY: roof surface height at (x,z) (-Infinity = open sky), candidate count, cached cells, streaks drawn in the last frame, and those drawn in the cell at (x,z)
+ roofProbe(x,z){let drawn=0,inCell=0;const ix=Math.floor(x/RCELL),iz=Math.floor(z/RCELL)
+  for(let i=0;i<RN;i++)if(rp[i*6+1]!==rp[i*6+4]){drawn++;const wx=rain.position.x+rx[i],wz=rain.position.z+rz[i];if(Math.floor(wx/RCELL)===ix&&Math.floor(wz/RCELL)===iz)inCell++}
+  return {at:roofAt(x,z),cands:roofCand.length,cells:roofMap.size,drawn,inCell}},
  // SCREENSHOTS ONLY: pins one weather state by name ('薄曇り','霧','雨','雨上がり'); null resumes the random sequence
  forceWeather(name){forced=WX.find(s=>s.name===name)||null},
  // TEST ONLY: returns the next state name after prevName (used by the shoot script to check the sequence rules)

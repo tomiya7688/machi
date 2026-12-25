@@ -234,7 +234,7 @@ const FAC_DATA={"shells":[{"id":"way/729350752","name":"Aichi Sky Expo","kind":"
   geo.setAttribute('color',new T.Float32BufferAttribute(ch.C,3))
   geo.computeVertexNormals()
   const mesh=new T.Mesh(geo,mat)
-  mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh)
+  mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);cullBy(mesh)
  }
  console.info('facilities: triangles',facTriCount.n,'chunks',facChunks.size,'built',JSON.stringify(cnt),'skipped',facSkipped.length,facSkipped.join('; '))
 }

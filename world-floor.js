@@ -97,6 +97,7 @@ for(const [x0,x1,z0,z1,y] of [...cracks,...extra]){
  crackLine((x0+x1)/2-cos(dir)*len/2,(z0+z1)/2-sin(dir)*len/2,y,dir,len,between(.018,.042),0)
  if(spots.length>from)crackSpots.push(spots.slice(from))
 }
+window.__crackSpots=crackSpots
 gaps.build(new T.MeshStandardMaterial({vertexColors:true,roughness:.97,side:T.DoubleSide}),false)
 
 // --- Moss: flat mats with ragged, speckled, soft edges (alpha texture, 2x2 variants).
