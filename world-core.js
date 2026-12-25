@@ -57,10 +57,10 @@ const glass=new T.MeshStandardMaterial({transparent:true,opacity:.23,color:0x80c
 const shapes=[new T.BoxGeometry(),new T.CylinderGeometry(.5,.5,1,10),new T.PlaneGeometry()]
 const cylLow=shapes.push(new T.CylinderGeometry(.5,.5,1,6))-1 // 6-sided cylinder for thin pieces (under 30 cm across). Estimate: about 2 px or less on screen; 24 instead of 40 triangles each.
 const batches=new Map(),dummy=new T.Object3D(),walls=[],solids=[]  // every solid box, for plant and object physics (full AABB)
-function piece(k,x,y,z,w,h,d,color,mat=metal,rot=null){
+function piece(k,x,y,z,w,h,d,color,mat=metal,rot=null,lod=null){ // lod: userData range for the batch (far / near, metres), see the render hook below
  if(k===1&&Math.max(w,d)<.3)k=cylLow
  const key=mat.id+'-'+k+'-'+Math.floor(x/32)+'-'+Math.floor(z/32)
- if(!batches.has(key))batches.set(key,{k,mat,items:[]})
+ if(!batches.has(key))batches.set(key,{k,mat,items:[],lod})
  dummy.position.set(x,y,z);dummy.scale.set(w,h,d);dummy.rotation.set(0,0,0)
  if(rot)dummy.quaternion.copy(rot)
  dummy.updateMatrix();batches.get(key).items.push([dummy.matrix.clone(),new T.Color(color)])
@@ -104,7 +104,8 @@ renderer.render=(s,c,...rest)=>{
   const cut=2.2/Math.max(scene.fog.density,1e-4)
   for(const [o,p,r] of cullable){
    const reach=o.castShadow?Math.max(0,p.y+r)*SUN_REACH:0
-   o.visible=_d.copy(c.position).distanceTo(p)-r<Math.min(cut+reach,o.userData.far??1e9) // far: detail that is dropped at distance
+   const dn=_d.copy(c.position).distanceTo(p)-r
+   o.visible=dn<Math.min(cut+reach,o.userData.far??1e9)&&dn>=(o.userData.near??-1e9) // far: detail that is dropped at distance; near: the coarse twin that takes over there
   }
  }
  return _render(s,c,...rest)

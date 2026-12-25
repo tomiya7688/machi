@@ -90,11 +90,13 @@ function trDoor(x,s,Z,w){
  tb(TR_AX+s*1.05,.006,Z,.42,.012,w,trFrame)
 }
 // One seat of a 2+2 row: cushion on a pedestal, narrow high back with a rounded top and side wings, white cover wrapped over the headrest, armrest.
+const SEAT_LOD=8 // metres: seat upholstery is drawn fine nearer than this (estimate)
 const trRoll=new T.Quaternion().setFromAxisAngle(new V(0,0,1),pi/2)
 const Q3=(x,y,z)=>new T.Quaternion().setFromEuler(new T.Euler(x,y,z))
 function trSeat(X,Z,s){
  const fab=trFab[rand()<.5?0:1]
- const P=(k,x,y,z,w,h,d,c,m=MATS.leather)=>piece(SHAPE_BEVEL[k],x,y,z,w,h,d,c,m)
+ // Upholstery is drawn twice: the fine shape within SEAT_LOD metres, the coarse twin (world-materials.js) beyond it. Same position, colour and rand() use.
+ const P=(k,x,y,z,w,h,d,c,m=MATS.leather)=>{piece(SHAPE_BEVEL[k],x,y,z,w,h,d,c,m,null,{far:SEAT_LOD});piece(SHAPE_BEVEL[k+'Lo'],x,y,z,w,h,d,c,m,null,{near:SEAT_LOD})}
  P('cushion',X,.43,Z+.01,.43,.15,.48,fab)
  tb(X,.345,Z-.01,.39,.04,.4,trFrame)
  tb(X,.19,Z-.04,.1,.38,.26,trFrame)

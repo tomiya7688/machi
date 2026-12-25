@@ -30,10 +30,11 @@ function plantInStruct(m,a){ const e=m.elements
   const inSoil=soilRects.some(r=>x>r[0]&&x<r[1]&&z>r[2]&&z<r[3])
   for(const i of l){ const b=pvBoxes[i]; if(inSoil&&b[3]<=.12)continue; if(x>b[0]+.02&&x<b[1]-.02&&y>b[2]+.02&&y<b[3]-.02&&z>b[4]+.02&&z<b[5]-.02)return true } }
  return false }
-for(const {k,mat,items} of batches.values()){
+for(const {k,mat,items,lod} of batches.values()){
  if(mat.alphaTest>0){ const g=shapes[k===cylLow?1:k]; g.computeBoundingBox(); for(let i=items.length-1;i>=0;i--) if(!plantFree(items[i][0],g.boundingBox)||trackGround(items[i][0])||plantInStruct(items[i][0],vertsOf(k))||(items[i][0].elements[13]<.5&&!groundAt(items[i][0].elements[12],items[i][0].elements[14])))items.splice(i,1) } // alphaTest is used only by the plant leaf materials
  const mesh=new T.InstancedMesh(shapes[k],mat,items.length)
  items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)})
  mesh.castShadow=mat!==glass;mesh.receiveShadow=true;scene.add(mesh);cullBy(mesh)
+ if(lod)Object.assign(mesh.userData,lod)
 }
 batches.clear()

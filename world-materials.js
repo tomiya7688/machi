@@ -46,8 +46,8 @@ SHAPE_BEVEL.soft=shapes.push(rounded(1))-1
 
 // ---- Curved upholstery: superellipsoids filling the unit cube (scaled per instance). ex: roundness seen from above,
 // ey: roundness of the profile, taper: how much the top draws in.
-function padded(ex,ey,taper){
- const U=16,W=10,p=[],idx=[],pw=(v,e)=>Math.sign(v)*Math.abs(v)**e
+function padded(ex,ey,taper,U=16,W=10){
+ const p=[],idx=[],pw=(v,e)=>Math.sign(v)*Math.abs(v)**e
  for(let j=0;j<=W;j++){const b=-pi/2+pi*j/W,y=pw(sin(b),ey),r=pw(cos(b),ey),k=1-taper*Math.max(0,y)**2
   for(let i=0;i<=U;i++){const a=2*pi*i/U;p.push(.5*r*pw(cos(a),ex)*k,.5*y,.5*r*pw(sin(a),ex))}}
  for(let j=0;j<W;j++)for(let i=0;i<U;i++){const a=j*(U+1)+i,c=a+U+1;if(j)idx.push(a,c,a+1);if(j<W-1)idx.push(a+1,c,c+1)}
@@ -57,6 +57,10 @@ function padded(ex,ey,taper){
 SHAPE_BEVEL.back=shapes.push(padded(.45,.42,.16))-1
 SHAPE_BEVEL.pad=shapes.push(padded(.6,.62,0))-1
 SHAPE_BEVEL.cushion=shapes.push(padded(.4,.5,0))-1
+// Coarse versions (8 x 6 instead of 16 x 10, about a quarter of the triangles) for seats seen from beyond 8 m. Estimate: under 1 px of silhouette difference at that range.
+SHAPE_BEVEL.backLo=shapes.push(padded(.45,.42,.16,8,6))-1
+SHAPE_BEVEL.padLo=shapes.push(padded(.6,.62,0,8,6))-1
+SHAPE_BEVEL.cushionLo=shapes.push(padded(.4,.5,0,8,6))-1
 
 // ---- Noise for ageing: three independent tileable channels (8, 32 and 16 cells), each spread evenly over 0..1,
 // so a threshold in the shader is a share of the surface.
