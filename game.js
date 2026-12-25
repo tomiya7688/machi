@@ -85,6 +85,8 @@ function journal(){
  floorMap()
 }
 $('#book').onclick=journal;$('#action').onclick=()=>boatKey()||read();$('#sail').onclick=startSail
+// Touch jump button (shown only on coarse pointers, see index.html). Same one-shot flag as Space.
+$('#jump').onpointerdown=e=>{e.preventDefault();jumpQ=true}
 let x=-3.23,z=3.35,y=0,eyeY=y,yaw=.204,pitch=-.044,walk=0,joyX=0,joyY=0
 if(camera.aspect<.8){z=5.5;yaw=.31}
 let vx=0,vz=0,vy=0,airborne=false,jumpQ=false // vx/vz: eased ground velocity (m/s); vy: vertical velocity; jumpQ: Space pressed
@@ -125,6 +127,7 @@ const pad=$('#pad')
 pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);pad.onpointermove(e)}
 pad.onpointermove=e=>{
  if(!pad.hasPointerCapture(e.pointerId))return
+ // Stick deflection: the vector length is the push strength (light < 0.9 walks, full >= 0.9 runs)
  const r=pad.getBoundingClientRect(),a=e.clientX-r.x-50,b=e.clientY-r.y-50,l=Math.max(32,Math.hypot(a,b))
  joyX=a/l;joyY=b/l;$('#stick').style.transform='translate('+joyX*32+'px,'+joyY*32+'px)'
 }
@@ -183,8 +186,9 @@ function trackBedBlocks(X,Z){ return X>3.8&&X<9.2&&Z>-77&&Z<1&&waterY-BOAT_DRAFT
 function boatBlocked(X,Z){
  return Math.abs(Z+40)<3&&(X>-7.75&&X<-6||X>14&&X<15.5)||(X>-170&&X<-109.5&&Z>-42&&Z<20)||(X>-109.5&&X<-98.5&&Z>-3.5&&Z<1.5&&causewayTop(-X)>waterY-BOAT_DRAFT)||t2BoatBlocked(X,Z)||trackBedBlocks(X,Z)
 }
-// Island ground (world-island.js, top ISLAND_GROUND_Y) is a solid for the boat: it can cross only when the keel (waterY - BOAT_DRAFT) clears the ground top.
-function floatsOn(X,Z){ return !islandGroundAt(X,Z)||waterY>=ISLAND_GROUND_Y+BOAT_DRAFT }
+// Island ground (world-island.js, top ISLAND_GROUND_Y) is a solid for the boat: it can cross only while the water covers the ground top (waterY >= ISLAND_GROUND_Y).
+// This one level is shared by grounding (boatNudge), sailing (floatsOn), stepping out (stepOutGrounded, islandWalkable) and reboarding (loop), so no tide height leaves the player with neither option.
+function floatsOn(X,Z){ return !islandGroundAt(X,Z)||waterY>=ISLAND_GROUND_Y }
 // On foot, the exposed island ground (top ISLAND_GROUND_Y) is walkable while the tide is below it. floor() stays unchanged, because boat physics reads undefined as water.
 // Cells the walker must not stand on at island ground height: the track bed (raised, top y 0) and the apron/causeway strip (floor() when open, boatBlocked zones).
 function boatOnlyZone(X,Z){ return X>3.8&&X<9.2&&Z>-77&&Z<1||X>-170&&X<-98.5&&Z>-42&&Z<20 }
@@ -219,6 +223,17 @@ function dockHint(){
   for(const d of DOCKS) if(Math.hypot(boat.x-d.water[0],boat.z-d.water[1])<2.6)return boat.auto?'渡航中':'降りる（<span class="kb">Qで</span>対岸へ）'
   if(zaBoatAtPier()&&zaDeckOK()||t2BoatInPool())return '上陸' }
  return ''
+}
+// Visible ladders. world-quay.js draws the rungs in dark concrete colours, and its batches are flushed before this file runs,
+// so they read as a hint only. These meshes are added here: pale rails and rungs on the same spots, slightly larger than
+// the quay ones (so no faces share a plane), with the rails rising 0.7 m above the walkway so the climb is easy to find.
+const LADDER_RAIL_MAT=new T.MeshStandardMaterial({color:0x9aa39c,roughness:.6,metalness:.35})
+const LADDER_RUNG_MAT=new T.MeshStandardMaterial({color:0xc4bca4,roughness:.55,metalness:.3})
+const LADDER_RAIL_GEO=new T.BoxGeometry(.12,3.7,.08),LADDER_RUNG_GEO=new T.BoxGeometry(.22,.045,.72)
+for(const L of LADDERS){
+ const {cx,z}=L
+ for(const dz of [-.35,.35]){const r=new T.Mesh(LADDER_RAIL_GEO,LADDER_RAIL_MAT);r.position.set(cx,-1.15,z+dz);scene.add(r)}
+ for(let k=0;k<=12;k++){const g=new T.Mesh(LADDER_RUNG_GEO,LADDER_RUNG_MAT);g.position.set(cx,-k*LADDER_RUNG,z);scene.add(g)}
 }
 // Ladder climbing (replaces the teleport). ladder: {i: dock index, mode: 'board' | 'leave'}. y is on the rung grid (0 .. -3).
 // While on a ladder the player moves only by rungs: S goes down, W goes up. Going up always reaches the walkway,
@@ -460,7 +475,7 @@ function loop(now){
  retreatNoteUntil=performance.now()+6000
  }
  tideHUD()
- // Tide over the exposed ground while on foot: the player is put back in the boat, which floats again from waterY -1.6 (boatNudge).
+ // Tide over the exposed ground while on foot: the player is put back in the boat, which floats again from waterY ISLAND_GROUND_Y (boatNudge).
  if(!boat.on&&!ladder&&waterY>=ISLAND_GROUND_Y&&floor(x,z)===undefined&&islandGroundAt(x,z)){boat.on=true;boat.grounded=false;x=boat.x;z=boat.z;y=waterY+.4;airborne=false;vx=vz=0;floodNoteUntil=performance.now()+6000}
  if(modal.open){clear();jumpQ=false;vx=vz=0;if(document.pointerLockElement)document.exitPointerLock();requestAnimationFrame(loop);return}
  const key=k=>Number(keys.has(k))
@@ -468,7 +483,8 @@ function loop(now){
  pitch=Math.min(1.44,Math.max(-1.44,pitch+(key('ArrowUp')-key('ArrowDown'))*dt))
  let f=key('KeyW')-key('KeyS')-joyY,r=key('KeyD')-key('KeyA')+joyX
  // Target speed (walk 3.1 / run 6 m/s) in the input direction; the real velocity eases toward it for weighted start and stop
- let goal=(key('ShiftLeft')||key('ShiftRight')||Math.abs(joyY)>.93?6:3.1)/Math.max(1,Math.hypot(f,r))*t2Slow(x,z)
+ // Run with Shift, or with a full stick push (length >= 0.9); a light push walks at a speed proportional to the push
+ let goal=(key('ShiftLeft')||key('ShiftRight')||Math.hypot(joyX,joyY)>=.9?6:3.1)/Math.max(1,Math.hypot(f,r))*t2Slow(x,z)
  let ease=Math.min(1,dt*10)
  vx+=((r*cos(yaw)-f*sin(yaw))*goal-vx)*ease
  vz+=((-f*cos(yaw)-r*sin(yaw))*goal-vz)*ease
