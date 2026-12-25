@@ -176,8 +176,12 @@ boat.mesh.position.set(boat.x,WATER_Y+.1,boat.z);scene.add(boat.mesh)
 function nearDock(X,Z){ return DOCKS.some(d=>Math.abs(Z-d.water[1])<3&&Math.abs(X-d.water[0])<3) }
 // The apron (X -170..-109.5, Z -42..20, same extent as floor()) stays solid. The causeway strip (Z -3.5..1.5) blocks the boat only while its deck top is above the keel, so a submerged causeway leaves the channel open.
 const BOAT_DRAFT=.3 // keel depth below the water surface (estimate)
+// Track bed (world-track.js, soilRects box X 3.8..9.2, Z -77..1, top y 0): a raised ballast bed. It blocks the boat unless the keel (waterY - BOAT_DRAFT) clears its top.
+// The tide never reaches that height (waterY max -0.475), so the bed is always dry for the boat.
+const TRACK_BED_TOP=0
+function trackBedBlocks(X,Z){ return X>3.8&&X<9.2&&Z>-77&&Z<1&&waterY-BOAT_DRAFT<TRACK_BED_TOP }
 function boatBlocked(X,Z){
- return Math.abs(Z+40)<3&&(X>-7.75&&X<-6||X>14&&X<15.5)||(X>-170&&X<-109.5&&Z>-42&&Z<20)||(X>-109.5&&X<-98.5&&Z>-3.5&&Z<1.5&&causewayTop(-X)>waterY-BOAT_DRAFT)||t2BoatBlocked(X,Z)
+ return Math.abs(Z+40)<3&&(X>-7.75&&X<-6||X>14&&X<15.5)||(X>-170&&X<-109.5&&Z>-42&&Z<20)||(X>-109.5&&X<-98.5&&Z>-3.5&&Z<1.5&&causewayTop(-X)>waterY-BOAT_DRAFT)||t2BoatBlocked(X,Z)||trackBedBlocks(X,Z)
 }
 // Island ground (world-island.js, top ISLAND_GROUND_Y) is a solid for the boat: it can cross only when the keel (waterY - BOAT_DRAFT) clears the ground top.
 function floatsOn(X,Z){ return !islandGroundAt(X,Z)||waterY>=ISLAND_GROUND_Y+BOAT_DRAFT }
