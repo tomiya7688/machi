@@ -1,13 +1,16 @@
 // Four cars, open boarding doors, central aisle and paired seats.
 const blue=0x1774bc
 // Central aisle floor: muted, dirty grey-brown (blue is still used by other objects, so it is not changed).
-const aisleFloor=0x57534c
+// Interior albedo (train only; the window light is dim, so the colours are lifted by hand).
+// Floor, seats and doors are lightened here so they read in the dark car. Values are ESTIMATES (tuned by screenshot).
+const aisleFloor=0x7e766a
+const seatBlue=0x4f7290,seatBack=0x5c7a93,doorBlue=0x2f6486,doorWin=0x33525f
 for(let car=0;car<4;car++){
  let z=-12-car*19.6
  box(-5.6,-.23,z,2.7,.46,19.6,aisleFloor)
  // Worn floor: seams between boards and a few dark debris patches (fixed positions, no rand()).
- for(let j=-9;j<=9;j+=1.6)box(-5.6,.004,z+j,2.68,.008,.035,0x2c2a26)
- for(let j=-8;j<=8;j+=4)box(-5.6+(car%2?.5:-.45),.006,z+j+car*.7,.5,.012,.4,0x3b3730)
+ for(let j=-9;j<=9;j+=1.6)box(-5.6,.004,z+j,2.68,.008,.035,0x4d4840)
+ for(let j=-8;j<=8;j+=4)box(-5.6+(car%2?.5:-.45),.006,z+j+car*.7,.5,.012,.4,0x5e5749)
  box(-5.6,2.72,z,2.76,.22,19.6,white)
  box(-5.6,2.91,z,2.6,.26,19.4,0xb9c3c5)
  for(let side of [-1,1]){
@@ -22,8 +25,8 @@ for(let car=0;car<4;car++){
  box(x,1.45,z+j,.04,1.38,.97,white,false,glass)
  if(j<5&&j>-7){
  let X=-5.6+side*.995
- box(X,.4,z+j,.87,.27,.65,0x284d71,true)
- box(X,.88,z+j-.32,.88,1,.17,0x314c69)
+ box(X,.4,z+j,.87,.27,.65,seatBlue,true)
+ box(X,.88,z+j-.32,.88,1,.17,seatBack)
  box(X,1.26,z+j-.31,.76,.26,.2,0xd0d6ca)
  }
  }
@@ -34,8 +37,8 @@ for(let car=0;car<4;car++){
  for(let i=0;i<4;i++)foliage(-5.6+side*1.2,1.2+rand()*1.2,z-8+rand()*16,.7,1.3,true,2)
  for(let k of [-1,1]){
  let Z=z+7.35+k*1.35
- box(x,1.22,Z,.19,2.44,.7,cobalt)
- box(x,1.48,Z,.207,.93,.42,0x19323c)
+ box(x,1.22,Z,.19,2.44,.7,doorBlue)
+ box(x,1.48,Z,.207,.93,.42,doorWin)
  }
  for(let j=-7;j<6;j+=3)box(x,2.35,z+j,.16,.075,2.99,enamel)
  }
