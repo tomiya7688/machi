@@ -79,10 +79,10 @@ const overcast=new T.MeshBasicMaterial({map:texture(256,256,(c,w)=>{
  c.fillStyle='#8da3a8';c.fillRect(0,0,w,w)
  for(let i=0;i<60;i++){const x=R()*w,y=R()*w,r=between(20,70),g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,R()<.6?'#bccbcc66':'#5f777f55');g.addColorStop(1,'#8da3a800');c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2)}
 })})
-// Soft grey-blue light falling through each bay (estimates): a fading shaft and a pale patch on the floor.
+// Soft blue-green light falling through each bay (estimates): a fading shaft and a pale patch on the floor. The weather-aware cones are in atmosphere.js.
 const glow=(stops,radial)=>texture(64,128,(c,w,h)=>{
  const g=radial?c.createRadialGradient(32,64,0,32,64,32):c.createLinearGradient(0,0,0,h)
- stops.forEach(([p,a])=>g.addColorStop(p,'rgba(150,182,190,'+a+')'));c.fillStyle=g
+ stops.forEach(([p,a])=>g.addColorStop(p,'rgba(128,190,178,'+a+')'));c.fillStyle=g
  if(radial){c.setTransform(1,0,0,2,0,-64);c.fillRect(0,0,64,128)}else{
   c.fillRect(0,0,w,h);c.globalCompositeOperation='destination-in'
   const e=c.createLinearGradient(0,0,w,0);e.addColorStop(0,'#0000');e.addColorStop(.3,'#000');e.addColorStop(.7,'#000');e.addColorStop(1,'#0000');c.fillStyle=e;c.fillRect(0,0,w,h)

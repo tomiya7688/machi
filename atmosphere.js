@@ -25,9 +25,10 @@ const atmo=(()=>{
   g.fillStyle=l;g.fillRect(0,0,w,h)
  })
  const shafts=[]
+ // Blue-green, muted (estimate): the glass-grate light of CLAUDE.md, not a warm sun.
  function shaft(x,y,z,len,r,op){
   const m=new T.Mesh(new T.CylinderGeometry(r*.25,r,len,16,1,true),
-   new T.MeshBasicMaterial({map:shaftTex,color:0xffd9a0,transparent:true,opacity:op,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,fog:true}))
+   new T.MeshBasicMaterial({map:shaftTex,color:0x9fd8cc,transparent:true,opacity:op,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,fog:true}))
   // sun direction is (-37,58,-31)-ish: light travels toward +x,-y,+z
   const dir=new T.Vector3(37,-58,31).normalize()
   m.position.set(x,y,z).addScaledVector(dir,len/2)
@@ -35,8 +36,13 @@ const atmo=(()=>{
   m.renderOrder=3;scene.add(m)
   shafts.push({m,op,p:rnd(0,6.28),s:rnd(.15,.4)})
  }
- const sp=[[-54,14,20],[-58,15,40],[4,9,-14]]
- sp.forEach((p,i)=>shaft(p[0],p[1],p[2],p[1]*1.45,rnd(1.4,2.2),rnd(.025,.05)))
+ // Under each open bay of the arrival-hall ceiling (ARRIVAL_HOLES, world-platform.js; the grating sits at y 5). The tip is at the grating and the shaft falls toward the floor.
+ // Radius scales with the bay (estimate). Opacity is kept low, and the weather factor (w.shaft) scales it below.
+ ARRIVAL_HOLES.forEach(([x0,x1,z0,z1])=>{
+  shaft((x0+x1)/2,5,(z0+z1)/2,5*1.45,Math.min(x1-x0,z1-z0)*.4,rnd(.05,.07))
+ })
+ // Platform roof light (estimate: the opening is not matched to a roof mesh). Kept from before, tinted only.
+ shaft(4,9,-14,9*1.45,rnd(1.4,2.2),rnd(.025,.05))
  // lamp glow
  const lamps=[[-56,5,22],[6,4,-24]].map((p,i)=>{
   const l=new T.PointLight(0xffb868,.45,10,2);l.position.set(...p);scene.add(l)
