@@ -200,7 +200,9 @@ function footing(P,x,y,z,r){
 // Small weed: blades that start at the soil.
 // Walking lines and tactile strips (window.__guideRects, low on the floor): low plants keep clear of them.
 const guided=(x,y,z,m)=>y<1&&(window.__guideRects||[]).some(r=>x>r[0]-m&&x<r[1]+m&&z>r[2]-m&&z<r[3]+m)
+const cleared=(x,y,z)=>(window.growthClear||[]).some(c=>c[4]===y&&x>c[0]&&x<c[1]&&z>c[2]&&z<c[3])
 function tuft(x,y,z,s){
+ if(cleared(x,y,z))return
  if(!open(x,y+.1,z)||onBed(x,z,y)||!drawn(x,y,z)||guided(x,y,z,.1))return
  const P=plant('tuft',new V(x,y,z));soil(x,y,z,s*.3)
  for(let i=0;i<3;i++){
@@ -212,6 +214,7 @@ function tuft(x,y,z,s){
 // Thicket: one crack with roots, many stems out of it, leaf masses along them down to knee height and at the tips.
 const shrubs=[]
 function shrub(x,y,z,h,w){
+ if(cleared(x,y,z))return false
  if(!open(x,y+.12,z)||!open(x,y+h*.45,z)||onBed(x,z,y)||support(x,y+.02,z,.08)===undefined||!drawn(x,y,z)||guided(x,y,z,w+.25))return false
  if(shrubs.some(p=>Math.abs(p[1]-y)<.5&&Math.hypot(p[0]-x,p[2]-z)<(p[3]+w)*.3))return false
  shrubs.push([x,y,z,w])
