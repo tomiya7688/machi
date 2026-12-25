@@ -44,6 +44,76 @@ function rounded(seg){
 SHAPE_BEVEL.edge=shapes.push(rounded(0))-1
 SHAPE_BEVEL.soft=shapes.push(rounded(1))-1
 
+// ---- Curved upholstery: superellipsoids filling the unit cube (scaled per instance). ex: roundness seen from above,
+// ey: roundness of the profile, taper: how much the top draws in.
+function padded(ex,ey,taper){
+ const U=16,W=10,p=[],idx=[],pw=(v,e)=>Math.sign(v)*Math.abs(v)**e
+ for(let j=0;j<=W;j++){const b=-pi/2+pi*j/W,y=pw(sin(b),ey),r=pw(cos(b),ey),k=1-taper*Math.max(0,y)**2
+  for(let i=0;i<=U;i++){const a=2*pi*i/U;p.push(.5*r*pw(cos(a),ex)*k,.5*y,.5*r*pw(sin(a),ex))}}
+ for(let j=0;j<W;j++)for(let i=0;i<U;i++){const a=j*(U+1)+i,c=a+U+1;if(j)idx.push(a,c,a+1);if(j<W-1)idx.push(a+1,c,c+1)}
+ const g=new T.BufferGeometry();g.setIndex(idx);g.setAttribute('position',new T.Float32BufferAttribute(p,3))
+ g.setAttribute('uv',new T.Float32BufferAttribute(new Array(p.length/3*2).fill(0),2));g.computeVertexNormals();return g
+}
+SHAPE_BEVEL.back=shapes.push(padded(.45,.42,.16))-1
+SHAPE_BEVEL.pad=shapes.push(padded(.6,.62,0))-1
+SHAPE_BEVEL.cushion=shapes.push(padded(.4,.5,0))-1
+
+// ---- Noise for ageing: three independent tileable channels (8, 32 and 16 cells), each spread evenly over 0..1,
+// so a threshold in the shader is a share of the surface.
+const ageTex=(()=>{
+ const S=256,c=document.createElement('canvas');c.width=c.height=S;const g=c.getContext('2d'),img=g.createImageData(S,S)
+ ;[8,32,16].forEach((n,ch)=>{
+  const lat=cells=>{const k=Array.from({length:cells*cells},R);return (x,y)=>{const u=x/S*cells,v=y/S*cells,i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j,s=a*a*(3-2*a),t=b*b*(3-2*b)
+   const at=(p,q)=>k[(q%cells)*cells+(p%cells)];return (at(i,j)*(1-s)+at(i+1,j)*s)*(1-t)+(at(i,j+1)*(1-s)+at(i+1,j+1)*s)*t}}
+  const o=[lat(n),lat(n*2),lat(n*4)],val=new Float32Array(S*S)
+  for(let y=0;y<S;y++)for(let x=0;x<S;x++)val[y*S+x]=o[0](x,y)+o[1](x,y)*.5+o[2](x,y)*.25
+  Array.from(val.keys()).sort((a,b)=>val[a]-val[b]).forEach((i,rank)=>img.data[4*i+ch]=rank*256/(S*S)|0)
+ })
+ for(let i=3;i<img.data.length;i+=4)img.data[i]=255
+ g.putImageData(img,0,0)
+ const t=new T.CanvasTexture(c);t.colorSpace=T.NoColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;return t
+})()
+
+// ---- A hundred years on each surface. finDull turns polish matt, finBare takes the metal away.
+const AGE={
+ floor:`
+  // tide marks of standing water: a brown film with a darker rim
+  float pool=smoothstep(.64,.68,w1)*(1.-up),rim=smoothstep(.61,.645,w1)*(1.-smoothstep(.655,.69,w1));
+  diffuseColor.rgb*=mix(vec3(1.),vec3(.76,.67,.53),pool);diffuseColor.rgb*=1.-.36*rim;
+  float spot=smoothstep(.86,.9,nB.r);diffuseColor.rgb*=mix(vec3(1.),vec3(.55,.45,.34),spot);
+  // grime packed into the joints and creeping out of them
+  float joint=1.-smoothstep(0.,.03+.24*nB.b*nB.b,vEdge);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.016,.015,.009),joint*.8);
+  float silt=smoothstep(.55,.9,nA.b*.6+nB.g*.4)*(1.-up);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.068,.045),silt*.36);
+  // runs down the upright faces, damp rising from the foot
+  float run=up*smoothstep(.62,.95,texture2D(ageTex,vec2((vFinP.x+vFinP.z)*.55,vFinP.y*.05)).g)*smoothstep(.3,2.4,storey);
+  float damp=up*(1.-smoothstep(.05,.3+.9*nB.r,storey));
+  diffuseColor.rgb*=mix(vec3(1.),vec3(.62,.53,.40),run);diffuseColor.rgb*=mix(vec3(1.),vec3(.42,.42,.30),damp);
+  finDull=max(max(pool*.5,joint),max(silt,max(run,damp)));`,
+ metal:`
+  float tar=smoothstep(.38,.72,nB.r*.6+nA.g*.4);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.040,.027,.015),tar*.82);
+  float verd=smoothstep(.90,.96,nB.b);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.045,.072,.058),verd*.6);
+  finDull=max(tar,verd);finBare=finDull*.75;`,
+ wood:`
+  float blea=smoothstep(.66,.7,w1);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.115,.095,.072),blea*.6);
+  float peel=smoothstep(.885,.9,nB.r*.7+nB.g*.3);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.19,.14,.085),peel);
+  float run=up*smoothstep(.66,.95,texture2D(ageTex,vec2((vFinP.x+vFinP.z)*.7,vFinP.y*.07)).g);diffuseColor.rgb*=1.-.55*run;
+  float damp=up*(1.-smoothstep(.05,.25+.7*nB.r,storey));diffuseColor.rgb*=1.-.5*damp;
+  finDull=max(blea,max(peel,damp));`,
+ leather:`
+  vec3 nT=texture2D(ageTex,q*.83+.17).rgb;
+  float scuff=smoothstep(.62,.9,nB.r);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.5+vec3(.022,.016,.01),scuff*.7);
+  float t0=nT.r*.72+nT.g*.28,open_=smoothstep(.925,.935,t0),lip=smoothstep(.90,.925,t0)*(1.-open_);
+  diffuseColor.rgb*=1.-.7*lip;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.15,.105,.048)*(.55+.9*nT.b),open_);
+  diffuseColor.rgb*=1.-.35*smoothstep(.7,.9,nA.b);
+  finDull=max(scuff,open_);`,
+ cloth:`
+  float stain=smoothstep(.66,.72,w1),rim=smoothstep(.63,.665,w1)*(1.-smoothstep(.68,.71,w1));
+  diffuseColor.rgb*=mix(vec3(1.),vec3(.6,.5,.36),stain);diffuseColor.rgb*=1.-.4*rim;
+  diffuseColor.rgb*=1.-.45*smoothstep(.78,.92,nB.r);
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.075,.062,.045),smoothstep(.6,.95,nA.g*.6+nB.g*.4)*.55);
+  finDull=stain;`
+}
+
 // ---- A small painted room as the reflection source: dark floor, grey-green mist at the walls, pale sky, a few warm lamps.
 const env=(()=>{
  const sc=new T.Scene()
@@ -144,12 +214,13 @@ const carpet=canvas(256,(g,S)=>{
 
 // ---- The materials. tile: metres per texture repeat; radius: edge rounding; fill: self light standing in for bounce light.
 function finish(name,o){
- const {tile,radius,fill=.16,slab,...par}=o
+ const {tile,radius,fill=.16,slab,age,...par}=o
  const m=new T.MeshStandardMaterial(par)
  m.onBeforeCompile=sh=>{
+  sh.uniforms.ageTex={value:ageTex}
   sh.vertexShader=sh.vertexShader
    .replace('#include <common>',`#include <common>
-attribute vec3 roundN;varying vec3 vFin;varying vec2 vFinXZ; // x: metres above the box foot, y: how upright the face is, z: world height`)
+attribute vec3 roundN;varying vec3 vFin;varying vec3 vFinP;varying float vEdge; // x: metres above the box foot, y: how upright the face is, z: world height`)
    .replace('#include <beginnormal_vertex>',`#include <beginnormal_vertex>
 vec3 finS=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
 if(dot(roundN,roundN)>.5)objectNormal=roundN*finS;`)
@@ -168,16 +239,21 @@ if(dot(roundN,roundN)>.5){float r=min(${radius.toFixed(4)},.42*min(finS.x,min(fi
  #ifdef USE_ROUGHNESSMAP
   vRoughnessMapUv=st;
  #endif
- vFinXZ=wp.xz;
+ vFinP=wp;
+ vEdge=${slab?'an.y>.5?min((.5-abs(transformed.x))*finS.x,(.5-abs(transformed.z))*finS.z):9.':'9.'};
  vFin=vec3(wp.y-(instanceMatrix[3].y-.5*finS.y),1.-an.y,wp.y);
 }`)
   sh.fragmentShader=sh.fragmentShader
    .replace('#include <common>',`#include <common>
-varying vec3 vFin;varying vec2 vFinXZ;
-float finH(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*45758.5);}
-float finN(vec2 p){vec2 a=floor(p),b=fract(p);b=b*b*(3.-2.*b);return mix(mix(finH(a),finH(a+vec2(1,0)),b.x),mix(finH(a+vec2(0,1)),finH(a+1.),b.x),b.y);}`)
+varying vec3 vFin;varying vec3 vFinP;varying float vEdge;uniform sampler2D ageTex;float finDull=0.,finBare=0.;`)
+   .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.96,clamp(finDull,0.,1.));')
+   .replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nmetalnessFactor*=1.-finBare;')
    .replace('#include <color_fragment>',`#include <color_fragment>
-{float g=finN(vFinXZ*.33+vFin.z*.7)*.65+finN(vFinXZ*1.7+vFin.z*2.3)*.35;diffuseColor.rgb*=mix(vec3(.58,.54,.47),vec3(1.12),smoothstep(.2,.68,g));}
+{float up=step(.5,vFin.y),storey=mod(vFinP.y+.1,5.);
+ vec2 q=up>.5?vec2(vFinP.x+vFinP.z,vFinP.y):vFinP.xz+vFinP.y*.37;
+ vec3 nA=texture2D(ageTex,q*.093).rgb,nB=texture2D(ageTex,q*.41+.31).rgb;float w1=nA.r*.8+nB.b*.2;
+ ${AGE[age]}
+}
 // contact shading at the foot of upright faces, and a warm wash from the coves higher up each storey
 diffuseColor.rgb*=1.-.45*step(.5,vFin.y)*(1.-smoothstep(0.,.4,vFin.x));
 diffuseColor.rgb*=1.+vec3(.34,.17,.0)*smoothstep(1.5,3.4,mod(vFin.z+.1,5.))*step(.5,vFin.y);`)
@@ -188,14 +264,14 @@ totalEmissiveRadiance+=diffuseColor.rgb*${fill.toFixed(3)};`)
  m.userData={finish:name}
  return MATS[name]=m
 }
-finish('stone',{map:stone,roughnessMap:stoneRough,roughness:1,metalness:.06,envMap:env,envMapIntensity:.75,tile:2.4,radius:.016})
-finish('paving',{map:stone,roughnessMap:stoneRough,roughness:1,metalness:.08,envMap:env,envMapIntensity:.7,tile:2.4,radius:.006,fill:.05,slab:true})
-finish('wood',{map:wood,roughness:.42,metalness:.04,tile:1.2,radius:.014})
-finish('brass',{map:brushed,roughness:.34,metalness:.82,envMap:env,envMapIntensity:1.35,tile:1,radius:.012,fill:.07})
-finish('iron',{map:brushed,roughness:.45,metalness:.6,envMap:env,envMapIntensity:.9,tile:1,radius:.012,fill:.1})
-finish('leather',{map:hide,roughness:.46,metalness:.02,tile:.6,radius:.05,fill:.17})
-finish('carpet',{map:carpet,roughness:1,metalness:0,tile:.6,radius:.008,fill:.15})
-finish('lacquer',{map:plaster,roughness:.36,metalness:.05,tile:1.8,radius:.014,fill:.2})
+finish('stone',{age:'floor',map:stone,roughnessMap:stoneRough,roughness:1,metalness:.06,envMap:env,envMapIntensity:.75,tile:2.4,radius:.016})
+finish('paving',{age:'floor',map:stone,roughnessMap:stoneRough,roughness:1,metalness:.08,envMap:env,envMapIntensity:.7,tile:2.4,radius:.006,fill:.09,slab:true})
+finish('wood',{age:'wood',map:wood,roughness:.42,metalness:.04,tile:1.2,radius:.014})
+finish('brass',{age:'metal',map:brushed,roughness:.34,metalness:.82,envMap:env,envMapIntensity:1.35,tile:1,radius:.012,fill:.07})
+finish('iron',{age:'metal',map:brushed,roughness:.45,metalness:.6,envMap:env,envMapIntensity:.9,tile:1,radius:.012,fill:.1})
+finish('leather',{age:'leather',map:hide,roughness:.46,metalness:.02,tile:.6,radius:.05,fill:.17})
+finish('carpet',{age:'cloth',map:carpet,roughness:1,metalness:0,tile:.6,radius:.008,fill:.15})
+finish('lacquer',{age:'cloth',map:plaster,roughness:.36,metalness:.05,tile:1.8,radius:.014,fill:.2})
 
 // Glass takes the room's reflection.
 for(const m of [glass]){m.envMap=env;m.envMapIntensity=1.1;m.roughness=.08;m.opacity=.2;m.color.set(0x86a09c)}
@@ -258,7 +334,7 @@ function finishPass(){
    const w=Math.hypot(e[0],e[1],e[2]),h=Math.hypot(e[4],e[5],e[6]),d=Math.hypot(e[8],e[9],e[10])
    const min=Math.min(w,h,d),max=Math.max(w,h,d),hex=c.getHex(),cyl=k===1||k===cylLow
    let f=to[hex]
-   if(!cyl&&h<.09&&h>.07&&w>1.9&&d>1.9&&w<2)f=['paving',hex===0xbbc1b7?0x59544c:0x524d45]     // paving slabs
+   if(!cyl&&h<.09&&h>.07&&w>1.9&&d>1.9&&w<2)f=['paving',hex===0xbbc1b7?0x7b7468:0x726b60]     // paving slabs
    else if(hex===0xd7ddda||hex===STATION){                                                       // white and painted frames
     if(cyl)f=['stone',0x8a8374]
     else if(min>.3||(Math.min(w,d)>.05&&h>1&&max>1))f=['stone',0x827b6f]
@@ -271,6 +347,7 @@ function finishPass(){
     else if(min<.2||cyl)f=hex===0x688085||hex===0x7f8d90?['iron',0x4c4a44]:['brass',0x9a7f50]
     else f=['stone',0x756e63]
    }
+   if(!cyl&&h<.2&&w>.8&&d>.5&&y-level(y)<.3&&f&&f[0]!=='paving'&&f[0]!=='leather')f=['stone',0x5f594f] // slabs lying on the floor
    if(f&&f[0]==='brass'&&!cyl&&w+h+d-max-min>.4&&max>.9)f=['iron',0x4a4740]                  // brass is trim; broad metal stays dark
    if(!cyl&&h<.12&&w>.8&&d>.8&&y-level(y)<.3&&f!==to[0x416274])f=f||['stone',0x6f695f]        // slabs lying on the floor
    if(!f){ // other colours: browns are timber, strong colours are faded
@@ -284,11 +361,12 @@ function finishPass(){
    }
    let shape=k
    if(!cyl&&k===0&&min>=.03&&max>=.12&&!(h<.09&&w>1.9&&d>1.9)){
-    if(f[0]==='leather'){shape=SHAPE_BEVEL.soft;soft++}else{shape=SHAPE_BEVEL.edge;edge++}
+    if(f[0]==='leather'){shape=max>=.3?SHAPE_BEVEL.cushion:SHAPE_BEVEL.soft;soft++}else{shape=SHAPE_BEVEL.edge;edge++}
    }else plain++
    items.splice(i,1);moved.push([f[0],shape,m,f[1]])
   }
  }
+ ruin(moved)
  for(const [name,k,m,hex] of moved){
   const mat=MATS[name],e=m.elements,key=mat.id+'-'+k+'-'+Math.floor(e[12]/32)+'-'+Math.floor(e[14]/32)
   if(!batches.has(key))batches.set(key,{k,mat,items:[]})
@@ -308,4 +386,49 @@ function finishPass(){
  for(const {mat} of batches.values())if(mat.emissiveMap===patina&&!seen.has(mat)){seen.add(mat);mat.emissive.multiplyScalar(.45)
   if(mat.metalness>.3){mat.envMap=MATS.env;mat.envMapIntensity=.8}}
  Object.assign(finishStats,{rounded:edge,soft,plain,pools:pool.build()/2,shadows:shadow.build()/2,washes:MATS.sheets.wash.build()/2})
+}
+
+// What has given way: paving slabs heaved or gone, ceiling panels fallen or hanging by one edge.
+// Visual only (no collision, the floor height is unchanged). Chosen by a hash of the place, not by rand().
+function ruin(moved){
+ const hh=(a,b)=>{const v=sin(a*12.9898+b*78.233)*43758.5453;return v-Math.floor(v)}
+ const d=new T.Object3D(),out=[],count={lifted:0,missing:0,panels:0,hanging:0}
+ const put=(mat,k,x,y,z,w,h,dp,rx,ry,rz,hex)=>{d.position.set(x,y,z);d.scale.set(w,h,dp);d.rotation.set(rx,ry,rz,'YXZ');d.updateMatrix();out.push([mat,k,d.matrix.clone(),hex])}
+ const stands=(x,z,y,r)=>solids.some(o=>o.x0<x+r&&o.x1>x-r&&o.z0<z+r&&o.z1>z-r&&o.y0<y+.6&&o.y1>y+.02)
+ for(let i=moved.length-1;i>=0;i--){
+  const [name,,m]=moved[i];if(name!=='paving')continue
+  const x=m.elements[12],y=m.elements[13]+.04,z=m.elements[14],r=hh(x+y,z)
+  if(r>.11||stands(x,z,y,1.05))continue
+  const col=moved[i][3]
+  if(r<.04){ // gone: the dark bed, with what is left of the slab
+   moved.splice(i,1);count.missing++
+   put('iron',0,x,y-.019,z,1.98,.01,1.98,0,0,0,0x17140f)
+   for(let j=0;j<6;j++){const a=hh(x,z+j),b=hh(z,x+j),s=.18+.42*hh(a,b)
+    put('paving',SHAPE_BEVEL.edge,x+(a-.5)*1.4,y-.004+.012*hh(b,a),z+(b-.5)*1.4,s,.055,s*(.45+.6*a),(a-.5)*.16,b*6.3,(b-.5)*.16,col)}
+  }else{ // heaved by roots and frost: one slab tipped, in two pieces
+   moved.splice(i,1);count.lifted++
+   const t=.025+.035*hh(z,x),cut=.8+.4*hh(x,y)
+   put('iron',0,x,y-.019,z,1.98,.01,1.98,0,0,0,0x17140f)
+   put('paving',0,x-1+cut/2,y-.03+sin(t)*cut/2*.6,z,cut-.012,.08,1.975,0,0,t,col)
+   put('paving',0,x+cut/2+.006,y-.042,z,2-cut-.02,.08,1.975,(hh(y,z)-.5)*.02,0,-t*.35,col)
+  }
+ }
+ // Fallen panels under the halls' ceilings: broken board, its frame rail, crumbs. Hanging ones keep one edge up.
+ for(const [x0,x1,z0,z1,y,ceil,n] of [[-68,-40,-6,62,0,4.13,22],[-70,-39,-4,62,5,0,9],[-96,-73,-7,62,0,4.5,10],[-96,-73,-7,62,5,0,8]]){
+  for(let i=0,got=0;i<n*6&&got<n;i++){
+   const x=x0+(x1-x0)*hh(i,y+n),z=z0+(z1-z0)*hh(n+y,i),a=hh(x,z),b=hh(z,x)
+   if(stands(x,z,y,.9)||!floors.some(f=>Math.abs(f[4]-y)<.1&&x>f[0]+1&&x<f[1]-1&&z>f[2]+1&&z<f[3]-1)||(y===5&&inArrivalHole(x,z,1.2)))continue
+   got++;count.panels++
+   const yaw=a*6.3,w=.8+.5*b,c=a<.5?0x6d675a:0x5b554a
+   put('lacquer',SHAPE_BEVEL.edge,x,y+.05+.05*b,z,w,.04,w*.62,(a-.5)*.2,yaw,(b-.5)*.14,c)
+   put('lacquer',SHAPE_BEVEL.edge,x+cos(yaw)*w*.75,y+.03,z-sin(yaw)*w*.75,w*.4,.035,w*.5,0,yaw+.7,.05,c)
+   put('iron',0,x+.2*(b-.5),y+.11,z+.3*(a-.5),w*1.5,.025,.035,0,yaw+.4,.06,0x4a4438)
+   for(let j=0;j<7;j++){const u=hh(x+j,a),v=hh(z+j,b),s=.04+.1*hh(u,v);put(j%2?'paving':'lacquer',0,x+(u-.5)*1.7,y+s*.2,z+(v-.5)*1.7,s,s*.45,s*.8,u*.4,v*6,v*.4,j%2?0x4d483f:c)}
+   if(ceil&&got%2){const t=.7+.6*a,L=1.1;count.hanging++
+    const hx=x+.9,hy=y+ceil-sin(t)*L/2
+    put('lacquer',SHAPE_BEVEL.edge,hx,hy,z-.7,L,.04,.7,0,0,t,c)
+    put('iron',0,hx+cos(t)*L/2,y+ceil-.2,z-1.04,.018,.42,.018,0,0,0,0x2a2620)}
+  }
+ }
+ moved.push(...out);finishStats.ruin=count
 }
