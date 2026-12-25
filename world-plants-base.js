@@ -37,7 +37,8 @@ const ivy=new T.MeshStandardMaterial({side:T.DoubleSide,alphaTest:.4,roughness:.
    c.lineWidth=1.5;c.beginPath();c.moveTo(at(y),y+9);c.lineTo(x,y);c.stroke()
    c.save();c.translate(x,y);c.rotate(side*(.6+R()*1.6))
    c.fillStyle=['#556540','#465a35','#697548','#6e6a40','#3f5232'][Math.floor(R()*5)]
-   c.beginPath();c.moveTo(0,0);c.lineTo(-r*.9,-r*.15);c.lineTo(-r*.4,-r*.6);c.lineTo(0,-r*1.5);c.lineTo(r*.4,-r*.6);c.lineTo(r*.9,-r*.15);c.fill()
+   // Rounded ovate leaf (curved edges, pointed tip), so near cards read as leaves rather than sharp stars.
+   c.beginPath();c.moveTo(0,0);c.bezierCurveTo(-r*.6,-r*.2,-r*.55,-r*1.25,0,-r*1.5);c.bezierCurveTo(r*.55,-r*1.25,r*.6,-r*.2,0,0);c.fill()
    c.strokeStyle='#8c9268';c.beginPath();c.moveTo(0,0);c.lineTo(0,-r*1.1);c.stroke();c.strokeStyle='#4f5536';c.restore()
   }
  }
