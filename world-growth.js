@@ -77,10 +77,10 @@ function fanMap(){
   c.strokeStyle='#41422c';c.lineWidth=7
   for(const T of twigs){c.beginPath();c.moveTo(128,256);c.quadraticCurveTo(T[2],T[3],T[0],T[1]);c.stroke()}
   for(let i=0;i<190;i++){
-   const [x0,y0]=at(twigs[i%9],between(.22,1)),a=R()*6.283,d=between(6,24),x=Math.max(24,Math.min(232,x0+cos(a)*d)),y=Math.max(30,Math.min(236,y0+sin(a)*d)),l=between(20,31)
+   const [x0,y0]=at(twigs[i%9],between(.22,1)),a=R()*6.283,d=between(6,24),x=Math.max(24,Math.min(232,x0+cos(a)*d)),y=Math.max(30,Math.min(236,y0+sin(a)*d)),l=between(11,25) // smaller and varied; narrower, pointed leaves (ivy, estimate)
    c.strokeStyle='#41422c';c.lineWidth=4;c.beginPath();c.moveTo(x0,y0);c.lineTo(x,y);c.stroke()
    c.save();c.translate(x,y);c.rotate(Math.atan2(x-x0,y0-y)+between(-.9,.9))
-   c.fillStyle=cols[Math.floor(R()*7)];c.beginPath();c.moveTo(0,4);c.bezierCurveTo(-l*.62,-l*.15,-l*.5,-l*.8,0,-l);c.bezierCurveTo(l*.5,-l*.8,l*.62,-l*.15,0,4);c.fill()
+   c.fillStyle=cols[Math.floor(R()*7)];c.beginPath();c.moveTo(0,4);c.bezierCurveTo(-l*.38,-l*.12,-l*.3,-l*.85,0,-l);c.bezierCurveTo(l*.3,-l*.85,l*.38,-l*.12,0,4);c.fill()
    c.strokeStyle='#848c5c';c.lineWidth=1.3;c.beginPath();c.moveTo(0,0);c.lineTo(0,-l*.7);c.stroke();c.restore()
   }
  })
@@ -94,17 +94,32 @@ function leafMat(map){
 // Sprig card: its base (the foot of the twig) is the origin, it grows along +y.
 const sprigGeo=new T.PlaneGeometry(1,1).translate(0,.5,0)
 const stemGeo=new T.CylinderGeometry(.75,1,1,3,1,true).translate(0,.5,0)
-// Soil patch: a jagged flat star with cracks running out of it.
-const soilGeo=(()=>{const p=[];const at=i=>{const a=i/14*2*pi,r=i%2?.45+.2*R():.7+.55*R();return [cos(a)*r,0,sin(a)*r]}
- const ring=Array.from({length:14},(_,i)=>at(i))
- for(let i=0;i<14;i++)p.push(0,0,0,...ring[(i+1)%14],...ring[i])
+// Soil patch: thin, irregular cracks full of soil, running out from one point (not a solid dark star).
+// Four cracks, each three zig-zag segments whose strip narrows toward the tip (estimates). Still 14 rand() draws, so later plants keep their places.
+const soilGeo=(()=>{const p=[],rs=Array.from({length:14},()=>R())
+ const tri=(a,b,c)=>p.push(...a,...b,...c)
+ for(let k=0;k<4;k++){
+  let x=0,z=0,a=k*pi/2+(rs[3*k]-.5)*1.2
+  const pts=[[0,0,.05]]
+  for(let s=0;s<3;s++){
+   a+=(rs[3*k+(s+1)%3]-.5)*1.3
+   const L=.26+.2*rs[3*k+s]
+   x+=cos(a)*L;z+=sin(a)*L
+   pts.push([x,z,(.034*(1-(s+1)/3)+.008)*(.6+.8*rs[(3*k+s+5)%14])])
+  }
+  for(let i=1;i<pts.length;i++){
+   const A=pts[i-1],B=pts[i],dx=B[0]-A[0],dz=B[1]-A[1],l=Math.hypot(dx,dz)||1,nx=-dz/l,nz=dx/l
+   const P=(q,o)=>[q[0]+nx*o,0,q[1]+nz*o]
+   tri(P(A,A[2]),P(A,-A[2]),P(B,-B[2]));tri(P(A,A[2]),P(B,-B[2]),P(B,B[2]))
+  }
+ }
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.computeVertexNormals();return g})()
 const kinds={
  sprigA:[sprigGeo,leafMat(sprigMap()),true],sprigB:[sprigGeo,leafMat(sprigMap()),true],
  sprigFanA:[sprigGeo,leafMat(fanMap()),true],sprigFanB:[sprigGeo,leafMat(fanMap()),true],
  tuft:[sprigGeo,grass,false],
  stem:[stemGeo,new T.MeshLambertMaterial({color:0x383222,emissive:0x0e0d09}),false],
- soil:[soilGeo,new T.MeshLambertMaterial({color:0x2e2b1f,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-3}),false]
+ soil:[soilGeo,new T.MeshLambertMaterial({color:0x4d4531,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-3}),false]
 }
 const cells=new Map(),d=new T.Object3D(),count={sprigA:0,sprigB:0,sprigFanA:0,sprigFanB:0,tuft:0,stem:0,soil:0},tone=new T.Color()
 // `lod`: 1 marks detail (thin stems, the extra leaf cards) that is dropped beyond FAR metres; the masses stay.
@@ -183,8 +198,10 @@ function footing(P,x,y,z,r){
  }
 }
 // Small weed: blades that start at the soil.
+// Walking lines and tactile strips (window.__guideRects, low on the floor): low plants keep clear of them.
+const guided=(x,y,z,m)=>y<1&&(window.__guideRects||[]).some(r=>x>r[0]-m&&x<r[1]+m&&z>r[2]-m&&z<r[3]+m)
 function tuft(x,y,z,s){
- if(!open(x,y+.1,z)||onBed(x,z,y)||!drawn(x,y,z))return
+ if(!open(x,y+.1,z)||onBed(x,z,y)||!drawn(x,y,z)||guided(x,y,z,.1))return
  const P=plant('tuft',new V(x,y,z));soil(x,y,z,s*.3)
  for(let i=0;i<3;i++){
   const q=new T.Quaternion().setFromEuler(new T.Euler(between(-.25,.25),i*pi/3+R(),0,'YXZ')),k=s*between(.7,1.1)
@@ -195,7 +212,7 @@ function tuft(x,y,z,s){
 // Thicket: one crack with roots, many stems out of it, leaf masses along them down to knee height and at the tips.
 const shrubs=[]
 function shrub(x,y,z,h,w){
- if(!open(x,y+.12,z)||!open(x,y+h*.45,z)||onBed(x,z,y)||support(x,y+.02,z,.08)===undefined||!drawn(x,y,z))return false
+ if(!open(x,y+.12,z)||!open(x,y+h*.45,z)||onBed(x,z,y)||support(x,y+.02,z,.08)===undefined||!drawn(x,y,z)||guided(x,y,z,w+.25))return false
  if(shrubs.some(p=>Math.abs(p[1]-y)<.5&&Math.hypot(p[0]-x,p[2]-z)<(p[3]+w)*.3))return false
  shrubs.push([x,y,z,w])
  const P=plant('shrub',new V(x,y,z)),stems=Math.round(between(5,7)+Math.min(3,w*1.5)),size=Math.max(.24,Math.min(.8,h*.44))
@@ -270,7 +287,7 @@ function climber(x,y,z,nx,nz,height,spread){
    const m=seg(P,n,q,.026*(1-.55*(q.y-y)/height))
    if(!m)break
    n=m
-   const s=k%2?1:-1,size=between(.34,.56)*(k<2?.7:1),t=(q.y-y)/height
+   const s=k%2?1:-1,size=between(.2,.4)*(k<2?.7:1),t=(q.y-y)/height
    fan(P,n,along(s*between(.4,1),between(.1,1),between(0,.12)),size,.82+t*.25+R()*.1,face)
    fan(P,n,along(-s*between(.6,1),between(-.8,.5),between(0,.14)),size*between(.75,1),.75+R()*.3,face,k%3?0:1)
    if(k>1)fan(P,n,along(between(-.4,.4),-1,between(.05,.2)),size*.8,.78+R()*.25,face,1)
