@@ -31,6 +31,9 @@ dialog p{white-space:pre-line;text-wrap:pretty}
 #sail{position:absolute;right:6%;top:70%;transform:translateY(-50%);pointer-events:auto}
 #sail[hidden]{display:none}
 @media(pointer:fine){#sail{display:none}}
+/* Touch jump: mid-right, clear of the stick (bottom left), the sail button (top 70%) and the direction badge (bottom right). */
+#jump{display:none;position:absolute;right:6%;top:52%;transform:translateY(-50%);width:64px;height:64px;padding:0;border-radius:50%;font-size:13px;pointer-events:auto}
+@media(pointer:coarse){#jump{display:block}}
 dialog .hint{color:#6b5233;font-size:13px}
 @media(max-width:760px){
  header{gap:10px}header>div:last-child{display:flex;gap:5px;flex-shrink:0}
@@ -52,6 +55,6 @@ dialog .hint{color:#6b5233;font-size:13px}
 @media(max-width:760px){#tide{display:none}}
 </style>
 <div id="hud"><header><div><small>放棄から百年　 /　潮の終着駅</small><h1 id="name"></h1><small class="credit">地図データ © OpenStreetMap contributors</small></div><div><button id="audio">音 OFF</button> <button id="book">手帳<span class="kb">　M</span></button><div id="tide" aria-label="潮位計"><div id="tideBar"><i id="tideFill"></i></div><div id="tideTxt"></div></div></div></header>
-<div id="direction"><span id="arrow">↑</span><span id="target"></span></div><div id="cross"></div><button hidden id="action"></button><button hidden id="sail">出航</button><div id="pad"><div id="stick"></div></div>
+<div id="direction"><span id="arrow">↑</span><span id="target"></span></div><div id="cross"></div><button hidden id="action"></button><button hidden id="sail">出航</button><button id="jump">跳ぶ</button><div id="pad"><div id="stick"></div></div>
 <footer><div><small id="score"></small><div id="mission"></div></div><b id="help">WASD　移動　 /　マウス　視点　 /　Shift　走る　 /　Space　跳ぶ　 /　E　調べる　 /　H　表示</b></footer></div>
 <dialog></dialog><script src="three.js"></script><script src="world-core.js"></script><script src="world-plants-base.js"></script><script src="world-platform.js"></script><script src="world-train.js"></script><script src="world-link.js"></script><script src="world-terminal.js"></script><script src="world-skytown.js"></script><script src="world-t1-gates.js"></script><script src="world-aircraft.js"></script><script src="world-plants.js"></script><script src="world-track.js"></script><script src="world-ruins.js"></script><script src="world-roots.js"></script><script src="world-quay.js"></script><script src="world-tower.js"></script><script src="world-buildings.js"></script><script src="world-facilities.js"></script><script src="world-bridges.js"></script><script src="world-arrival.js"></script><script src="world-floor.js"></script><script src="world-flush.js"></script><script src="world-water.js"></script><script src="world-island.js"></script><script src="world-za001.js"></script><script src="world-t2.js"></script><script src="world-growth.js"></script><script src="atmosphere.js"></script><script src="game.js"></script></html>
