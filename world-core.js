@@ -74,7 +74,9 @@ function beam(x,y,z,X,Y,Z,r,c,k=1){
  const v=new V(X-x,Y-y,Z-z),l=v.length()
  piece(k,(x+X)/2,(y+Y)/2,(z+Z)/2,r,l,r,c,metal,new T.Quaternion().setFromUnitVectors(up,v.normalize()))
 }
+const signBoxes=[] // [x,y,z,half x,half y,half z] of each sign and the space in front of it; plants keep out
 function sign(x,y,z,w,h,text,sub,angle=0,bg='#103c58'){
+ const c=Math.abs(cos(angle)),s=Math.abs(sin(angle));signBoxes.push([x,y,z,c*(w/2+.1)+s*.9,h/2+.12,s*(w/2+.1)+c*.9])
  const map=texture(1024,Math.round(1024*h/w),(c,W,H)=>{
  c.fillStyle=bg;c.fillRect(0,0,W,H);c.fillStyle='#65ced2';c.fillRect(0,H*.94,W,H*.06)
  c.textAlign='center';c.fillStyle='#fffde8';c.font='bold '+H*.44+'px sans-serif';c.fillText(text,512,H*.55,955)
@@ -102,7 +104,7 @@ renderer.render=(s,c,...rest)=>{
   const cut=2.2/Math.max(scene.fog.density,1e-4)
   for(const [o,p,r] of cullable){
    const reach=o.castShadow?Math.max(0,p.y+r)*SUN_REACH:0
-   o.visible=_d.copy(c.position).distanceTo(p)-r<cut+reach
+   o.visible=_d.copy(c.position).distanceTo(p)-r<Math.min(cut+reach,o.userData.far??1e9) // far: detail that is dropped at distance
   }
  }
  return _render(s,c,...rest)

@@ -67,6 +67,24 @@ function sprigMap(){
   }
  })
 }
+// A fan is a dense mass: twigs spread from the same foot, each covered in leaves to its end.
+function fanMap(){
+ return texture(256,256,c=>{
+  const cols=['#47602f','#587136','#344d2b','#67783f','#4c6431','#60663a','#2b4229']
+  c.lineCap='round'
+  const twigs=Array.from({length:9},(_,i)=>{const a=-pi/2+(i-4)*.34+between(-.1,.1),l=between(150,215)*(1-Math.abs(i-4)*.06);return [128+cos(a)*l*.62,256+sin(a)*l,128+cos(a)*l*.15,256+sin(a)*l*.7]})
+  const at=(T,t)=>[(1-t)*(1-t)*128+2*t*(1-t)*T[2]+t*t*T[0],(1-t)*(1-t)*256+2*t*(1-t)*T[3]+t*t*T[1]]
+  c.strokeStyle='#41422c';c.lineWidth=7
+  for(const T of twigs){c.beginPath();c.moveTo(128,256);c.quadraticCurveTo(T[2],T[3],T[0],T[1]);c.stroke()}
+  for(let i=0;i<190;i++){
+   const [x0,y0]=at(twigs[i%9],between(.22,1)),a=R()*6.283,d=between(6,24),x=Math.max(24,Math.min(232,x0+cos(a)*d)),y=Math.max(30,Math.min(236,y0+sin(a)*d)),l=between(20,31)
+   c.strokeStyle='#41422c';c.lineWidth=4;c.beginPath();c.moveTo(x0,y0);c.lineTo(x,y);c.stroke()
+   c.save();c.translate(x,y);c.rotate(Math.atan2(x-x0,y0-y)+between(-.9,.9))
+   c.fillStyle=cols[Math.floor(R()*7)];c.beginPath();c.moveTo(0,4);c.bezierCurveTo(-l*.62,-l*.15,-l*.5,-l*.8,0,-l);c.bezierCurveTo(l*.5,-l*.8,l*.62,-l*.15,0,4);c.fill()
+   c.strokeStyle='#848c5c';c.lineWidth=1.3;c.beginPath();c.moveTo(0,0);c.lineTo(0,-l*.7);c.stroke();c.restore()
+  }
+ })
+}
 function leafMat(map){
  const m=new T.MeshLambertMaterial({map,alphaTest:.34,side:T.DoubleSide,color:0xb9c2a8,emissive:0x273023,emissiveMap:map})
  // Both sides of a card take the sky light, so no sprig turns black from behind.
@@ -83,13 +101,16 @@ const soilGeo=(()=>{const p=[];const at=i=>{const a=i/14*2*pi,r=i%2?.45+.2*R():.
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.computeVertexNormals();return g})()
 const kinds={
  sprigA:[sprigGeo,leafMat(sprigMap()),true],sprigB:[sprigGeo,leafMat(sprigMap()),true],
+ sprigFanA:[sprigGeo,leafMat(fanMap()),true],sprigFanB:[sprigGeo,leafMat(fanMap()),true],
  tuft:[sprigGeo,grass,false],
  stem:[stemGeo,new T.MeshLambertMaterial({color:0x383222,emissive:0x0e0d09}),false],
  soil:[soilGeo,new T.MeshLambertMaterial({color:0x2e2b1f,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-3}),false]
 }
-const cells=new Map(),d=new T.Object3D(),count={sprigA:0,sprigB:0,tuft:0,stem:0,soil:0},tone=new T.Color()
-function add(kind,pos,q,sx,sy,sz,col){
- const key=kind+','+Math.floor(pos.x/32)+','+Math.floor(pos.z/32)
+const cells=new Map(),d=new T.Object3D(),count={sprigA:0,sprigB:0,sprigFanA:0,sprigFanB:0,tuft:0,stem:0,soil:0},tone=new T.Color()
+// `lod`: 1 marks detail (thin stems, the extra leaf cards) that is dropped beyond FAR metres; the masses stay.
+const FAR=30,CELL=32
+function add(kind,pos,q,sx,sy,sz,col,lod=0){
+ const key=kind+','+Math.floor(pos.x/CELL)+','+Math.floor(pos.z/CELL)+','+lod
  if(!cells.has(key))cells.set(key,[])
  d.position.copy(pos);d.quaternion.copy(q);d.scale.set(sx,sy,sz);d.updateMatrix()
  cells.get(key).push([d.matrix.clone(),col.clone()]);count[kind]++
@@ -104,7 +125,7 @@ function seg(P,n,b,r,free=false){
  const a=n[0]
  if(!free&&[.34,.67,1].some(t=>!open(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t,a.z+(b.z-a.z)*t)))return null
  const v=b.clone().sub(a),l=v.length()
- add('stem',a,qUp(v.normalize()),r,l+r*.6,r,white)
+ add('stem',a,qUp(v.normalize()),r,l+r*.6,r,white,r<.022?1:0)
  P.segs.push([a.x,a.y,a.z,b.x,b.y,b.z,n[1]])
  return [b.clone(),P.segs.length-1]
 }
@@ -119,7 +140,21 @@ function sprig(P,n,dir,s,shade=1){
   const k=turn>2?s*.65:s
   if(CARD.some(([u,w])=>!open(...v.set(u*k,w*k,0).applyQuaternion(q).add(at).toArray())))continue
   tone.setHSL(between(.2,.27),between(.05,.22),between(.6,.82)*shade)
-  add(R()<.5?'sprigA':'sprigB',at,q,k,k,k,tone)
+  add(R()<.5?'sprigA':'sprigB',at,q,k,k,k,tone,1)
+  P.sprigs.push([at.x,at.y,at.z,n[1]])
+  return
+ }
+}
+// A fan mass at node n growing along dir; `face` turns its plane to lie against that normal (ivy on a wall).
+function fan(P,n,dir,s,shade=1,face,lod=0){
+ const at=n[0],q=new T.Quaternion(),v=new V(),x=new V(),z=new V(),m=new T.Matrix4()
+ for(let turn=0;turn<5;turn++){
+  const dv=dir.clone().normalize(),k=turn<2?s:turn<4?s*.72:s*.5
+  if(face){z.copy(face).addScaledVector(dv,-face.dot(dv)).normalize();x.crossVectors(dv,z);q.setFromRotationMatrix(m.makeBasis(x,dv,z))}
+  else{if(turn)dv.applyAxisAngle(up,turn*1.26);q.setFromUnitVectors(up,dv).multiply(new T.Quaternion().setFromAxisAngle(up,R()*6.283))}
+  if(CARD.some(([u,w])=>!open(...v.set(u*k,w*k,0).applyQuaternion(q).add(at).toArray()))){if(face)dir=dir.clone().applyAxisAngle(face,1.9);continue}
+  tone.setHSL(between(.2,.27),between(.05,.22),between(.6,.84)*shade)
+  add(R()<.5?'sprigFanA':'sprigFanB',at,q,k,k,k,tone,lod)
   P.sprigs.push([at.x,at.y,at.z,n[1]])
   return
  }
@@ -157,31 +192,28 @@ function tuft(x,y,z,s){
   add('tuft',P.a,q,k*1.2,k,k,white);P.sprigs.push([x,y,z,-1])
  }
 }
-// Shrub or young tree: crack, roots, leaning stems, side branches, sprigs on the branch nodes and tips.
+// Thicket: one crack with roots, many stems out of it, leaf masses along them down to knee height and at the tips.
 const shrubs=[]
 function shrub(x,y,z,h,w){
  if(!open(x,y+.12,z)||!open(x,y+h*.45,z)||onBed(x,z,y)||support(x,y+.02,z,.08)===undefined||!drawn(x,y,z))return false
- if(shrubs.some(p=>Math.abs(p[1]-y)<.5&&Math.hypot(p[0]-x,p[2]-z)<(p[3]+w)*.28))return false
+ if(shrubs.some(p=>Math.abs(p[1]-y)<.5&&Math.hypot(p[0]-x,p[2]-z)<(p[3]+w)*.3))return false
  shrubs.push([x,y,z,w])
- const P=plant('shrub',new V(x,y,z)),stems=h>1.1?4:3,size=Math.max(.17,Math.min(.46,h*.3))
- footing(P,x,y,z,Math.max(.16,Math.min(.45,w*.28)))
- for(let s=0,a=R()*6.283;s<stems;s++,a+=2*pi/stems+between(-.5,.5)){
+ const P=plant('shrub',new V(x,y,z)),stems=Math.round(between(5,7)+Math.min(3,w*1.5)),size=Math.max(.24,Math.min(.8,h*.44))
+ footing(P,x,y,z,Math.max(.2,Math.min(.55,w*.32)))
+ const bias=R()*6.283,skew=between(0,.3)
+ for(let s=0,a=R()*6.283;s<stems;s++,a+=2*pi/stems+between(-.4,.4)){
   let n=[P.a,-1]
-  const lean=between(.12,.5)*w/h,top=h*(s?between(.55,.85):.92)
-  for(let k=1;k<=4;k++){
-   const t=k/4,q=new V(x+cos(a)*lean*h*t*t*.8+between(-.04,.04),y+top*t,z+sin(a)*lean*h*t*t*.8+between(-.04,.04))
-   const m=seg(P,n,q,Math.max(.006,h*.028*(1-t*.65)))
+  const reach=w*between(.15,.55)*(1+skew*cos(a-bias)),top=h*(s?between(.35,.85):.95)*(1-skew*.3)
+  for(let k=1;k<=3;k++){
+   const t=k/3,q=new V(x+cos(a)*reach*t*t+between(-.05,.05),y+top*(t*1.15-t*t*.15),z+sin(a)*reach*t*t+between(-.05,.05))
+   const m=seg(P,n,q,Math.max(.008,h*.03*(1-t*.65)))
    if(!m)break
    n=m
-   if(k===1)continue
-   const b=a+between(-2.2,2.2),len=w*between(.16,.34)
-   const tip=seg(P,n,new V(q.x+cos(b)*len,q.y+between(-.02,.18),q.z+sin(b)*len),.008)
-   if(tip){
-    for(let i=0;i<3;i++)sprig(P,tip,new V(cos(b+i*2.1),between(-.1,.8),sin(b+i*2.1)),size*between(.8,1.15),.85+t*.2)
-   }
-   sprig(P,n,new V(cos(b+pi),between(.1,.7),sin(b+pi)),size,.75+t*.25)
+   const b=a+between(-1.4,1.4)
+   fan(P,n,new V(cos(b),between(.2,1.1),sin(b)),size*between(.75,1.15),.72+t*.32,undefined,k===1?1:0)
+   if(k>1)fan(P,n,new V(cos(b+2.6),between(.4,1.4),sin(b+2.6)),size*between(.6,1),.7+t*.3,undefined,1)
   }
-  for(let i=0;i<3;i++)sprig(P,n,new V(between(-.8,.8),between(.3,1),between(-.8,.8)),size*between(.8,1.1),1.05)
+  fan(P,n,new V(cos(a)*.4,1,sin(a)*.4),size*between(.7,1.05),1.08,undefined,s%2)
  }
  return true
 }
@@ -189,7 +221,7 @@ function shrub(x,y,z,h,w){
 function vine(x,y,z,len,size=.3){
  if(!touches(x,y,z,.09))return
  const under=support(x,y-.45,z,12)
- if(under!==undefined)len=Math.min(len,y-under-(y-under>2.3?2.2:.05))
+ if(under!==undefined)len=Math.min(len,y-under-(y-under>2.8?2.5:y-under>2.3?2.2:.05))
  if(len<.25)return
  const P=plant('vine',new V(x,y,z)),steps=Math.ceil(len/.24),ph=R()*6
  let n=[P.a,-1]
@@ -198,12 +230,15 @@ function vine(x,y,z,len,size=.3){
   const m=seg(P,n,q,.014*(1-t*.6))
   if(!m)break
   n=m
-  for(let i=0,m=t<.45?4:2,a=R()*6.283;i<m;i++,a+=2*pi/m+between(-.5,.5))sprig(P,n,new V(cos(a),between(-1.5,-.3),sin(a)),size*between(.75,1.2)*(1-t*.3),1.05-t*.25)
+  const a=R()*6.283,low=under===undefined||y-len*t-under>2.3
+  fan(P,n,new V(cos(a)*.25,-1,sin(a)*.25),(low?1.5:1.1)*size*between(.85,1.2)*(1-t*.35),1.05-t*.3)
+  if(t<.55)fan(P,n,new V(cos(a+pi)*.7,between(-1,-.1),sin(a+pi)*.7),size*between(.9,1.3),1-t*.25,undefined,1)
+  sprig(P,n,new V(cos(a+1.6),between(-1.2,0),sin(a+1.6)),size*.8*(1-t*.3),1.1-t*.25)
  }
  sprig(P,n,new V(0,-1,0),size*.6,.8)
 }
 // Curtain: vines side by side along an edge or beam. Each one looks for the underside or face it hangs from near (x,y,z).
-function curtain(ax,az,bx,bz,y,len,size=.38,step=.17){
+function curtain(ax,az,bx,bz,y,len,size=.42,step=.17){
  const L=Math.hypot(bx-ax,bz-az),ph=R()*6
  for(let s=step*R();s<L;s+=step*between(.7,1.3)){
   const f=L?s/L:0,x=ax+(bx-ax)*f+between(-.05,.05),z=az+(bz-az)*f+between(-.05,.05)
@@ -219,32 +254,36 @@ function hang(x,y,z,len,size=.3){
  const w=side(x,y,z,.45)
  if(w)vine(w[0],y,w[1],len,size)
 }
-// Climber: from a crack at the foot of a face, up the face (outward normal nx,nz), thick with sprigs.
+// Ivy sheet: stems from a crack at the foot of a face climb it (outward normal nx,nz), leaf masses lying flat over the face.
 function climber(x,y,z,nx,nz,height,spread){
- const x0=x+nx*.05,z0=z+nz*.05
+ const x0=x+nx*.07,z0=z+nz*.07,face=new V(nx,0,nz)
  if(!open(x0,y+.15,z0)||onBed(x0,z0,y)||support(x0,y+.02,z0,.1)===undefined||!drawn(x0,y,z0)||!hit(x-nx*.04,y+.3,z-nz*.04,0))return false
  const P=plant('climber',new V(x0,y,z0))
  footing(P,x0,y,z0,.3)
- const rise=(n,u,top,r,branch)=>{
-  const ph=R()*6
+ const along=(u,w,o)=>new V(nz*u+nx*o,w,-nx*u+nz*o)
+ const rise=(u,top)=>{
+  let n=[P.a,-1]
   for(let k=1;n[0].y<top;k++){
-   u+=between(-.14,.14)+sin(k*.7+ph)*.05;u=Math.max(-spread,Math.min(spread,u))
-   const q=new V(x0+nz*u,n[0].y+between(.2,.3),z0-nx*u)
-   if(!hit(q.x-nx*.09,q.y,q.z-nz*.09,0))break
-   const m=seg(P,n,q,r*(1-.5*(q.y-y)/height))
+   u+=between(-.13,.13);u=Math.max(-spread,Math.min(spread,u))
+   const q=new V(x0+nz*u,n[0].y+between(.2,.28),z0-nx*u)
+   if(!hit(q.x-nx*.12,q.y,q.z-nz*.12,0))break
+   const m=seg(P,n,q,.026*(1-.55*(q.y-y)/height))
    if(!m)break
    n=m
-   for(let i=0;i<2;i++){const s=i?1:-1;sprig(P,n,new V(nz*s+nx*between(.15,.6),between(-.5,.7),-nx*s+nz*between(.15,.6)),between(.22,.36),.9+R()*.2)}
-   if(branch&&k%3===2)rise(n,u+between(-.3,.3),Math.min(top,n[0].y+between(.6,1.6)),r*.6,false)
+   const s=k%2?1:-1,size=between(.34,.56)*(k<2?.7:1),t=(q.y-y)/height
+   fan(P,n,along(s*between(.4,1),between(.1,1),between(0,.12)),size,.82+t*.25+R()*.1,face)
+   fan(P,n,along(-s*between(.6,1),between(-.8,.5),between(0,.14)),size*between(.75,1),.75+R()*.3,face,k%3?0:1)
+   if(k>1)fan(P,n,along(between(-.4,.4),-1,between(.05,.2)),size*.8,.78+R()*.25,face,1)
   }
-  sprig(P,n,new V(nx*.4,1,nz*.4),.26)
+  fan(P,n,along(between(-.3,.3),1,.1),.32,1.05,face)
  }
- rise([P.a,-1],0,y+height,.03,true)
+ const lanes=Math.max(1,Math.round(spread*2/.42))
+ for(let i=0;i<lanes;i++)rise(lanes>1?spread*(i/(lanes-1)*2-1)*.8:0,y+height*(i===(lanes>>1)?1:between(.45,1)))
  return true
 }
-// Growth up a post: climbers on two or three faces from the floor under it.
+// Growth up a post: sheets on two to four faces from the floor under it.
 function wrap(cx,cz,w,dp,y,height,faces){
- for(const [nx,nz] of faces)climber(cx+nx*w/2,y,cz+nz*dp/2,nx,nz,height,Math.max(.05,(nx?dp:w)/2))
+ for(const [nx,nz] of faces)climber(cx+nx*w/2,y,cz+nz*dp/2,nx,nz,height*between(.6,1),Math.max(.05,(nx?dp:w)/2))
 }
 // Crown at the end of a limb: twigs out of the limb end, sprigs on the twigs. `limb` is the chain from the ground to the end.
 function crown(x,y,z,r,limb){
@@ -275,11 +314,16 @@ for(const q of plantReq){
    if(hit(X-q.nx*.14,top,Z-q.nz*.14,0))vine(X-q.nx*.04,top,Z-q.nz*.04,(q.yt-q.yb)*between(.35,1))
   }
  }else{ // a mass resting about (x,y,z): grow it from the surface under it
-  const base=support(x,y+.1,z,q.depth??1)
+  // Moved and resized at random, so the queued spots do not read as planted rows.
+  if(R()<.2)continue
+  let X=x+between(-1.4,1.4),Z=z+between(-2.8,2.8),base=support(X,y+.1,Z,q.depth??1)
+  if(base===undefined){X=x;Z=z;base=support(X,y+.1,Z,q.depth??1)}
   if(base===undefined)continue
-  const h=Math.min(2.4,Math.max(.3,q.h+(y-base)))
-  if(Math.max(q.w,h)<.8)tuft(x,base,z,h)
-  else if(!shrub(x,base,z,h,q.w)&&!shrub(x+.45,base,z+.3,h*.7,q.w*.7))tuft(x,base,z,.35)
+  const f=R()<.22?between(1.5,2.3):between(.45,1.15)
+  const h=Math.min(2.6,Math.max(.3,(q.h+(y-base))*f)),w=q.w*f*between(.7,1.4)
+  if(Math.max(w,h)<.7)tuft(X,base,Z,h)
+  else if(!shrub(X,base,Z,h,w)&&!shrub(x,base,z,h*.7,w*.7))tuft(X,base,Z,.35)
+  else for(let i=Math.floor(between(0,f>1.4?4:2));i>0;i--){const a=R()*6.283,d=w*between(.5,.9);shrub(X+cos(a)*d,base,Z+sin(a)*d,h*between(.3,.65),w*between(.4,.7))}
  }
 }
 
@@ -293,6 +337,7 @@ for(let z=-3;z>-78;z-=6){
  for(const x of [-3.68,3.68,9.32]){if(z!==-3&&R()<.25)continue;const a=z+between(-2,2);curtain(x,a-between(.6,2.2),x,a+between(.6,1.4),4.4,between(1.2,2.8))}
  if(z===-3||R()<.5){const a=between(-3.6,0);curtain(a,z,a+between(1.5,3.5),z,4.5,between(.9,1.8))}
 }
+for(let z=-9;z>-76;z-=12){const a=between(-3.2,1);curtain(a,z+.14,a+between(1.4,2.6),z+.14,6,between(2.2,3.2))}
 for(let x=-7;x<14;x+=3)curtain(x,11,x+between(1,2.6),11,4.5,between(.5,1.4))
 
 // ---- Roof edges and ledges that carry the vine runs: shrubs rooted on the edge, vines spilling over it.
@@ -321,10 +366,10 @@ for(const o of solids){
  const w=o.x1-o.x0,dp=o.z1-o.z0
  for(const y of [0,5,10]){
   if(o.y0>y+.05||o.y1<y+1||o.y1-o.y0<1)continue
-  for(let s=R();s<2*(w+dp);s+=2.1){
-   if(R()>.3)continue
+  for(let s=R();s<2*(w+dp);s+=2.3){
+   if(R()>.34)continue
    const [x,z,nx,nz]=s<w?[o.x0+s,o.z0,0,-1]:s<2*w?[o.x0+s-w,o.z1,0,1]:s<2*w+dp?[o.x0,o.z0+s-2*w,-1,0]:[o.x1,o.z0+s-2*w-dp,1,0]
-   if(climber(x,y,z,nx,nz,Math.min(o.y1-y,between(1,3.4)),.55)&&R()<.5)shrub(x+nx*.4,y,z+nz*.4,between(.5,1.1),between(.6,1))
+   if(climber(x,y,z,nx,nz,Math.min(o.y1-y,between(1.2,3.6)),between(.5,.9))&&R()<.5)shrub(x+nx*.4,y,z+nz*.4,between(.5,1.1),between(.6,1))
   }
  }
 }
@@ -333,11 +378,11 @@ for(const [x0,x1,z0,z1,y] of floors){
  if(y<0)continue
  for(const [ax,az,bx,bz,nx,nz] of [[x0,z0,x1,z0,0,-1],[x0,z1,x1,z1,0,1],[x0,z0,x0,z1,-1,0],[x1,z0,x1,z1,1,0]]){
   const len=Math.hypot(bx-ax,bz-az)
-  for(let s=between(0,1.5);s<len;s+=between(1.6,3.8)){
+  for(let s=between(0,1.5);s<len;s+=between(.9,3.6)){
    const x=ax+(bx-ax)*s/len,z=az+(bz-az)*s/len
-   if(support(x+nx*.35,y+.02,z+nz*.35,.1)!==undefined||onBed(x,z,y)||R()>.7)continue
-   const h=between(.5,1.2)
-   if(!shrub(x-nx*.3,y,z-nz*.3,h,h*between(1,1.5)))continue
+   if(support(x+nx*.35,y+.02,z+nz*.35,.1)!==undefined||onBed(x,z,y)||sin(x*.53+z*.17)+sin(z*.41-x*.23)<.25||R()>.8)continue
+   const h=R()<.25?between(1.3,2.4):between(.3,1),o=between(.25,2),u=between(-.8,.8)
+   if(!shrub(x-nx*o+nz*u,y,z-nz*o-nx*u,h,h*between(.8,1.7)))continue
    if(y>1){const e=between(.3,.8);curtain(x+nz*e+nx*.06,z-nx*e+nz*.06,x-nz*e+nx*.06,z+nx*e+nz*.06,y-.1,between(.8,2.4))}
   }
  }
@@ -351,11 +396,25 @@ for(const o of solids){
  wrap(x,z,w,dp,o.y0,h-.1,[[1,0],[-1,0],[0,1],[0,-1]].filter(()=>R()<.5))
  for(const s of [-1,1])curtain(x-w/2,z+s*(dp/2+.03),x+w/2,z+s*(dp/2+.03),o.y1-.2,between(.6,1.6))
 }
+// ---- Roof beams: thick curtains hung from stretches of the long beams over the terminal and platforms.
+for(const [x0,x1,y0,y1,z0,z1] of pvBoxes){
+ const w=x1-x0,dp=z1-z0
+ if(y0<3.8||y0>18||y1-y0>.45||Math.min(w,dp)>.45||Math.max(w,dp)<5||x1<-105||x0>20||z1<-80||z0>70)continue
+ const L=Math.max(w,dp)
+ for(let s=between(0,22);s<L-1;s+=between(14,34)){
+  const e=Math.min(L,s+between(1.4,3.4))
+  if(w>dp)curtain(x0+s,(z0+z1)/2,x0+e,(z0+z1)/2,y0,between(1.6,3.6))
+  else curtain((x0+x1)/2,z0+s,(x0+x1)/2,z0+e,y0,between(1.6,3.6))
+ }
+}
 let triangles=0
 for(const [key,list] of cells){
- const kind=key.split(',')[0],[g,m,cast]=kinds[kind],mesh=new T.InstancedMesh(g,m,list.length)
+ const [kind,,,lod]=key.split(','),[g,m,cast]=kinds[kind],mesh=new T.InstancedMesh(g,m,list.length)
  list.forEach(([mx,col],i)=>{mesh.setMatrixAt(i,mx);mesh.setColorAt(i,col)})
- mesh.name='plant-'+kind;mesh.castShadow=cast;mesh.receiveShadow=true;scene.add(mesh);cullBy(mesh)
+ mesh.name='plant-'+kind;mesh.castShadow=cast&&lod==='0';mesh.receiveShadow=true
+ mesh.layers.set(1) // the main camera sees layer 1; the water reflection pass does not
+ if(lod==='1')mesh.userData.far=FAR
+ scene.add(mesh);cullBy(mesh)
  triangles+=list.length*(g.index?g.index.count:g.attributes.position.count)/3
 }
 window.__growth={plants:plants.length,...count,triangles,meshes:cells.size}

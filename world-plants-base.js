@@ -58,6 +58,7 @@ function plantClear(x,y,z,s,h){
 const plantReq=[]
 // No plant here: the train and its doors, the platform screen doors, the track beds and the quay ladders (boxes, estimates).
 function plantKeepout(x,y,z){
+ if(signBoxes.some(s=>Math.abs(x-s[0])<s[3]&&Math.abs(y-s[1])<s[4]&&Math.abs(z-s[2])<s[5]))return true
  if(y<3.05&&x>-7.35&&x<-3.35&&z>-81&&z<.3)return true
  if(y<3.6&&z<1.5&&y>-2&&onTrack(x))return true
  if(y<2.8&&z<0&&[-3.84,3.84,9.17].some(X=>Math.abs(x-X)<.75)&&[3,15,27,39,51].some(j=>Math.abs(z+.25+1.5*j)<1.3))return true
