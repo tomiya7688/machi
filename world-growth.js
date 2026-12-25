@@ -107,6 +107,7 @@ for(const [ax,az,bx,bz,y,drop] of vineRuns){
 // ---- Thickets rooted in floor cracks and at the feet of walls and pillars: tall against something, low in open floor.
 const placed=[]
 function root(x,y,z,h,w){
+ if((window.growthClear||[]).some(c=>c[4]===y&&x>c[0]&&x<c[1]&&z>c[2]&&z<c[3]))return false
  if(!onFloor(x,z,y,.12)||onBed(x,z,y)||blocked(x,y,z,w*.4)||!free(x,z,y+.05,y+h,w*.45))return false
  if(y<6&&y>4&&inArrivalHole(x,z,w*.5))return false
  if(placed.some(p=>p[1]===y&&Math.hypot(p[0]-x,p[2]-z)<(p[3]+w)*.3))return false
