@@ -67,8 +67,7 @@ towerVineRing(86.2,7.0,14,6,.3,0) // off 0: the cab ring hangs from the edge of 
 // plantClear() keeps clumps off solids. The base is a solid with its top at y 0, so clumps start there.
 function towerClump(x,y,z,s,h,hang=false){
  if(!plantClear(x,y,z,s,h))return
- const m=plantMat(y,h,hang)
- for(let i=0;i<3;i++)piece(2,x,y+h/2,z,s,h,1,0xffffff,m,new T.Quaternion().setFromEuler(new T.Euler(-.2+i*.2,i*pi/3,hang?pi:0,'YXZ')))
+ plantReq.push({k:'mass',x,y:y+h/2,z,w:s,h:h/2})
 }
 // Overgrowth on the base: grass in a ring, and leaf masses against the foot of the shaft.
 for(let k=0;k<24;k++){

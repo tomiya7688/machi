@@ -63,7 +63,7 @@ for(let z=-76;z<0;z+=1.6){
  for(let k=0;k<3;k++){const q=rand()*6.283,r=.5+rand()*.2,sx=x+Math.cos(q)*r,sz=z+.4+Math.sin(q)*r,w=.25+rand()*.1,d=.22+rand()*.1 // 3 stones on the floor (bottom y=0); larger and lighter than before so they read against the grey floor; draws kept fixed so other plants do not shift
   if(!onTrack(sx))box(sx,.03,sz,w*.6,.06,d*.6,0x77756a)}
 }
-reclaimStation()
+unbuilt(reclaimStation) // its draws keep the rand() sequence; world-growth.js grows the station ivy
 // Final check, after every solid exists: a plant instance whose real extent overlaps a solid rising above its lowest point is dropped.
 // The extent is the shape's bounding box transformed by the instance matrix (conservative AABB of the 8 corners).
 // Ground plants whose origin lies on the track bed (onTrack, below y=3) are dropped. Origin only, not vertices: a plant rooted off the track can still reach the bed.

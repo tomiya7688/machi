@@ -52,30 +52,16 @@ function card(kind,x,y,z,w,h,rx,ry,tone){dm.position.set(x,y,z);dm.rotation.set(
  plantQ[kind].push([dm.matrix.clone(),new T.Color(tone)])}
 const TONES=[0xffffff,0xd8e0c8,0xb4c4ac,0xe6dcc0,0x9fb0a0]
 let massNo=0
-// A mound of radius r, height h, rooted on a surface at y.
-function mass(x,y,z,r,h){
- const id=massNo++,n=Math.round(8+r*r*11+h*4)
- for(let i=0;i<n;i++){
-  const a=i*2.399+id,t=H(id,i),q=Math.sqrt(H(i,id+5))*r*(1-t*.55)
-  const s=.34+H(i+3,id)*.34
-  card('leaf',x+cos(a)*q,y+.12+t*h,z+sin(a)*q,s*1.25,s,H(id+i,2)*1.6-.8,a+H(i,8),pick(TONES,id*31+i))
- }
- for(let i=0;i<Math.round(5+r*7);i++){const a=i*2.1+id,q=r*(.6+H(i,id)*.6),s=.28+H(id,i+9)*.3
-  card('grass',x+cos(a)*q,y+s/2,z+sin(a)*q,s*1.3,s,0,a,pick(TONES,i+id))}
-}
-// Ivy sheet lying on a vertical face with normal (nx,nz): thick overlapping cards from yb to yt.
-function ivyFace(x,yb,yt,z,half,nx,nz){
- const id=massNo++,n=Math.round(half*(yt-yb)*7)
- for(let i=0;i<n;i++){
-  const u=(H(id,i)*2-1)*half,t=1-Math.pow(H(i,id),1.7),s=.45+H(i,id+2)*.45,off=.04+H(i,id+4)*.16
-  card('ivy',x+nz*u+nx*off,Math.max(yb+s/2,yb+t*(yt-yb)-s*.3),z-nx*u+nz*off,s*.8,s*1.3,H(i,id+6)*.5-.25,Math.atan2(nx,nz)+H(i,id+8)*.7-.35,pick(TONES,id+i))
- }
-}
+// A shrub rooted on the surface at y, r its spread and h its height (grown by world-growth.js).
+function mass(x,y,z,r,h){ plantReq.push({k:'mass',x,y,z,w:r*2,h,depth:.35}) }
+// Ivy over a vertical face with normal (nx,nz), from its top edge yt down toward yb.
+function ivyFace(x,yb,yt,z,half,nx,nz){ plantReq.push({k:'face',x,y:yt,z,yb,yt,half,nx,nz}) }
 // Young tree rising from a broken slab.
 function sapling(x,y,z,h){
  beam(x,y,z,x+.25,y+h*.7,z+.15,h*.05,0x514334)
  for(let i=0;i<5;i++){const a=i*2.4,X=x+.25+cos(a)*h*.18,Z=z+.15+sin(a)*h*.18,Y=y+h*(.62+.09*i)
-  beam(x+.2,y+h*.55,z+.1,X,Y,Z,h*.018,0x514334);mass(X,Y-.35,Z,h*.15,h*.14)}
+  const p=[x+.25*.55/.7,y+h*.55,z+.15*.55/.7]
+  beam(...p,X,Y,Z,h*.018,0x514334);plantReq.push({k:'crown',x:X,y:Y,z:Z,r:h*.2,limb:[[x,y,z],p,[X,Y,Z]]})}
 }
 
 // ---- Broken glass: jagged triangles in one translucent mesh.
@@ -406,7 +392,9 @@ for(const x of [-97,-111,-124,-136])mass(x,10,x%2?25.55:30.45,.35,.55)
   mesh.castShadow=mesh.receiveShadow=true;scene.add(mesh);cullBy(mesh)
  }
  const sm=new T.MeshBasicMaterial({color:0x9fc4cc,transparent:true,opacity:1,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending})
- for(const [x,y0,y1,z,r,op] of shafts){
+ for(let [x,y0,y1,z,r,op] of shafts){
+  for(const o of solids.slice().sort((a,b)=>a.y0-b.y0))if(o.x0<x+r&&o.x1>x-r&&o.z0<z+r&&o.z1>z-r&&o.y0<y0+1.5&&o.y1>y0)y0=o.y1
+  if(y1-y0<1.5)continue
   const m=new T.Mesh(new T.CylinderGeometry(r*.5,r,y1-y0,14,1,true),sm.clone());m.material.opacity=op;m.position.set(x,(y0+y1)/2,z);scene.add(m);cullBy(m)
  }
 }
