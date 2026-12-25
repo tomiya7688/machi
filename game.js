@@ -185,6 +185,18 @@ function boatBlocked(X,Z){
 }
 // Island ground (world-island.js, top ISLAND_GROUND_Y) is a solid for the boat: it can cross only when the keel (waterY - BOAT_DRAFT) clears the ground top.
 function floatsOn(X,Z){ return !islandGroundAt(X,Z)||waterY>=ISLAND_GROUND_Y+BOAT_DRAFT }
+// On foot, the exposed island ground (top ISLAND_GROUND_Y) is walkable while the tide is below it. floor() stays unchanged, because boat physics reads undefined as water.
+function islandWalkable(X,Z){ return waterY<ISLAND_GROUND_Y&&islandGroundAt(X,Z) }
+function walkFloor(X,Z){ const g=floor(X,Z); return g!==undefined?g:islandWalkable(X,Z)?ISLAND_GROUND_Y:undefined }
+// Step out of a grounded boat onto the exposed ground beside it (1.5-4 m, clear of walls). Returns false if no such spot exists.
+function stepOutGrounded(){
+ if(!boat.grounded||waterY>=ISLAND_GROUND_Y)return false
+ for(let r=1.5;r<=4;r+=.5)for(let k=0;k<24;k++){
+  const a=k*Math.PI/12,X=boat.x+Math.cos(a)*r,Z=boat.z+Math.sin(a)*r
+  if(islandWalkable(X,Z)&&!wallBlocked(X,ISLAND_GROUND_Y,Z)){boat.on=false;x=X;z=Z;y=ISLAND_GROUND_Y;airborne=false;vx=vz=0;return true}
+ }
+ return false
+}
 // Hard solids for the boat: out of bounds, a floor (land or causeway deck), island ground the keel cannot clear, and walls. Zones in boatBlocked are not included.
 // Sea bounds: |Z|<330, plus corridors south of it for the Flight of Dreams approach (ZA001 pier at Z≈512; world-za001.js)
 // and, further south, for Terminal 2 (world-t2.js).
@@ -198,9 +210,11 @@ function inTrain(X,Z){
  return false
 }
 function dockHint(){
- if(!boat.on){ for(const d of DOCKS) if(Math.hypot(x-d.land[0],z-d.land[1])<2.4&&floor(x,z)===0)return '乗る'
+ if(!boat.on){ if(boat.grounded&&Math.hypot(x-boat.x,z-boat.z)<2.4)return '乗る'
+  for(const d of DOCKS) if(Math.hypot(x-d.land[0],z-d.land[1])<2.4&&floor(x,z)===0)return '乗る'
   if(zaAtPier(x,z)&&zaBoatAtPier()&&zaDeckOK()||t2AtWaterStair(x,z)&&t2BoatInPool())return '乗る' }
- else{ for(const d of DOCKS) if(Math.hypot(boat.x-d.water[0],boat.z-d.water[1])<2.6)return boat.auto?'渡航中':'降りる（<span class="kb">Qで</span>対岸へ）'
+ else{ if(boat.grounded&&waterY<ISLAND_GROUND_Y)return '陸へ降りる'
+  for(const d of DOCKS) if(Math.hypot(boat.x-d.water[0],boat.z-d.water[1])<2.6)return boat.auto?'渡航中':'降りる（<span class="kb">Qで</span>対岸へ）'
   if(zaBoatAtPier()&&zaDeckOK()||t2BoatInPool())return '上陸' }
  return ''
 }
@@ -240,6 +254,8 @@ function ladderStep(dir){ // dir +1 = up (W), -1 = down (S)
 }
 function boatKey(){
  if(boat.auto||ladder)return true
+ if(boat.on&&stepOutGrounded())return true
+ if(!boat.on&&boat.grounded&&Math.hypot(x-boat.x,z-boat.z)<2.4){boat.on=true;x=boat.x;z=boat.z;y=ISLAND_GROUND_Y;airborne=false;vx=vz=0;return true}
  if(!boat.on){
   for(let i=0;i<DOCKS.length;i++){const d=DOCKS[i]; if(Math.hypot(x-d.land[0],z-d.land[1])<2.4&&floor(x,z)===0){ ladderStart(i,'board');return true }}
   // ZA001 pier: a step aboard, only while the deck is level with the stage (zaDeckOK)
@@ -332,7 +348,7 @@ function move(X,Z){
  for(let c=0;c<4;c++)for(const d of [-5,5])doorNear=Math.min(doorNear,Math.abs(Z-(-12-c*19.6+d)))
  if(Z<0 && X < -3.71 && X>-4.28 && doorNear>.5)return
  if(Z<0 && X>3.55 && X<9.45)return
- let Y=floor(X,Z)
+ let Y=walkFloor(X,Z)
  // While airborne the 0.25 step limit is skipped; walls still block using the ground height under the target, so a jump cannot pass through them
  if(Y===undefined||(!airborne&&Math.abs(Y-y)>.25))return
  // Terminal 2: no jumping off an edge to a lower level, and no wading down the water stair past knee depth (going up is always allowed).
@@ -423,10 +439,12 @@ function tideHUD(){
  // Warning while the causeway is still open and the water is rising toward it (last ~0.5 m before it closes)
  if(crossingOpen&&waterY>=-2.3&&rising)s+='\n潮が満ちてくる。桟橋から戻ること'
  if(performance.now()<retreatNoteUntil)s+='\n潮が満ちた。扉まで戻された'
+ if(performance.now()<floodNoteUntil)s+='\n潮が満ちた。船に戻された'
+ else if(!boat.on&&!ladder&&waterY>ISLAND_GROUND_Y-.6&&floor(x,z)===undefined&&islandGroundAt(x,z))s+='\n潮が満ちてくる。船に戻ること'
  if(s!==tideShown){tideShown=s;tideTxt.textContent=s}
  tideFill.style.height=(Math.max(0,Math.min(1,(waterY-TIDE_MIN)/(TIDE_MAX-TIDE_MIN)))*100).toFixed(1)+'%'
 }
-let last=performance.now(),actLabel=''
+let last=performance.now(),actLabel='',floodNoteUntil=0
 function loop(now){
  const dt=Math.min(.1,(now-last)*.001);last=now
  // Tide: move the water surface and shoreline foam to the current tide height (game time from the page clock)
@@ -435,11 +453,13 @@ function loop(now){
  if(!crossingOpen&&waterY<=-2.15)crossingOpen=true
  else if(crossingOpen&&waterY>=CAUSEWAY_LOW)crossingOpen=false
  // Closing under the player: a player standing on the gated causeway or apron is carried back to the hall door, so the tide cannot trap them.
- if(wasOpen&&!crossingOpen&&!ladder&&!boat.on&&floor(x,z)===undefined){
+ if(wasOpen&&!crossingOpen&&!ladder&&!boat.on&&walkFloor(x,z)===undefined&&!islandGroundAt(x,z)){
  x=-98.2;z=-1;y=0;eyeY=y;airborne=false;vx=vz=vy=0
  retreatNoteUntil=performance.now()+6000
  }
  tideHUD()
+ // Tide over the exposed ground while on foot: the player is put back in the boat, which floats again from waterY -1.6 (boatNudge).
+ if(!boat.on&&!ladder&&waterY>=ISLAND_GROUND_Y&&floor(x,z)===undefined&&islandGroundAt(x,z)){boat.on=true;x=boat.x;z=boat.z;y=waterY+.4;airborne=false;vx=vz=0;floodNoteUntil=performance.now()+6000}
  if(modal.open){clear();jumpQ=false;vx=vz=0;if(document.pointerLockElement)document.exitPointerLock();requestAnimationFrame(loop);return}
  const key=k=>Number(keys.has(k))
  yaw+=(key('ArrowLeft')-key('ArrowRight'))*dt*1.9
@@ -463,7 +483,7 @@ function loop(now){
  // Vertical step: gravity while airborne; land (snap to floor, vy=0) when the next step would reach the floor
  if(airborne){
  vy-=18*dt
- const ny=y+vy*dt,g=floor(x,z)
+ const ny=y+vy*dt,g=walkFloor(x,z)
  if(g===undefined||(vy<=0&&ny<=g)){y=g??y;vy=0;airborne=false}
  else y=ny
  }
