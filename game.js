@@ -183,8 +183,9 @@ function trackBedBlocks(X,Z){ return X>3.8&&X<9.2&&Z>-77&&Z<1&&waterY-BOAT_DRAFT
 function boatBlocked(X,Z){
  return Math.abs(Z+40)<3&&(X>-7.75&&X<-6||X>14&&X<15.5)||(X>-170&&X<-109.5&&Z>-42&&Z<20)||(X>-109.5&&X<-98.5&&Z>-3.5&&Z<1.5&&causewayTop(-X)>waterY-BOAT_DRAFT)||t2BoatBlocked(X,Z)||trackBedBlocks(X,Z)
 }
-// Island ground (world-island.js, top ISLAND_GROUND_Y) is a solid for the boat: it can cross only when the keel (waterY - BOAT_DRAFT) clears the ground top.
-function floatsOn(X,Z){ return !islandGroundAt(X,Z)||waterY>=ISLAND_GROUND_Y+BOAT_DRAFT }
+// Island ground (world-island.js, top ISLAND_GROUND_Y) is a solid for the boat: it can cross only while the water covers the ground top (waterY >= ISLAND_GROUND_Y).
+// This one level is shared by grounding (boatNudge), sailing (floatsOn), stepping out (stepOutGrounded, islandWalkable) and reboarding (loop), so no tide height leaves the player with neither option.
+function floatsOn(X,Z){ return !islandGroundAt(X,Z)||waterY>=ISLAND_GROUND_Y }
 // On foot, the exposed island ground (top ISLAND_GROUND_Y) is walkable while the tide is below it. floor() stays unchanged, because boat physics reads undefined as water.
 // Cells the walker must not stand on at island ground height: the track bed (raised, top y 0) and the apron/causeway strip (floor() when open, boatBlocked zones).
 function boatOnlyZone(X,Z){ return X>3.8&&X<9.2&&Z>-77&&Z<1||X>-170&&X<-98.5&&Z>-42&&Z<20 }
@@ -460,7 +461,7 @@ function loop(now){
  retreatNoteUntil=performance.now()+6000
  }
  tideHUD()
- // Tide over the exposed ground while on foot: the player is put back in the boat, which floats again from waterY -1.6 (boatNudge).
+ // Tide over the exposed ground while on foot: the player is put back in the boat, which floats again from waterY ISLAND_GROUND_Y (boatNudge).
  if(!boat.on&&!ladder&&waterY>=ISLAND_GROUND_Y&&floor(x,z)===undefined&&islandGroundAt(x,z)){boat.on=true;boat.grounded=false;x=boat.x;z=boat.z;y=waterY+.4;airborne=false;vx=vz=0;floodNoteUntil=performance.now()+6000}
  if(modal.open){clear();jumpQ=false;vx=vz=0;if(document.pointerLockElement)document.exitPointerLock();requestAnimationFrame(loop);return}
  const key=k=>Number(keys.has(k))
