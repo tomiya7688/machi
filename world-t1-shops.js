@@ -544,7 +544,7 @@ for(const [x,z,bad] of [[-80.9,17,false],[-79.1,39.6,true]]){
 
 // ---- Keep the checkpoints readable: no thickets (world-growth.js) inside them, and drop the leaf cards of the older planting
 // that stand in the departure lanes. Removing placed instances draws no random numbers.
-window.growthClear=[[-70.9,-62.6,34,61.5,5],[-71,-65,-8.6,-3,0],[-64,-56,49,62.5,0],
+window.growthClear=[[-81.3,-78.7,8,50,10],[-70.9,-62.6,34,61.5,5],[-71,-65,-8.6,-3,0],[-64,-56,49,62.5,0],
  [-88.9,-83.1,6,50,10],[-76.9,-71.1,6,50,10],[-45.5,-41.5,5,41,5],[-41.2,-37.2,-1,17,0],[-41.2,-37.2,40,58,0]] // and the shop floors
 for(const b of batches.values()){ if(!(b.mat.alphaTest>0))continue
  for(let i=b.items.length-1;i>=0;i--){const e=b.items[i][0].elements
