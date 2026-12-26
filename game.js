@@ -144,7 +144,8 @@ function floor(X,Z){
  }
  if(X<-37&&X>=-71&&Z>-8.6&&Z<64.6){
  if(y<2.5)return 0
- if(X<-53&&Math.abs(Z-28)<2.75)return 5+(-53-X)*5/18
+ // The ramp's north and south edges blend down to the corridor's 5 m over 2.6 m, so a walker cannot step off it onto a 2.5 m drop (Z 30.75 stick).
+ if(X<-53&&Math.abs(Z-28)<2.75)return 5+(-53-X)*5/18*Math.min(1,(2.75-Math.abs(Z-28))/2.6)
  return 5
  }
  if(X<-71&&X>-98.59&&(Math.abs(Z+1)<6.65||Math.abs(Z-57)<6.65))return y<2.5?0:5
