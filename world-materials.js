@@ -82,12 +82,14 @@ const ageTex=(()=>{
 const AGE={
  floor:`
   // tide marks of standing water: a brown film with a darker rim
-  float pool=smoothstep(.64,.68,w1)*(1.-up),rim=smoothstep(.61,.645,w1)*(1.-smoothstep(.655,.69,w1));
-  diffuseColor.rgb*=mix(vec3(1.),vec3(.76,.67,.53),pool);diffuseColor.rgb*=1.-.36*rim;
-  float spot=smoothstep(.86,.9,nB.r);diffuseColor.rgb*=mix(vec3(1.),vec3(.55,.45,.34),spot);
+  float under=step(vFin.y,-.5),top=(1.-up)*(1.-under);
+  float pool=smoothstep(.62,.74,w1)*top,rim=smoothstep(.60,.66,w1)*(1.-smoothstep(.66,.73,w1))*top;
+  diffuseColor.rgb*=mix(vec3(1.),vec3(.86,.80,.70),pool);diffuseColor.rgb*=1.-.16*rim;
+  float spot=smoothstep(.89,.95,nB.r)*(1.-under);diffuseColor.rgb*=mix(vec3(1.),vec3(.62,.54,.44),spot);
+  diffuseColor.rgb*=1.-.3*under*smoothstep(.55,.95,texture2D(ageTex,vec2(vFinP.x*.6,vFinP.z*.04)).g); // water streaks on ceilings
   // grime packed into the joints and creeping out of them
   float joint=1.-smoothstep(0.,.03+.24*nB.b*nB.b,vEdge);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.016,.015,.009),joint*.8);
-  float silt=smoothstep(.55,.9,nA.b*.6+nB.g*.4)*(1.-up);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.068,.045),silt*.36);
+  float silt=smoothstep(.55,.9,nA.b*.6+nB.g*.4)*top;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.068,.045),silt*.36);
   // runs down the upright faces, damp rising from the foot
   float run=up*smoothstep(.62,.95,texture2D(ageTex,vec2((vFinP.x+vFinP.z)*.55,vFinP.y*.05)).g)*smoothstep(.3,2.4,storey);
   float damp=up*(1.-smoothstep(.05,.3+.9*nB.r,storey));
@@ -112,9 +114,14 @@ const AGE={
   finDull=max(scuff,open_);`,
  cloth:`
   float stain=smoothstep(.66,.72,w1),rim=smoothstep(.63,.665,w1)*(1.-smoothstep(.68,.71,w1));
-  diffuseColor.rgb*=mix(vec3(1.),vec3(.6,.5,.36),stain);diffuseColor.rgb*=1.-.4*rim;
-  diffuseColor.rgb*=1.-.45*smoothstep(.78,.92,nB.r);
-  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.075,.062,.045),smoothstep(.6,.95,nA.g*.6+nB.g*.4)*.55);
+  float under=step(vFin.y,-.5),flat_=(1.-up)*(1.-under),wk=mix(.2,1.,flat_); // broad blotches lie on flat tops; walls and ceilings take streaks
+  stain*=wk;diffuseColor.rgb*=mix(vec3(1.),vec3(.6,.5,.36),stain);diffuseColor.rgb*=1.-.4*rim*wk;
+  diffuseColor.rgb*=1.-.45*smoothstep(.78,.92,nB.r)*wk;
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.075,.062,.045),smoothstep(.6,.95,nA.g*.6+nB.g*.4)*.55*wk);
+  float run=up*smoothstep(.6,.95,texture2D(ageTex,vec2((vFinP.x+vFinP.z)*.8,vFinP.y*.05)).g)*smoothstep(1.2,3.6,storey);
+  float damp=up*(1.-smoothstep(.05,.3+.7*nB.r,storey));
+  float ceil_=under*smoothstep(.55,.95,texture2D(ageTex,vec2(vFinP.x*.6,vFinP.z*.04)).g);
+  diffuseColor.rgb*=(1.-.38*run)*(1.-.42*damp)*(1.-.35*ceil_);
   finDull=stain;`
 }
 
@@ -245,7 +252,7 @@ if(dot(roundN,roundN)>.5){float r=min(${radius.toFixed(4)},.42*min(finS.x,min(fi
  #endif
  vFinP=wp;
  vEdge=${slab?'an.y>.5?min((.5-abs(transformed.x))*finS.x,(.5-abs(transformed.z))*finS.z):9.':'9.'};
- vFin=vec3(wp.y-(instanceMatrix[3].y-.5*finS.y),1.-an.y,wp.y);
+ vFin=vec3(wp.y-(instanceMatrix[3].y-.5*finS.y),wn.y<-.7?-1.:1.-an.y,wp.y); // y -1: underside (ceilings)
 }`)
   sh.fragmentShader=sh.fragmentShader
    .replace('#include <common>',`#include <common>
@@ -270,6 +277,7 @@ totalEmissiveRadiance+=diffuseColor.rgb*${fill.toFixed(3)};`)
 }
 finish('stone',{age:'floor',map:stone,roughnessMap:stoneRough,roughness:1,metalness:.06,envMap:env,envMapIntensity:.75,tile:2.4,radius:.016})
 finish('paving',{age:'floor',map:stone,roughnessMap:stoneRough,roughness:1,metalness:.08,envMap:env,envMapIntensity:.7,tile:2.4,radius:.006,fill:.09,slab:true})
+finish('hall',{age:'floor',map:stone,roughnessMap:stoneRough,roughness:1,metalness:.06,envMap:env,envMapIntensity:.8,tile:2.4,radius:0,fill:.12,polygonOffset:true,polygonOffsetFactor:-.5,polygonOffsetUnits:-.5})
 finish('wood',{age:'wood',map:wood,roughness:.42,metalness:.04,tile:1.2,radius:.014})
 finish('brass',{age:'metal',map:brushed,roughness:.34,metalness:.82,envMap:env,envMapIntensity:1.35,tile:1,radius:.012,fill:.07})
 finish('iron',{age:'metal',map:brushed,roughness:.45,metalness:.6,envMap:env,envMapIntensity:.9,tile:1,radius:.012,fill:.1})
@@ -313,14 +321,17 @@ function finishPass(){
  const indoor=(x,y,z)=>(x>-100&&x<-36.5&&z>-9.8&&z<66&&y<16)          // Terminal 1 halls, gates and shops
   ||(x>-90&&x<-70&&z>3&&z<53&&y>9.4&&y<16)                             // Sky Town
   ||(x>-3.9&&x<15.2&&z>-80&&z<-2.5&&y<6)                               // station platforms
+  ||(x>-37&&x<17.5&&z>=-2.5&&z<45&&y<11)                              // concourse and arrivals link                               // station platforms
  const WOOD=[0x865436,0x6a4e38,0x8a7a5e,0x72553c,0x5a3a28,0x46342a,0x5c4532,0x5a4332,0x3c2e24,0x8a5f3e,0x9a6b44,0x3a2a22,0x8a6c48,0x8a7a62,0x7d8f8c,0x6d8683,0x2c3a3c]
+ const BARK=[0x574633,0x514334,0x594736,0x524132]
  const to={},set=(list,v)=>{for(const c of list)to[c]=v}
  set(WOOD,['wood',0x8a6346])
  set([0x6a4e38,0x5c4532,0x46342a,0x3c2e24,0x3a2a22,0x5a4332,0x2c3a3c],['wood',0x6b4a34])
  set([0x7d8f8c,0x6d8683,0x8a7a5e,0x865436,0x9a6b44],['wood',0x9a7050])
- set([0x416274,0x385465,0x315675],['leather',0x6b3d2c])
- set([0x6b3f36],['leather',0x6b3d2c])
- set([0x9d9886,0x8a9894,0xa08f7c,0x8f968a],['stone',0x756e63])
+ set([0x416274,0x385465,0x315675],['leather',0x473128])
+ set([0x6b3f36],['leather',0x473128])
+ set([0x98a7a6],['stone',0x625c50]);set([0xbbc2c1],['stone',0x827a6c]);set([0x9a673d,0x98613b],['wood',0x6b4a34])
+ set([0x9d9886,0x8a9894,0xa08f7c,0x8f968a],['lacquer',0x6d665a])
  set([0xb19777,0xc9c0a4,0xd3d0bd],['stone',0x57514a])
  set([0x263e45,0x222a2c,0x2a3234,0x252c2e,0x3c4a4f,0x4a565a,0x2b3133,0x23292b,0x1a2224,0x1b2326,0x2b2421,0x263334,0x241c18],['iron',0x3a3936])
  set([0x8f968c,0xc3c6b6,0xb7bdb4,0x8d9994,0x6f7d7d,0x9aa4a0,0x55676a],['iron',0x74705f])
@@ -335,6 +346,7 @@ function finishPass(){
   for(let i=items.length-1;i>=0;i--){
    const [m,c]=items[i],e=m.elements,x=e[12],y=e[13],z=e[14]
    if(!indoor(x,y,z))continue
+   if(BARK.includes(c.getHex()))continue
    const w=Math.hypot(e[0],e[1],e[2]),h=Math.hypot(e[4],e[5],e[6]),d=Math.hypot(e[8],e[9],e[10])
    const min=Math.min(w,h,d),max=Math.max(w,h,d),hex=c.getHex(),cyl=k===1||k===cylLow
    let f=to[hex]

@@ -290,6 +290,14 @@ const ZG_LIGHT=[58,470]
  pl.rotation.x=-pi/2;pl.position.set(lx,.0055,lz);scene.add(pl)
 }
 
+// Finished pieces (world-materials.js): yaw about y; drawn by zgFlushBatches. They draw no zgPRNG.
+const zaQ=yw=>new T.Quaternion().setFromAxisAngle(up,yw)
+function zaLux(name,x,y,z,w,h,d,col,yw=0){piece(Math.min(w,h,d)>=.03&&Math.max(w,h,d)>=.12?SHAPE_BEVEL.edge:0,x,y,z,w,h,d,col,MATS[name],zaQ(yw))}
+// A shaped slab in a finish: one instance, so the finish shader applies.
+function zaShaped(g,name,col){
+ const m=new T.InstancedMesh(g,MATS[name],1);m.setMatrixAt(0,new T.Matrix4());m.setColorAt(0,new T.Color(col))
+ m.castShadow=name!=='hall';m.receiveShadow=true;m.userData.ground=true;scene.add(m);cullBy(m)
+}
 // ---- Upper storeys: slabs, columns, flights, rails, plants on the slabs. Own PRNG zgPRNG is used only after everything above.
 {
  const mkPath=P=>new T.Path(P.map(p=>new T.Vector2(p[0],p[1])))
@@ -302,7 +310,7 @@ const ZG_LIGHT=[58,470]
   }
   // Shape coordinates are (x, z); rotateX(PI/2) lays the slab flat, and its 0.35 m thickness ends at the storey height L.
   const g=new T.ExtrudeGeometry(shape,{depth:.35,bevelEnabled:false}).rotateX(Math.PI/2).translate(0,L,0)
-  const m=new T.Mesh(g,acMat(0x595d58));m.castShadow=true;m.receiveShadow=true;acList.push(m)
+  zaShaped(g,'stone',0x5c554a)
  }
  // Columns: 0.6 m posts from the ground to the top storey, 2.5 m in from the outline, every 7 m; not by the flights or the door.
  const n=ZA_OUTLINE.length
@@ -311,29 +319,34 @@ const ZG_LIGHT=[58,470]
   for(let s=3.5;s<E-3.5;s+=7){
    const X=ax+ux*s+nx*2.5,Z=az+uz*s+nz*2.5
    if(!zaBand(X,Z)||zaOnFlight(X,Z,1.5)||Math.hypot(X-ZA_DC[0],Z-ZA_DC[1])<5)continue
-   const g=new T.BoxGeometry(.6,18,.6);g.translate(X,9,Z);const m=new T.Mesh(g,acMat(0x3d4140));m.castShadow=true;m.receiveShadow=true;acList.push(m)
+   zaLux('stone',X,9,Z,.6,18,.6,0x857b6c)
+   for(const L of [0,...ZA_LEVELS]){
+    if(L<18){zaLux('brass',X,L+.14,Z,.72,.28,.72,0x8a7048);zaLux('brass',X,L+.36,Z,.66,.05,.66,0x9a7d4a)}
+    if(L){zaLux('brass',X,L-.5,Z,.74,.26,.74,0x8a7048);zaLux('brass',X,L-.74,Z,.66,.05,.66,0x9a7d4a)}
+   }
    walls.push([X-.3,X+.3,Z-.3,Z+.3,0,18.4]);solids.push({x0:X-.3,x1:X+.3,y0:0,y1:18.4,z0:Z-.3,z1:Z+.3})
   }
  }
  // Flights: a stepped solid body from the ground, wooden treads (30 per flight), rails on both long sides.
  // The rail boxes are walls whose height follows the tread (lo .. lo + 1.1), so a player beside a flight is stopped by it.
  const yaw=Math.atan2(-ZA_NE_U[1],ZA_NE_U[0])
- const rod=(x,y,z,w,h,d,mat)=>{const g=new T.BoxGeometry(w,h,d);g.rotateY(yaw);g.translate(x,y,z);const m=new T.Mesh(g,mat);m.castShadow=true;m.receiveShadow=true;acList.push(m)}
- const tread=acMat(0x6b5a44),body=acMat(0x4a4236),rail=acMat(0x3a3f3c)
+ const rod=(x,y,z,w,h,d,[name,col])=>zaLux(name,x,y,z,w,h,d,col,yaw)
+ const tread=['wood',0x6b4a34],body=['stone',0x4a443a],rail=['brass',0x9a7d4a],post=['iron',0x35332f],nose=['brass',0x8a7048]
  for(const f of ZA_FLIGHTS){
   const dC=(ZA_FL_D0+ZA_FL_D1)/2
   for(let k=0;k<30;k++){
    const top=f.b+(k+1)*ZA_RISE,sc=f.s0+(k+.5)*ZA_TREAD,cx=ZA_NE_A[0]+ZA_NE_U[0]*sc+ZA_NE_N[0]*dC,cz=ZA_NE_A[1]+ZA_NE_U[1]*sc+ZA_NE_N[1]*dC
    rod(cx,top/2,cz,ZA_TREAD,top,ZA_FL_D1-ZA_FL_D0,body)
    rod(cx,top-.02,cz,ZA_TREAD*.96,.05,ZA_FL_D1-ZA_FL_D0-.1,tread)
+   rod(cx-ZA_NE_U[0]*.135,top+.008,cz-ZA_NE_U[1]*.135,.03,.012,ZA_FL_D1-ZA_FL_D0-.1,nose)
   }
   for(let s=f.s0;s<=f.s0+ZA_FL_RUN+.01;s+=.9){
    const h=zaRise(f,Math.min(s,f.s0+ZA_FL_RUN-.01))
    for(const d of [ZA_FL_D0+.05,ZA_FL_D1-.05]){
     const x=ZA_NE_A[0]+ZA_NE_U[0]*s+ZA_NE_N[0]*d,z=ZA_NE_A[1]+ZA_NE_U[1]*s+ZA_NE_N[1]*d
     walls.push([x-.45,x+.45,z-.45,z+.45,h,h+1.1])
-    rod(x,h+1.1,z,.9,.05,.05,rail)
-    if(Math.round((s-f.s0)/.9)%2===0)rod(x,h+.55,z,.05,1.1,.05,rail)
+    rod(x,h+1.1,z,.9,.07,.08,rail)
+    if(Math.round((s-f.s0)/.9)%2===0)rod(x,h+.55,z,.05,1.1,.05,post)
    }
   }
  }
@@ -346,9 +359,9 @@ const ZG_LIGHT=[58,470]
   for(let i=0;i<=n;i++){
    const t=i/n,X=a[0]+dx*t,Z=a[1]+dz*t
    walls.push([X-.3,X+.3,Z-.3,Z+.3,L,L+1.1])
-   if(i%2===0){const g=new T.BoxGeometry(.06,1.1,.06);g.translate(X,L+.55,Z);const m=new T.Mesh(g,rail);m.castShadow=true;acList.push(m)}
+   if(i%2===0)zaLux('iron',X,L+.55,Z,.06,1.1,.06,0x35332f)
   }
-  for(const h of [1.1,.55]){const g=new T.BoxGeometry(len,.05,.05);g.rotateY(Math.atan2(-dz,dx));g.translate((a[0]+b[0])/2,L+h,(a[1]+b[1])/2);const m=new T.Mesh(g,rail);m.castShadow=true;acList.push(m)}
+  for(const h of [1.1,.55])zaLux('brass',(a[0]+b[0])/2,L+h,(a[1]+b[1])/2,len,h>1?.07:.04,h>1?.08:.04,0x9a7d4a,Math.atan2(-dz,dx))
  }
  for(const L of ZA_LEVELS)for(const f of ZA_FLIGHTS){
   if(f.t<L)continue
@@ -369,8 +382,10 @@ const ZG_LIGHT=[58,470]
     if(brk(j,L)<.08)continue
     const x=ax+ux*s,z=az+uz*s
     walls.push([x-.45,x+.45,z-.45,z+.45,L,L+1.1])
-    const g1=new T.BoxGeometry(.9,.05,.05);g1.rotateY(yw);g1.translate(x+ux*.45,L+1.1,z+uz*.45);const m1=new T.Mesh(g1,rail);acList.push(m1)
-    if(j%2===0){const g2=new T.BoxGeometry(.05,1.1,.05);g2.translate(x,L+.55,z);const m2=new T.Mesh(g2,rail);acList.push(m2)}
+    zaLux('brass',x+ux*.45,L+1.1,z+uz*.45,.9,.07,.08,0x9a7d4a,yw)
+    if(j%2===0)zaLux('iron',x,L+.55,z,.05,1.1,.05,0x35332f)
+    // walnut fascia with a brass line on the gallery edge
+    zaLux('wood',x+ux*.45,L-.19,z+uz*.45,.9,.4,.06,0x5c3d29,yw);zaLux('brass',x+ux*.45,L-.3,z+uz*.45,.9,.035,.08,0x8a7048,yw)
    }
   }
  }
@@ -411,6 +426,59 @@ const ZG_LIGHT=[58,470]
   }
  }
 }
+// ---- What is left of a fine exhibition hall (推定). Visual only: no collision, walk routes unchanged.
+{
+ zaShaped(new T.ExtrudeGeometry(new T.Shape(ZA_OUTLINE.map(p=>new T.Vector2(p[0],p[1]))),{depth:.05,bevelEnabled:false}).rotateX(Math.PI/2).translate(0,.003,0),'hall',0x4a443a)
+ // carpet runner along the walking path, brass edged
+ for(let i=1;i<ZG_PATH.length;i++){
+  const [ax,az]=ZG_PATH[i-1],[bx,bz]=ZG_PATH[i],dx=bx-ax,dz=bz-az,l=Math.hypot(dx,dz),yw=Math.atan2(-dz,dx),mx=(ax+bx)/2,mz=(az+bz)/2
+  piece(0,mx,.006+i*.0004,mz,l+2.4,.004,2.4,0x55302f,MATS.carpet,zaQ(yw))
+  for(const s of [-1.24,1.24])piece(0,mx-dz/l*s,.008,mz+dx/l*s,l+2.4,.006,.08,0x9a7d4a,MATS.brass,zaQ(yw))
+ }
+ // brass lines and dark stone bands framing the aircraft's place on the floor
+ for(const [x0,x1,z0,z1] of [[ZA_CX-31,ZA_CX+32,ZA_CZ-31,ZA_CZ+31]]){
+  const line=(ax,az,bx,bz,w,col,name,y)=>{for(let s=0,l=Math.hypot(bx-ax,bz-az);s<l;s+=2){const t=(s+1)/l,x=ax+(bx-ax)*t,z=az+(bz-az)*t;if(zaInside(x,z)&&zgWallDist(x,z)>1.6&&!zaOnFlight(x,z,.5))piece(0,x,y,z,bx===ax?w:2,.004,bx===ax?2:w,col,MATS[name])}}
+  for(const [m,w,col,name,y] of [[0,.8,0x2e2a24,'stone',.004],[-.55,.07,0x9a7d4a,'brass',.006],[.55,.07,0x9a7d4a,'brass',.006],[1.3,.04,0x8a7048,'brass',.006]]){
+   line(x0+m,z0+m,x1-m,z0+m,w,col,name,y);line(x0+m,z1-m,x1-m,z1-m,w,col,name,y);line(x0+m,z0+m,x0+m,z1-m,w,col,name,y);line(x1-m,z0+m,x1-m,z1-m,w,col,name,y)
+  }
+ }
+ // walls: walnut wainscot, stone pilasters, framed panels and lamps on each floor
+ const board=texture(512,320,c=>{
+  c.fillStyle='#152124';c.fillRect(0,0,512,320);c.strokeStyle='#8a7446';c.lineWidth=5;c.strokeRect(16,16,480,288)
+  c.textAlign='center';c.fillStyle='#b9a270';c.font='bold 40px serif';c.fillText('FLIGHT OF DREAMS',256,84)
+  c.font='bold 72px serif';c.fillText('ZA001',256,174);c.font='30px serif';c.fillText('ボーイング787　初号機',256,232)
+  c.fillStyle='#0b0d0c77';for(let k=0;k<160;k++)c.fillRect((k*137)%512,(k*71+k*k)%320,2+k%46,2+k%3)
+ })
+ const boardMat=new T.MeshStandardMaterial({map:board,color:0x9a968a,roughness:.4,envMap:MATS.env,envMapIntensity:.5,emissive:0x45423a,emissiveMap:board})
+ const boardGeo=new T.PlaneGeometry(1.9,1.19)
+ const {wash,pool}=MATS.sheets
+ const n=ZA_OUTLINE.length
+ for(let i=0;i<n;i++){
+  const [ax,az]=ZA_OUTLINE[i],[bx,bz]=ZA_OUTLINE[(i+1)%n],E=Math.hypot(bx-ax,bz-az),ux=(bx-ax)/E,uz=(bz-az)/E,nx=-uz*ZA_SG,nz=ux*ZA_SG,yw=Math.atan2(-uz,ux)
+  if(E<3)continue
+  const m=Math.floor((E-.4)/2),s0=(E-m*2)/2
+  const at=(s,d)=>[ax+ux*s+nx*d,az+uz*s+nz*d]
+  for(const L of [0,...ZA_LEVELS])for(let k=0;k<m;k++){
+   const s=s0+k*2+1,[x,z]=at(s,.42)
+   if(Math.hypot(x-ZA_DC[0],z-ZA_DC[1])<6.5||(L?!zaSlabAt(L,...at(s,.8)):!zaInside(x,z))||zaOnFlight(...at(s,.8),.2))continue
+   const P=(d,y,w,h,t,col,name,ds=0)=>{const [X,Z]=at(s+ds,d);zaLux(name,X,L+y,Z,w,h,t,col,yw)}
+   P(.4,.62,1.96,1.0,.1,0x5c3d29,'wood');P(.47,.62,1.5,.66,.05,0x72503a,'wood');P(.42,1.15,2,.07,.16,0x9a7d4a,'brass');P(.42,.07,2,.14,.15,0x35322c,'iron')
+   if(k%3===0){ // pilaster with brass foot and capital, a lamp on it
+    P(.45,2.8,.42,5.6,.22,0x857b6c,'stone',-1)
+    for(const [y,h] of [[.2,.4],[4.9,.22],[5.3,.1]])P(.47,y,.54,h,.3,0x8a7048,'brass',-1)
+    P(.6,2.9,.16,.4,.1,0x9a7d4a,'brass',-1)
+    if((i+k/3+L/6)%3<1){const [X,Z]=at(s-1,.64);piece(0,X,L+3.13,Z,.12,.06,.1,0xffd9a0,MATS.lamp,zaQ(yw))
+     const Q=(ds,y)=>{const [x,z]=at(s-1+ds,.6);return [x,L+y,z]}
+     wash.quad(Q(-.6,3.15),Q(.6,3.15),Q(1.2,4.9),Q(-1.2,4.9));wash.quad(Q(-.6,2.7),Q(.6,2.7),Q(1.2,1.2),Q(-1.2,1.2))
+     if(!L){const [px,pz]=at(s-1,1.5);pool.flat(px,.012,pz,3,3)}}
+   }else if(k%3===1){ // framed panel
+    P(.38,2.45,2.1,1.38,.08,0x8a7048,'brass')
+    const [X,Z]=at(s,.43),b=new T.Mesh(boardGeo,boardMat);b.position.set(X,L+2.45,Z);b.rotation.y=Math.atan2(nx,nz);b.rotation.z=(i+k)%5===0?.07:0;scene.add(b);cullBy(b)
+   }
+  }
+ }
+ wash.build();pool.build()
+}
 acMergeAll()
 // Draw this file's instanced batches (gear, pylons, struts, stage slab). Only ZA001 adds batches after world-flush.js has run.
 function zgFlushBatches(){
@@ -418,7 +486,7 @@ function zgFlushBatches(){
   if(mat.alphaTest>0){console.warn('za001: plant batch not drawn',mat);continue}
   const mesh=new T.InstancedMesh(shapes[k],mat,items.length)
   items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)})
-  mesh.castShadow=mat!==glass;mesh.receiveShadow=true;scene.add(mesh)
+  mesh.castShadow=mat!==glass&&mat!==MATS.lamp;mesh.receiveShadow=true;mesh.userData.ground=mat!==MATS.lamp;scene.add(mesh);cullBy(mesh)
  }
  batches.clear()
 }

@@ -136,12 +136,18 @@ function t2Curtain(u0,v0,u1,v1,top,len){
   for(let d=0;d<D;d+=.42){const s=t2R(.75,1.05)*(1-.4*d/D);t2Card([X+t2R(-.15,.15),top-d,Z+t2R(-.15,.15)],s,s*1.15,t2Rnd()*6.283,t2R(-.3,.3),2-d/D*.7)}
  }
 }
-const t2Grass={pos:[],uv:[]}
+const t2Grass={pos:[],col:[]}
+// A tuft of thin bent blades from one point in a crack: uneven heights and leans, muted.
 function t2Tuft(u,h0,v,s){
- const [X,Z]=t2W(u,v)
- for(let k=0;k<3;k++){const a=t2Rnd()*3.14,w=s*t2R(.8,1.2)/2,h=s*t2R(1.5,2.4),dx=Math.cos(a)*w,dz=Math.sin(a)*w
-  const P=[[X-dx,h0,Z-dz],[X+dx,h0,Z+dz],[X+dx,h0+h,Z+dz],[X-dx,h0+h,Z-dz]],UV=[[0,0],[1,0],[1,1],[0,1]]
-  for(const i of [0,1,2,0,2,3]){t2Grass.pos.push(...P[i]);t2Grass.uv.push(...UV[i])}}
+ const [X,Z]=t2W(u,v),tone=[[.13,.16,.07],[.17,.17,.08],[.09,.13,.07]]
+ for(let k=0;k<3;k++){const a=t2Rnd()*3.14,w=t2R(.8,1.2),h=t2R(1.5,2.4)
+  for(let j=0;j<5;j++){
+   const q=Math.sin((u*13.1+v*7.7)*(k*5+j+1))*43758.5453,f=q-Math.floor(q),an=a+j*1.31+f,H=s*h*(.3+.8*f),lean=H*(.15+.7*((f*7.3)%1)),b=s*w*.06
+   const dx=Math.cos(an),dz=Math.sin(an),x=X+dx*s*.22*f,z=Z+dz*s*.22*f,c=tone[(j+k)%3]
+   const A=[x-dz*b,h0,z+dx*b],B=[x+dz*b,h0,z-dx*b],C=[x+dx*lean*.35+dz*b*.6,h0+H*.65,z+dz*lean*.35-dx*b*.6],D=[x+dx*lean*.35-dz*b*.6,h0+H*.65,z+dz*lean*.35+dx*b*.6],E=[x+dx*lean,h0+H*.9,z+dz*lean]
+   for(const [p,m] of [[A,.5],[B,.5],[C,1],[A,.5],[C,1],[D,1],[D,1],[C,1],[E,1.5]]){t2Grass.pos.push(...p);t2Grass.col.push(c[0]*m,c[1]*m,c[2]*m)}
+  }
+ }
  t2Box(u-s*.5,u+s*.5,v-.025,v+.025,h0,h0+.008,0x151a17) // the crack it grows from
 }
 function t2Tree(u,v,h0,top,r){
@@ -210,7 +216,7 @@ for(const u of [-5.6,5.6])for(const v of [26,39,49,64])t2Box(u-.25,u+.25,v-.25,v
 // ---- Four shops against the north wall (bays 5.3 wide, 7 deep), shutters half open. Fitted out like the Terminal 1 shops:
 // walnut walls, shelves with goods, stone counters, brass lamps (all 推定). Collision is that of the former bare bays.
 const t2Hh=(a,b=0)=>{const q=Math.sin(a*91.7+b*47.3+5.1)*43758.5453;return q-Math.floor(q)}
-const T2_WARES=[0x8a4436,0x3d6660,0x9a7e40,0x66744e,0xa39a82,0x5e4668,0x44587a,0x7a5434]
+const T2_WARES=[0x74493e,0x48615c,0x857250,0x626a52,0x91897a,0x574a5e,0x485468,0x6c5440]
 // A row of goods along u (turned: along v). kind 0 boxes, 1 bottles, 2 books, 3 cups and jars.
 function t2Goods(a0,a1,c,y,kind,seed,turned=false){
  const step=[.34,.16,.085,.2][kind]
@@ -280,7 +286,7 @@ for(let i=0;i<4;i++){
   t2Put('brass',1,u+1.3,1.34,77.75,.4,.56,.4,0xa8864e);t2Put('brass',SHAPE_BEVEL.pad,u+1.3,1.66,77.75,.3,.18,.3,0xa8864e);t2Put('iron',1,u+1.3,1.19,77.55,.04,.14,.04,0x2a2822,0,1.57)
   for(let n=0;n<4;n++){const w=u-1+n*.45;t2Put('lacquer',1,w,.56,a+.3+(n%2)*.3,.19,.015,.19,0xc2bba6);t2Put('lacquer',1,w,.61,a+.3+(n%2)*.3,.09,.09,.09,0xc2bba6)}
   for(const [cu,cv,yaw] of [[u-1.9,73.9,.5],[u+1.3,75.3,-1.1]]){ // lying chairs: low enough to step over
-   t2Put('leather',SHAPE_BEVEL.pad,cu,.07,cv,.42,.09,.42,0x6b3526,yaw);t2Put('wood',SHAPE_BEVEL.edge,cu+sin(yaw)*.45,.04,cv+cos(yaw)*.45,.38,.05,.5,0x55361f,yaw)
+   t2Put('leather',SHAPE_BEVEL.pad,cu,.07,cv,.42,.09,.42,0x49312a,yaw);t2Put('wood',SHAPE_BEVEL.edge,cu+sin(yaw)*.45,.04,cv+cos(yaw)*.45,.38,.05,.5,0x55361f,yaw)
    for(const e of [-1,1])t2Put('brass',0,cu+e*.16*cos(yaw)-sin(yaw)*.3,.05,cv-e*.16*sin(yaw)-cos(yaw)*.3,.035,.035,.34,0x8a7048,yaw)}
  }else if(i===2){ // books
   t2SideShelf(u-2.38,1,72.6,76.8,2,seed+1);t2SideShelf(u+2.38,-1,72.6,76.8,2,seed+2)
@@ -303,6 +309,48 @@ for(let i=0;i<4;i++){
   c.fillStyle='#c6ac72';c.font='bold 62px serif';c.textAlign='center';c.fillText(['み や げ','喫 茶　潮','書　店','手 荷 物'][i],384,94);c.fillStyle='#0c0a0866';for(let k=0;k<130;k++)c.fillRect((k*137+i*31)%768,(k*71)%144,2+k%40,2)})
  const [X,Z]=t2W(-10.6+i*5.3+2.65,70.85),m=new T.Mesh(new T.PlaneGeometry(3.6,.66),new T.MeshBasicMaterial({map,color:0xb4aea0,side:T.DoubleSide}))
  m.position.set(X,3.6,Z);m.rotation.y=T2_YAW;scene.add(m)
+}
+// ---- Gates: leather benches on walnut plinths (same collision boxes as before), mesh screens with ivy.
+for(const [u,v] of [[-7.6,56],[-7.6,66],[7,49],[7,58.5],[7,68.5],[7,75]]){
+ for(let i=0;i<4;i++)t2Rnd() // the draws of the former slab benches
+ const s=u>0?1:-1
+ t2Lux('wood',u-.28,u+.28,v-1.36,v+1.36,5.16,5.33,0x5a3a28)
+ for(const e of [-1.28,1.28]){t2Lux('brass',u-.3,u+.3,v+e-.04,v+e+.04,5,5.16,0x8a7048);t2Lux('wood',u-.3,u+.36*s+(s<0?.66:0),v+e*1.04-.05,v+e*1.04+.05,5.33,5.72,0x5a3a28)}
+ for(let i=0;i<4;i++){const vv=v-.99+i*.66,torn=i===((v*2|0)%4)
+  t2Put('leather',SHAPE_BEVEL.cushion,u-.02*s,torn?5.385:5.41,vv,.54,torn?.1:.17,.64,torn?0x3c2a22:0x49312a,0,torn?.06:0)
+  t2Put('leather',SHAPE_BEVEL.back,u+.29*s,5.75,vv,.13,.5,.62,0x42291f,0,0,-s*.1)}
+ t2Lux('brass',u+s*.34-.025,u+s*.34+.025,v-1.34,v+1.34,6.01,6.05,0x9a7d4a)
+ t2Solid(u-.36,u+.36,v-1.4,v+1.4,5,5.95)
+}
+for(const v of [57,66]){
+ for(let u=7.2;u<=10.6;u+=.34){t2Bar([u,5,v],[Math.min(10.6,u+1.2),7.4,v],.018,0x687270);t2Bar([Math.min(10.6,u+1.2),5,v],[u,7.4,v],.018,0x687270)}
+ for(const u of [7.2,10.55])t2Bar([u,5,v],[u,7.5,v],.09,0x2f3635)
+ t2Bar([7.2,7.45,v],[10.55,7.45,v],.09,0x2f3635);t2Solid(7.2,10.6,v-.06,v+.06,5,7.45)
+ t2Curtain(8,v+.1,10.5,v+.1,7.5,1.7);t2Mass(9.8,5,v+.7,.7,1)
+}
+// ---- Jet bridges.
+for(const b of T2_BR){
+ const drop=u=>t2BrY(b,u)-5
+ for(let u=-10.4;u>b.end+.01;u-=1.5){
+  const a=Math.max(b.end,u-1.5),d=[drop(a),drop(u)]
+  t2Box(a,u,b.v-1.25,b.v+1.25,4.72,5,0x565d5c,false,d)
+  for(const s of [-1.2,1.2]){
+   t2Box(a,u,b.v+s-.04,b.v+s+.04,5,5.95,0x6a706c,false,d);t2Box(a,a+.1,b.v+s-.05,b.v+s+.05,5.95,7.4,0x3a403f,false,d)
+  }
+  if(a<-11&&t2Rnd()<.6)t2Box(a,u,b.v-1.3,b.v+1.3,7.4,7.52,0x4d5452,false,d)
+ }
+ t2Box(b.end+1.2,b.end+1.8,b.v-.3,b.v+.3,-1.9,4.72+drop(b.end+1.5),0x343b39,true)
+ if(b.end>-24){t2Rail(b.end,b.v-1.2,b.end,b.v+1.2,t2BrY(b,b.end))}
+ t2Curtain(b.end+.5,b.v+1.3,-12,b.v+1.3,4.8+drop(b.end)*.5,1.2)
+}
+// The fallen half of bridge 1: from the break down to the ground.
+t2Box(-24,-16.6,50.8,53.2,4.55,4.8,0x4a5150,false,[-6.4,-.5])
+for(const s of [50.8,53.2])t2Box(-24,-16.6,s-.05,s+.05,4.8,5.8,0x5b615e,false,[-6.4,-.5])
+{
+ const [u0,u1,v0,v1]=T2_DECK
+ t2Box(u0,u1,v0,v1,4.72,5,0x565d5c);t2Rail(u0,v0,u0,v1,5);t2Rail(u0,v0,u1,v0,5);t2Rail(u0,v1,u1,v1,5)
+ t2Rail(u1,v0,u1,v0+1,5);t2Rail(u1,v1-1,u1,v1,5);t2Box(u0+.5,u0+1.1,v0+1.7,v0+2.3,-1.9,4.72,0x343b39,true)
+ t2Mass(u0+.8,5,v0+.8,.8,1.1);t2Curtain(u0,v0,u0,v1,4.8,2)
 }
 // ---- Departure board: torn, one line left, with a half-dissolved boarding pass below (not counted in the record).
 {
@@ -441,6 +489,6 @@ const T2_STATS={}
   if(!g.attributes.normal)g.computeVertexNormals()
   const m=new T.Mesh(g,mat);m.castShadow=cast;m.receiveShadow=true;scene.add(m);cullBy(m);T2_STATS[name]=g.attributes.position.count/3
  }
- add([['position',t2Grass.pos,3],['uv',t2Grass.uv,2]],grass,'grass',false)
+ add([['position',t2Grass.pos,3],['color',t2Grass.col,3]],new T.MeshStandardMaterial({vertexColors:true,roughness:.95,side:T.DoubleSide}),'grass',false)
  console.info('t2: triangles',JSON.stringify(T2_STATS))
 }
