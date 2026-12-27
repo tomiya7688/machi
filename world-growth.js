@@ -27,7 +27,7 @@ function ruled(x,y,z){
 }
 const touches=(x,y,z,m=.06)=>{const g=ruled(x,y,z);return g!==undefined&&y-g<=m||hit(x,y,z,m)||near(floorGrid,x,z).some(o=>inside(o,x,y,z,m))}
 // A floor listed in `floors` or answered by rule may have nothing drawn at a spot; a root needs something visible under it.
-const merged=[];scene.traverse(o=>{if(o.isMesh&&!o.isInstancedMesh)merged.push(o)})
+const merged=[];scene.traverse(o=>{if(o.isMesh&&(!o.isInstancedMesh||o.userData.ground))merged.push(o)}) // userData.ground: instanced structure (world-t2.js)
 const ray=new T.Raycaster(),down=new V(0,-1,0)
 const drawn=(x,y,z)=>{if(hit(x,y-.03,z,.03))return true;ray.set(new V(x,y+.12,z),down);ray.far=.3;return ray.intersectObjects(merged,false).length>0}
 const open=(x,y,z)=>!plantKeepout(x,y,z)&&!hit(x,y,z)
