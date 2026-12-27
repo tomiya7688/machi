@@ -355,6 +355,7 @@ for(let z=-3;z>-78;z-=6)for(const x of [0,12]){
  if(z<-10&&R()<.3)continue
  wrap(x,z,.66,.64,0,4.4,[[1,0],[-1,0],[0,1],[0,-1]].filter(()=>R()<.6))
  for(const s of [-1,1])curtain(x+s*.3,z-.3,x+s*.3,z+.3,4.45,between(.6,1.8))
+ curtain(x-.36,z-.34,x+.36,z-.34,4.45,between(1.8,3.6),.34,.2);curtain(x-.36,z+.34,x+.36,z+.34,4.45,between(1.8,3.6),.34,.2) // the head of each column is swallowed
 }
 for(let z=-3;z>-78;z-=6){
  for(const x of [-3.68,3.68,9.32]){if(z!==-3&&R()<.25)continue;const a=z+between(-2,2);curtain(x,a-between(.6,2.2),x,a+between(.6,1.4),4.4,between(1.2,2.8))}

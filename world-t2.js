@@ -254,10 +254,11 @@ for(let i=0;i<=4;i++){const u=-10.6+i*5.3;t2Box(u-.1,u+.1,71,78.2,0,3.2,T2_STONE
  t2Lux('wood',u-.17,u+.17,70.86,71.02,0,3.2,0x55361f);t2Lux('brass',u-.2,u+.2,70.83,71.02,0,.24,0x8a7048);t2Lux('brass',u-.2,u+.2,70.83,71.02,2.9,3.04,0x9a7d4a)
 }
 for(let i=0;i<4;i++){
- const u=-10.6+i*5.3+2.65,drop=1.9+t2Rnd()*.7,seed=200+i*31
+ const u=-10.6+i*5.3+2.65,r=t2Rnd(),drop=2.3+r*.45,seed=200+i*31
  t2Box(u-2.55,u+2.55,70.9,71.1,3.2,3.7,0x2f3635)
  t2Lux('brass',u-2.5,u+2.5,70.87,70.9,3.21,3.25,0x9a7d4a);t2Lux('brass',u-2.5,u+2.5,70.87,70.9,3.96,4.0,0x9a7d4a)
  for(let h=drop;h<3.2;h+=.16)t2Box(u-2.5,u+2.5,70.98,71.02,h,h+.13,0x5b5650)
+ for(let h=1.9+r*.7,g=drop;h<3.2;h+=.16)if(g<3.2)g+=.16;else t2Rnd() // same draws as the lower shutter had
  // floor, back wall and ceiling joists
  t2Lux('carpet',u-2.5,u+2.5,71.1,78,.004,.012,[0x4e2a2c,0x2f3f3c,0x3a2f45,0x4a3a28][i])
  t2Lux('brass',u-2.5,u+2.5,71.02,71.1,0,.018,0x8a7048)

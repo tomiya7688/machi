@@ -473,7 +473,7 @@ function zaShaped(g,name,col){
      if(!L){const [px,pz]=at(s-1,1.5);pool.flat(px,.012,pz,3,3)}}
    }else if(k%3===1){ // framed panel
     P(.38,2.45,2.1,1.38,.08,0x8a7048,'brass')
-    const [X,Z]=at(s,.43),b=new T.Mesh(boardGeo,boardMat);b.position.set(X,L+2.45,Z);b.rotation.y=Math.atan2(nx,nz);b.rotation.z=(i+k)%5===0?.07:0;scene.add(b);cullBy(b)
+    const [X,Z]=at(s,.43),b=new T.Mesh(boardGeo,boardMat);b.position.set(X,L+2.45,Z);b.rotation.y=Math.atan2(nx,nz);b.rotation.z=(i+k)%5===0?.07:0;scene.add(b)
    }
   }
  }

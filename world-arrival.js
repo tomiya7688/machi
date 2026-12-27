@@ -32,7 +32,7 @@ const ductQ=qe(Math.PI/2,0,0)
 for(const [x,d] of [[-59,.62],[-46.2,.5]])for(let z=-6,i=0;z<62;z+=4,i++){
  const y=CEIL-.36-d/2-.06,k=R()
  if(k<.12)continue
- const sag=k<.3?between(.22,.38):0,L=3.7,cy=y-sin(sag)*L/2,cz=z+.1+cos(sag)*L/2
+ const sag=k<.3?between(.12,.22):0,L=3.7,cy=y-sin(sag)*L/2,cz=z+.1+cos(sag)*L/2
  piece(1,x,cy,cz,d,L,d,0x87938f,soffit,qe(Math.PI/2+sag,0,0))
  for(const t of [.15,1.85,3.55])piece(1,x,y-sin(sag)*t,z+.1+cos(sag)*t,d+.05,.07,d+.05,0x59625f,soffit,qe(Math.PI/2+sag,0,0))
  for(const s of [-1,1]){

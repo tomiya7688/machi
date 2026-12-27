@@ -59,17 +59,18 @@ for(let z=-75;z<0;z+=6){
  for(let x of [0,12]){
  box(x,2.25,z,.66,4.5,.64,0xbbc2c1,true)
  box(x,.17,z,.71,.34,.69,frame)
- box(x,2.68,z,.68,.17,.67,0x476274)
+ box(x,2.68,z,.68,.17,.67,0x8a7048)
+ box(x,.4,z,.72,.05,.7,0x8a7048);box(x,4.2,z,.72,.06,.7,0x8a7048);box(x,4.36,z,.78,.22,.76,0x8a7048)
  if(rand()<.36)foliage(x+.33,1.5,z,1.1,3,true)
  }
  for(let j=0;j<5;j++)foliage(rand()*3+5,-.22,z+rand()*5,1+rand(),rand()*2)
 }
-for(const [x,n,tint] of [[-3.84,1,0x069ee1],[3.84,2,0x009752],[9.17,3,0xdf4330]]){
+for(const [x,n,tint] of [[-3.84,1,0x3a7286],[3.84,2,0x3f6a52],[9.17,3,0x8a4a3c]]){
  const side=n===1||n===3?1:-1
  const lane=x+side*1.24
  box(lane,.017,-39,.32,.03,78,yellow)
  ;(window.__guideRects=window.__guideRects||[]).push([lane-.16,lane+.16,-78,0]) // walking line and tactile strip: plants keep clear (world-growth.js)
- for(let i=-1;i<=1;i++)box(lane+i*.095,.036,-39,.035,.016,78,0xe9b43e)
+ for(let i=-1;i<=1;i++)box(lane+i*.095,.036,-39,.035,.016,78,0x86703c)
  for(let j=0;j<52;j++){
  const z=j===0?-.6:-.25-1.5*j,door=j%12===3,open=door&&n===1
  box(x,3.04,z,.16,.39,j?1.5:.8,frame)
@@ -106,7 +107,7 @@ for(const [x,n,tint] of [[-3.84,1,0x069ee1],[3.84,2,0x009752],[9.17,3,0xdf4330]]
  const X=x+side*1.72
  box(X,3.47,z,1.47,.81,.16,frame)
  // Muted green (was #138249, too bright for the grey-green palette).
- sign(X,3.47,z+.09,1.41,.76,''+n,n===1?'μ SKY':'名鉄名古屋方面',0,['','#079ece','#2c4d3f','#bf3532'][n])
+ sign(X,3.47,z+.09,1.41,.76,''+n,n===1?'μ SKY':'名鉄名古屋方面',0,['','#2f5a68','#2c4d3f','#6e3a34'][n])
  // Green sign only: a steel arm from the platform column (x 0.33 face) to the sign's frame edge, so it is held up, not floating.
  if(n===2)beam(.33,3.47,z-.75,X-.735,3.47,z,.04,frame)
  for(let d of [-.49,.49])beam(X+d,3.84,z,X+d,4.56,z,.034,frame)
