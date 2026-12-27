@@ -39,6 +39,8 @@ function incline(start,z,y,len,w){
  let Z=z+s*w/2
  for(let j=0;j<=len;j++)box(start-j,y+5*j/len+.52,Z,.12,1.04,.12,steel)
  beam(start,y+1.1,Z,start-len,y+6.1,Z,.14,dark)
+ // The visible railing blocks the walker, one box per metre so its height follows the slope (player only, not a plant solid).
+ for(let j=0;j<len;j++)walls.push([start-j-1-.29,start-j+.29,Z-.35,Z+.35,y,y+5*(j+1)/len+1.1])
  }
 }
 tiles(-27,0,28,20,6)
