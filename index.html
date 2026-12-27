@@ -64,6 +64,24 @@ dialog .hint{color:#6b5233;font-size:13px}
 #ldErr{font-size:13px;line-height:1.9;color:#e2cf99;max-width:34em;margin:20px auto 0}
 #ldErr[hidden],#ldMsg[hidden]{display:none}
 @media(prefers-reduced-motion:reduce){#ldScreen{transition:none}#ldFill{transition:none}}
+/* Phone HUD, landscape (touch only; desktop is unaffected). */
+@media(pointer:coarse) and (orientation:landscape){
+ /* Credit: a dark plate so the text reads over the bright scene. */
+ .credit{background:#0f2326d0;padding:2px 8px;border-radius:2px;text-shadow:none;backdrop-filter:blur(6px)}
+ /* Tide gauge: tighter, so it stops short of the jump button. */
+ #tide{margin-top:6px;padding:5px 9px;font-size:12px;line-height:1.45;gap:8px}
+ #tideBar{height:34px}
+ /* Notebook: wider and shorter chrome, so more of the map fits without scrolling. */
+ dialog{width:min(800px,94vw);max-height:96vh;padding:12px 24px;line-height:1.6}
+ h2{font-size:21px;margin:0 0 6px}
+ dialog p{margin:4px 0}
+ /* The map keeps its ratio and is capped by height, so the whole map fits the short screen. */
+ dialog canvas{width:auto!important;max-height:62vh;margin:4px auto;display:block}
+}
+/* Phone HUD, portrait (touch only): the boat's exit button sits above the stick pad, not on its corner. */
+@media(pointer:coarse) and (orientation:portrait){
+ #action{top:62%}
+}
 </style>
 <div id="ldScreen" role="status" aria-live="polite"><div><h1>潮の終着駅</h1><p class="ldSub">中部国際空港　／　放棄から百年</p><div id="ldBar"><i id="ldFill"></i></div><p id="ldMsg">描画の準備をしています</p><p id="ldErr" hidden></p></div></div>
 <div id="hud"><header><div><small>放棄から百年　 /　潮の終着駅</small><h1 id="name"></h1><small class="credit">地図データ © OpenStreetMap contributors</small></div><div><button id="audio">音 OFF</button> <button id="book">手帳<span class="kb">　M</span></button><div id="tide" aria-label="潮位計"><div id="tideBar"><i id="tideFill"></i></div><div id="tideTxt"></div></div></div></header>

@@ -262,7 +262,8 @@ function fitOut(o,i,wall){
  B(0,d-.14,1.45,w-.2,2.9,.04,wall)
  for(const sy of [.95,1.85]){
   const fallen=H(i,sy)<.18
-  B(0,d-.34,sy,w-.3,.05,.36,0xa2957c,fallen?quat(nx?.16:0,0,nz?.16:0):null)
+  B(0,d-.34,sy-(fallen?Math.sin(.16)*(w-.3)/2:0),w-.3,.05,.36,0x8d806a,fallen?quat(nx?.16:0,0,nz?.16:0):null) // fallen: one end still on its bracket
+  for(const e of [-1,1])B(e*(w/2-.13),d-.34,sy-.04,.05,.12,.36,0x6f5d3c)
   if(!fallen)for(let u=-w/2+.3,k=0;u<w/2-.25;u+=.48,k++){
    if(H(i*7+k,sy)<.3)continue
    const h=.14+H(k,i+sy)*.3
@@ -274,9 +275,9 @@ function fitOut(o,i,wall){
  if(on)B(0,d-.17,2.42,w*.8,.34,.02,0x6f604a,null,lamp) // warm spill on the back wall
  const kind=(i*5+2)%6
  if(kind===0){ // shutter half down, bent
-  for(let k=0;k<7;k++)B((k>4?.12:0),.08,2.75-k*.17,w-.25,.14,.05,k%2?0x8b9491:0x737d7b,k===6?quat(0,0,.08):null)
+  for(let k=0;k<7;k++)B((k>4?.12:0),.08,2.85-k*.12,w-.25,.1,.05,k%2?0x8b9491:0x737d7b,k===6?quat(0,0,.08):null)
  }else if(kind===1){ // noren
-  for(let k=0;k<4;k++)if(H(i,k+9)>.25)B((k-1.5)*w*.21,.06,2.28-H(k,i)*.12,w*.19,.55+H(k,i+1)*.35,.03,pick([0x3d5670,0x7c3b32,0x4f6247],i))
+  for(let k=0;k<4;k++)if(H(i,k+9)>.25)B((k-1.5)*w*.21,.06,2.62-H(k,i)*.12,w*.19,.55+H(k,i+1)*.35,.03,pick([0x3d5670,0x7c3b32,0x4f6247],i))
  }else if(kind===2){ // a broken pane: teeth of glass in the frame
   B(-w/2+.3,.06,1.35,.06,2.7,.06,0x9aa8a8)
   const s=(u,yy)=>{const [X,Z]=P(u,.06);return [X,y+yy,Z]}
