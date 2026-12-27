@@ -270,7 +270,7 @@ hard(-59.53,-59.07,0,.65,52.15,52.45);tuft(-56.4,0,60.9,.3);tuft(-63.9,0,56.2,.2
 }
 
 // ====================== Shop furnishings ======================
-const WARES=[0xb0563c,0x4f7f8a,0xc0a052,0x8fa07a,0xd6d0ba,0x87648a,0x6276a0,0xa87a4a]
+const WARES=[0x74493e,0x48615c,0x857250,0x626a52,0x91897a,0x574a5e,0x485468,0x6c5440]
 const ware=k=>WARES[Math.floor(hh(k,8.3)*WARES.length)]
 // Local frame of a shop: (fx,cz) the front centre, dir +1/-1 the x direction going into the shop, u along the front, v depth.
 function frame(fx,y,cz,dir){
@@ -358,6 +358,7 @@ function roundTable(x,y,z,d=.7){
 // Paper lantern hung by a cord from height top (structure above).
 function lantern(x,y,z,top,d=.32,c=0xe9b978){
  const h=d*1.3
+ c={0xe9b978:0x9f825e,0xd98a62:0x84594a,0xe9d3a0:0xa0937a,0xe9e0c0:0xa29e8c}[c]??c // old paper, faded
  cy(x,(y+h/2+top)/2,z,.018,Math.max(.01,top-y-h/2),0x1b2022)
  cy(x,y,z,d,h*.62,c,lampM);for(const s of [-1,1]){cy(x,y+s*h*.37,z,d*.82,h*.14,c,lampM);cy(x,y+s*h*.48,z,d*.6,h*.09,0x241c18)}
  for(const t of [-.18,0,.18])cy(x,y+t*h,z,d*1.015,.01,0x8a6a48)
@@ -393,7 +394,7 @@ function menu(zone,x,y,z,nx,text){
 .forEach(([type,word,col],i)=>{
  const L=frame(-45.45,5,8+i*6,1),y=5
  register(L,1.9,.75,1.14)
- if(type!=='cafe')noren('shop',L,-1.35,.1,2.55,2.6,word,col) // the cafe shell already hangs one
+ if(type!=='cafe')noren('shop',L,-1.35,.1,2.68,2.6,word,col) // the cafe shell already hangs one
  for(const u of [-2.75,2.75])lantern(L.X(-.55),y+2.35,L.Z(u),y+2.93,.3,i%2?0xe9b978:0xd98a62)
  // ceiling joist inside, carrying two lamps
  L.B(0,2,3.14,5.6,.1,.12,0x46342a)
@@ -443,8 +444,8 @@ function menu(zone,x,y,z,nx,text){
  for(let u=-2.7;u<2.75;u+=.6)if(hh(u,zc)>.3)L.B(u,2,3.23,.56,.04,3.7,0x6b7674)
  plate('arr',L.X(-.025),3.03,L.Z(0),2.6,.34,-1,0,words(name,'',['#223c42','#4a2f24','#2f3f2e'][i%3],'#e8e6d4','#8fa9a4'))
  eave(L,-2.9,2.9,2.8,.6,zc)
- noren('arr',L,-1.35,.06,2.36,2.4,word,col)
- for(const u of [-2.7,.15,2.7])lantern(L.X(-.42),2.06,L.Z(u),2.55,.26,u===.15?0xd98a62:0xe9b978)
+ noren('arr',L,-1.35,.06,2.52,2.4,word,col)
+ for(const u of [-2.7,.15,2.7])lantern(L.X(-.42),2.27,L.Z(u),2.55,.26,u===.15?0xd98a62:0xe9b978)
  for(const u of [-1.4,1.4]){L.C(u,2.6,2.9,.02,.4,0x1b2022);L.C(u,2.6,2.68,.42,.09,0x3c4a4f,steelM);L.C(u,2.6,2.63,.3,.03,0xf0d8a0,lampM)}
  counter(L,1.5,.75,2.4,[0x72553c,0x5f7478,0x8a7a62][i%3]);register(L,2.2,.75,1.05)
  if(type==='konbini'){
@@ -482,15 +483,15 @@ for(const s of [-1,1])for(let j=0;j<3;j++)for(const side of [-1,1]){
   :[['cafe','珈琲','#5a3a2a'],['gift','雑貨','#3d5670'],['book','古書','#35304a'],['watch','時計','#2f4a5a'],['cafe','洋食','#7c3b32'],['bento','菓子','#4f6247']])[k%6]
  if(japan){
   eave(L,-2.68,2.68,2.55,.72,k)
-  for(const u of [-1.3,1.3])lantern(L.X(-.55),y+1.98,L.Z(u),y+2.34,.26,k%2?0xd98a62:0xe9b978)
+  for(const u of [-1.3,1.3])lantern(L.X(-.55),y+2.16,L.Z(u),y+2.42,.26,k%2?0xd98a62:0xe9b978)
  }else{ // striped canvas awning on two stays
   const q=Q(0,0,side*.34)
   for(let u=-2.6,i=0;u<2.6;u+=.4,i++){if(hh(i,k)<.08)continue
    L.B(u+.2,-.34,2.34,.39,.035,.74,i%2?0xc9c0a4:[0x8a4438,0x3d6a63,0x5a5480][k%3],bright,q)
    L.B(u+.2,-.69,2.13,.39,.14,.02,i%2?0xc9c0a4:[0x8a4438,0x3d6a63,0x5a5480][k%3],bright)}
-  for(const u of [-1.3,1.3]){L.C(u,-.12,2.03,.05,.3,0x2a3234,steelM);L.C(u,-.12,1.84,.17,.2,0xf0d8a0,lampM);L.C(u,-.12,1.96,.2,.05,0x2a3234,steelM);L.B(u,-.05,2.18,.04,.04,.14,0x2a3234,steelM)}
+  for(const u of [-1.3,1.3]){L.C(u,-.12,2.18,.05,.1,0x2a3234,steelM);L.C(u,-.12,2.06,.17,.14,0xf0d8a0,lampM);L.C(u,-.12,2.15,.2,.04,0x2a3234,steelM);L.B(u,-.05,2.18,.04,.04,.14,0x2a3234,steelM)}
  }
- noren('sky',L,0,-.04,2.3,2.1,word,col)
+ noren('sky',L,0,-.04,2.5,2.1,word,col)
  // standing menu board beside the door
  {const u=(k%2?1:-1)*1.9
   L.B(u,-.3,.55,.52,.8,.05,0x3a2a22,bright);for(const e of [-1,1])L.B(u+e*.22,-.3,.09,.05,.18,.34,0x3a2a22)
@@ -527,7 +528,7 @@ for(const z of [14.5,19.5,36.5,41.5,47]){
  for(let x=-81.8;x<-78;x+=.9)if(hh(x,z)>.15)lantern(x,13.3,z,13.76,.3,z>28?(hh(z,x)<.4?0xd98a62:0xe9d3a0):0xe9e0c0)
 }
 // The great lantern of the lantern alley, with its wave crest (after the reference photo), hung from a beam.
-{const x=-80,z=38.9,y=12.75
+{const x=-80,z=38.9,y=12.95
  bx(x,13.8,z,5.2,.14,.14,0x3c4a4f,steelM);cy(x,13.62,z,.06,.3,0x1b2022)
  cy(x,y,z,1.12,.72,0xe4d3a4,lampM)
  for(const s of [-1,1]){cy(x,y+s*.46,z,.98,.2,0xd9c796,lampM);cy(x,y+s*.6,z,.74,.09,0xc9b786,lampM);cy(x,y+s*.7,z,.6,.12,0x241c18)}
@@ -552,6 +553,9 @@ for(const b of batches.values()){ if(!(b.mat.alphaTest>0))continue
 }
 
 // ---- Merge the painted signs, one mesh per zone.
+{// Paint faded by a century: less colour, a film of dust.
+A.globalCompositeOperation='saturation';A.globalAlpha=.4;A.fillStyle='#808080';A.fillRect(0,0,2048,2048)
+A.globalCompositeOperation='source-atop';A.globalAlpha=.16;A.fillStyle='#4a4436';A.fillRect(0,0,2048,2048);A.globalAlpha=1;A.globalCompositeOperation='source-over'}
 {const map=new T.CanvasTexture(atlas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=8
  const mat=new T.MeshStandardMaterial({map,color:0x8d897f,roughness:.35,metalness:.15,envMap:MATS.env,envMapIntensity:.5,emissive:0x8a8478,emissiveMap:map})
  for(const Z of Object.values(zones)){

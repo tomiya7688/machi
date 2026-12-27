@@ -511,7 +511,7 @@ function loop(now){
  if(walk>=6&&!document.body.classList.contains('walked'))document.body.classList.add('walked')
  const bob=Math.min(1.4,Math.hypot(vx,vz)/3.1) // head bob amplitude scales with speed (0 when still)
  boatUpdate(now)
- camera.position.set(x,Math.min(eyeY+1.63+sin(walk)*.028*bob,boat.on?t2Duck(x,z):1e9),z);camera.rotation.set(pitch,yaw,0,'YXZ')
+ window.eyeH=(window.eyeH??1.63)+((inTrain(x,z)&&y<.5&&!boat.on?1.55:1.63)-(window.eyeH??1.63))*Math.min(1,dt*6);camera.position.set(x,Math.min(eyeY+window.eyeH+sin(walk)*.028*bob,boat.on?t2Duck(x,z):1e9),z);camera.rotation.set(pitch,yaw,0,'YXZ')
  if(Math.hypot(x-sun.target.position.x,z-sun.target.position.z)>14)shadows(x,z)
  water.material.uniforms.time.value=now*.00058;atmo.update(now,camera)
  near=-1

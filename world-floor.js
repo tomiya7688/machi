@@ -133,7 +133,7 @@ function mat(x,y,z,r){
 function tuftGeometry(blades){
  const p=[],c=[],lo=new T.Color(0x23291a),hues=[0x66704a,0x55643c,0x746c48,0x4b5c38].map(h=>new T.Color(h))
  for(let i=0;i<blades;i++){
-  const a=R()*6.283,r=R()*.35,h=between(.45,1),lean=between(.1,.75)*h,w=between(.022,.045),col=hues[Math.floor(R()*4)]
+  const a=R()*6.283,r=R()*.35,h=between(.25,1),lean=between(.1,1.05)*h,w=between(.022,.045),col=hues[Math.floor(R()*4)]
   const bx=cos(a)*r*.4,bz=sin(a)*r*.4,sx=-sin(a)*w,sz=cos(a)*w,mid=col.clone().lerp(lo,.4)
   const A=[bx-sx,0,bz-sz],B=[bx+sx,0,bz+sz],C=[bx+cos(a)*lean*.35+sx*.65,h*.65,bz+sin(a)*lean*.35+sz*.65],D=[bx+cos(a)*lean*.35-sx*.65,h*.65,bz+sin(a)*lean*.35-sz*.65],E=[bx+cos(a)*lean,h*between(.82,1),bz+sin(a)*lean]
   for(const [v,k] of [[A,lo],[B,lo],[C,mid],[A,lo],[C,mid],[D,mid],[D,mid],[C,mid],[E,col]]){p.push(...v);c.push(k.r,k.g,k.b)}

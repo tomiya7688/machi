@@ -87,7 +87,7 @@ function sign(x,y,z,w,h,text,sub,angle=0,bg='#103c58'){
  const a=new T.Mesh(shapes[2],new T.MeshBasicMaterial({map,side:T.DoubleSide}))
  a.position.set(x,y,z);a.rotation.y=angle;a.scale.set(w,h,1);scene.add(a)
 }
-const white=0xd7ddda,steel=0x688085,dark=0x263e45,yellow=0xffc749
+const white=0xd7ddda,steel=0x688085,dark=0x263e45,yellow=0x8f7743
 // Distance culling per cell. A cell whose nearest point is past the fog cut-off is hidden for that render call.
 // At the cut-off the fog factor is about 0.992, so the cell would show as the fog colour anyway. Applies to the main pass and to the water reflection pass (both call renderer.render on the same scene).
 const cullable=[],_render=renderer.render.bind(renderer),_d=new V()

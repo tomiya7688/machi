@@ -60,10 +60,27 @@ function t2Landing(){
 }
 function t2NearBoard(X,Z){ const [u,v]=t2L(X,Z); return y>4.5&&Math.hypot(u-8.3,v-54.6)<2.2 }
 
-// ---- Geometry: one vertex-coloured mesh for the structure, one for leaf cards, one for grass, one light-shaft mesh.
-const t2P=[],t2C=[],t2Col=new T.Color()
-function t2Tri(a,b,c,col,k=1){t2Col.set(col).multiplyScalar(k);t2P.push(...a,...b,...c);for(let i=0;i<3;i++)t2C.push(t2Col.r,t2Col.g,t2Col.b)}
-function t2Quad(a,b,c,d,col,k){t2Tri(a,b,c,col,k);t2Tri(a,c,d,col,k)}
+// ---- Geometry: instanced pieces in the shared finishes (world-materials.js); the ivy cards and grass stay merged meshes.
+// Each structure colour below names a finish: polished stone, walnut, brass, dark iron, lacquer (推定 palette).
+const T2_BARK=new T.MeshStandardMaterial({color:0xffffff,roughness:.97})
+const T2_FIN={
+ 0x525956:['stone',0x6e665a],0x4a514e:['stone',0x50493f],0x574736:['wood',0x6b4a34],0x2c3332:['iron',0x35332f],
+ 0x3d4442:['stone',0x8d8373],0x39413f:['lacquer',0x34322d],0x333a39:['stone',0x4a463f],0x353c3b:['stone',0x4a463f],0x34423a:['wood',0x48402c],
+ 0x474d4a:['stone',0x6e675a],0x1b201e:['iron',0x171510],0x151a17:['iron',0x171510],0x2f3635:['wood',0x49301f],0x5b5650:['iron',0x55503f],
+ 0x565d5c:['carpet',0x54363a],0x6a706c:['wood',0x6e4c34],0x3a403f:['brass',0x7a6540],0x4d5452:['lacquer',0x45423b],0x4a5150:['carpet',0x45302f],0x5b615e:['wood',0x5a4030],
+ 0x4d706c:['lacquer',0x3f5a55],0x1d282b:['lacquer',0x141d20],0x3a4140:['brass',0x7d6840],0x343b39:['iron',0x3a3832],
+ 0x343a38:['iron',0x2f2d29],0x454b47:['brass',0x9a7d4a],0x687270:['brass',0x6f6248],0x3b2f28:['iron',0x3b2a1e],0x34393a:['iron',0x32322e],
+ 0x302b26:['bark',0x34291f],0x2b2723:['bark',0x2e251d],0x6b6357:['lacquer',0x6b6357],0x3d4c4a:['lacquer',0x3d4c4a],0x53433a:['lacquer',0x53433a],0xa9a895:['lacquer',0xa9a895],0x6f8a86:['lacquer',0x6f8a86]
+}
+const t2Mat=n=>n==='bark'?T2_BARK:MATS[n]
+const t2Q=(yaw=0,rx=0,rz=0)=>new T.Quaternion().setFromEuler(new T.Euler(rx,T2_YAW+yaw,rz,'YXZ'))
+// A piece by its centre in the T2 frame: w along u, h up, d along v. Draws no t2Rnd.
+function t2Put(name,shape,u,y,v,w,h,d,col,yaw=0,rx=0,rz=0){const [X,Z]=t2W(u,v);piece(shape,X,y,Z,w,h,d,col,t2Mat(name),t2Q(yaw,rx,rz))}
+// Decoration box between two corners (no collision); rounded edges when the piece is big enough to show them.
+function t2Lux(name,u0,u1,v0,v1,y0,y1,col){
+ const w=u1-u0,h=y1-y0,d=v1-v0
+ t2Put(name,Math.min(w,h,d)>=.03&&Math.max(w,h,d)>=.12?SHAPE_BEVEL.edge:0,(u0+u1)/2,(y0+y1)/2,(v0+v1)/2,w,h,d,col)
+}
 // Collision boxes for a local rectangle, cut into pieces of at most 1 m so the rotated axis boxes stay tight.
 function t2Solid(u0,u1,v0,v1,y0,y1){
  const nu=Math.max(1,Math.ceil((u1-u0))),nv=Math.max(1,Math.ceil((v1-v0)))
@@ -75,19 +92,17 @@ function t2Solid(u0,u1,v0,v1,y0,y1){
 }
 // Box from (u0,v0,y0) to (u1,v1,y1). drop: [dy at u0, dy at u1] tilts it.
 function t2Box(u0,u1,v0,v1,y0,y1,col,solid,drop=[0,0]){
- const p=(u,v,h,i)=>{const [X,Z]=t2W(u,v);return [X,h+drop[i],Z]}
- const b=[p(u0,v0,y0,0),p(u1,v0,y0,1),p(u1,v1,y0,1),p(u0,v1,y0,0)],t=[p(u0,v0,y1,0),p(u1,v0,y1,1),p(u1,v1,y1,1),p(u0,v1,y1,0)]
  const k=.92+t2Rnd()*.16
- t2Quad(t[0],t[1],t[2],t[3],col,k*1.08);t2Quad(b[0],b[3],b[2],b[1],col,k*.7)
- for(let i=0;i<4;i++){const j=(i+1)%4;t2Quad(b[i],b[j],t[j],t[i],col,k*(i%2?.9:1))}
+ const [name,hex]=T2_FIN[col],du=u1-u0,dh=drop[1]-drop[0],w=Math.hypot(du,dh),h=y1-y0,d=v1-v0
+ const round=name!=='bark'&&Math.min(w,h,d)>=.05&&Math.max(w,h,d)>=.2&&!(h<.4&&w>1.4&&d>1.4)&&!(col===0x4a514e)
+ t2Put(name,round?SHAPE_BEVEL.edge:0,(u0+u1)/2,(y0+y1)/2+(drop[0]+drop[1])/2,(v0+v1)/2,w,h,d,new T.Color(hex).multiplyScalar(k),0,0,Math.atan2(dh,du))
  if(solid)t2Solid(u0,u1,v0,v1,y0,y1)
 }
 // Straight bar between two local points [u,y,v].
 function t2Bar(a,b,r,col){
- const A=t2W(a[0],a[2]),B=t2W(b[0],b[2]),p=new V(A[0],a[1],A[1]),q=new V(B[0],b[1],B[1]),d=q.clone().sub(p)
- let g=new T.BoxGeometry(r,d.length(),r);if(g.index)g=g.toNonIndexed()
- g.applyQuaternion(new T.Quaternion().setFromUnitVectors(up,d.normalize()));g.translate((p.x+q.x)/2,(p.y+q.y)/2,(p.z+q.z)/2)
- const s=g.attributes.position;for(let i=0;i<s.count;i+=3)t2Tri(...[0,1,2].map(j=>[s.getX(i+j),s.getY(i+j),s.getZ(i+j)]),col)
+ const A=t2W(a[0],a[2]),B=t2W(b[0],b[2]),p=new V(A[0],a[1],A[1]),q=new V(B[0],b[1],B[1]),d=q.clone().sub(p),l=d.length()
+ const [name,hex]=T2_FIN[col]
+ piece(1,(p.x+q.x)/2,(p.y+q.y)/2,(p.z+q.z)/2,r,l,r,hex,t2Mat(name),new T.Quaternion().setFromUnitVectors(up,d.normalize()))
 }
 // Guard rail along a local segment: posts and two bars, 1.05 m high.
 function t2Rail(u0,v0,u1,v1,y0,y1=y0){
@@ -121,12 +136,18 @@ function t2Curtain(u0,v0,u1,v1,top,len){
   for(let d=0;d<D;d+=.42){const s=t2R(.75,1.05)*(1-.4*d/D);t2Card([X+t2R(-.15,.15),top-d,Z+t2R(-.15,.15)],s,s*1.15,t2Rnd()*6.283,t2R(-.3,.3),2-d/D*.7)}
  }
 }
-const t2Grass={pos:[],uv:[]}
+const t2Grass={pos:[],col:[]}
+// A tuft of thin bent blades from one point in a crack: uneven heights and leans, muted.
 function t2Tuft(u,h0,v,s){
- const [X,Z]=t2W(u,v)
- for(let k=0;k<3;k++){const a=t2Rnd()*3.14,w=s*t2R(.8,1.2)/2,h=s*t2R(1.5,2.4),dx=Math.cos(a)*w,dz=Math.sin(a)*w
-  const P=[[X-dx,h0,Z-dz],[X+dx,h0,Z+dz],[X+dx,h0+h,Z+dz],[X-dx,h0+h,Z-dz]],UV=[[0,0],[1,0],[1,1],[0,1]]
-  for(const i of [0,1,2,0,2,3]){t2Grass.pos.push(...P[i]);t2Grass.uv.push(...UV[i])}}
+ const [X,Z]=t2W(u,v),tone=[[.13,.16,.07],[.17,.17,.08],[.09,.13,.07]]
+ for(let k=0;k<3;k++){const a=t2Rnd()*3.14,w=t2R(.8,1.2),h=t2R(1.5,2.4)
+  for(let j=0;j<5;j++){
+   const q=Math.sin((u*13.1+v*7.7)*(k*5+j+1))*43758.5453,f=q-Math.floor(q),an=a+j*1.31+f,H=s*h*(.3+.8*f),lean=H*(.15+.7*((f*7.3)%1)),b=s*w*.06
+   const dx=Math.cos(an),dz=Math.sin(an),x=X+dx*s*.22*f,z=Z+dz*s*.22*f,c=tone[(j+k)%3]
+   const A=[x-dz*b,h0,z+dx*b],B=[x+dz*b,h0,z-dx*b],C=[x+dx*lean*.35+dz*b*.6,h0+H*.65,z+dz*lean*.35-dx*b*.6],D=[x+dx*lean*.35-dz*b*.6,h0+H*.65,z+dz*lean*.35+dx*b*.6],E=[x+dx*lean,h0+H*.9,z+dz*lean]
+   for(const [p,m] of [[A,.5],[B,.5],[C,1],[A,.5],[C,1],[D,1],[D,1],[C,1],[E,1.5]]){t2Grass.pos.push(...p);t2Grass.col.push(c[0]*m,c[1]*m,c[2]*m)}
+  }
+ }
  t2Box(u-s*.5,u+s*.5,v-.025,v+.025,h0,h0+.008,0x151a17) // the crack it grows from
 }
 function t2Tree(u,v,h0,top,r){
@@ -192,26 +213,115 @@ t2Curtain(-6.5,34.15,-2,34.15,3.4,1.1);t2Curtain(2.5,30.85,6.5,30.85,3.4,.9);t2C
 }
 // ---- Columns.
 for(const u of [-5.6,5.6])for(const v of [26,39,49,64])t2Box(u-.25,u+.25,v-.25,v+.25,0,v>46?4.7:v>30&&v<43?3.22:5,0x3d4442,true)
-// ---- Four shops against the north wall (bays 5.3 wide, 7 deep), shutters half open, counters thrown over.
-for(let i=0;i<=4;i++){const u=-10.6+i*5.3;t2Box(u-.1,u+.1,71,78.2,0,3.2,T2_STONE,true)}
+// ---- Four shops against the north wall (bays 5.3 wide, 7 deep), shutters half open. Fitted out like the Terminal 1 shops:
+// walnut walls, shelves with goods, stone counters, brass lamps (all 推定). Collision is that of the former bare bays.
+const t2Hh=(a,b=0)=>{const q=Math.sin(a*91.7+b*47.3+5.1)*43758.5453;return q-Math.floor(q)}
+const T2_WARES=[0x74493e,0x48615c,0x857250,0x626a52,0x91897a,0x574a5e,0x485468,0x6c5440]
+// A row of goods along u (turned: along v). kind 0 boxes, 1 bottles, 2 books, 3 cups and jars.
+function t2Goods(a0,a1,c,y,kind,seed,turned=false){
+ const step=[.34,.16,.085,.2][kind]
+ for(let a=a0+step/2,n=0;a<a1-step/2+.001;a+=step,n++){
+  if(t2Hh(seed+n,y)<.22)continue
+  const h=t2Hh(n,seed+y),col=T2_WARES[Math.floor(t2Hh(seed*7+n,3)*8)],u=turned?c:a,v=turned?a:c,lean=t2Hh(n,seed)<.07?.5:0
+  const B=(yy,w,H,d,cc,name='lacquer',shape=SHAPE_BEVEL.edge)=>turned?t2Put(name,shape,u,yy,v,d,H,w,cc,0,lean):t2Put(name,shape,u,yy,v,w,H,d,cc,0,0,lean)
+  if(kind===0){const H=.12+h*.16;B(y+H/2,step*.82,H,.2,col);B(y+H*.55,step*.84,H*.16,.206,0xc2b694,'brass',0)}
+  else if(kind===1){const H=.2+h*.08;t2Put('lacquer',1,u,y+H/2,v,.09,H,.09,[0x2f5a40,0x6a4424,0x6f8c8a][n%3]);t2Put('brass',1,u,y+H+.035,v,.036,.07,.036,0xa8905a)}
+  else if(kind===2){const H=.22+h*.09;B(y+H/2-(lean?.02:0),step*.8,H,.19,col,'leather')}
+  else{const H=n%2?.08:.17;t2Put(n%2?'lacquer':'brass',1,u,y+H/2,v,n%2?.15:.11,H,n%2?.15:.11,n%2?0xb4ab94:col)}
+ }
+}
+// Open shelving against a wall: walnut uprights, boards with a brass lip, goods. Front edge toward -v (turned: toward side s).
+function t2Shelf(u0,u1,v,y0,y1,kind,seed){
+ for(const u of [u0,(u0+u1)/2,u1])t2Lux('wood',u-.035,u+.035,v-.17,v+.17,y0,y1,0x4a2e1e)
+ for(let y=y0+.08,i=0;y<y1-.25;y+=.42,i++){t2Lux('wood',u0,u1,v-.17,v+.17,y,y+.04,0x6b4a34);t2Lux('brass',u0,u1,v-.185,v-.17,y,y+.04,0x9a7d4a);t2Goods(u0+.08,u1-.08,v,y+.04,kind,seed+i*13)}
+ t2Lux('wood',u0-.06,u1+.06,v-.2,v+.18,y1,y1+.09,0x4a2e1e)
+}
+function t2SideShelf(u,s,v0,v1,kind,seed){
+ for(const v of [v0,(v0+v1)/2,v1])t2Lux('wood',u-.11,u+.11,v-.03,v+.03,0,2.2,0x4a2e1e)
+ for(let y=.5,i=0;y<2.1;y+=.45,i++){t2Lux('wood',u-.11,u+.11,v0,v1,y,y+.035,0x6b4a34);t2Lux('brass',u+s*.11-.007,u+s*.11+.007,v0,v1,y,y+.035,0x9a7d4a);t2Goods(v0+.1,v1-.1,u,y+.035,kind,seed+i*11,true)}
+ t2Lux('wood',u-.13,u+.13,v0-.05,v1+.05,2.2,2.3,0x4a2e1e)
+}
+// Brass pendant on a rod from the departure floor; a lit one throws a warm pool, a dead one hangs askew.
+function t2Lamp(u,v,y,lit,floorY=0){
+ const top=4.7
+ t2Put('iron',1,u,(y+top)/2,v,.025,top-y,.025,0x2a2822)
+ t2Put('brass',1,u,y+.05,v,.16,.1,.16,0x8a7048)
+ t2Put('brass',1,u,y-.04,v,.46,.08,.46,0x9a7d4a,0,lit?0:.16)
+ if(lit){const [X,Z]=t2W(u,v);piece(1,X,y-.095,Z,.26,.035,.26,0xffd9a0,MATS.lamp);MATS.sheets.pool.flat(X,floorY+.016,Z,3.2,3.2)}
+}
+for(let i=0;i<=4;i++){const u=-10.6+i*5.3;t2Box(u-.1,u+.1,71,78.2,0,3.2,T2_STONE,true)
+ // pilaster on the shop front with a brass foot and capital
+ t2Lux('wood',u-.17,u+.17,70.86,71.02,0,3.2,0x55361f);t2Lux('brass',u-.2,u+.2,70.83,71.02,0,.24,0x8a7048);t2Lux('brass',u-.2,u+.2,70.83,71.02,2.9,3.04,0x9a7d4a)
+}
 for(let i=0;i<4;i++){
- const u=-10.6+i*5.3+2.65,drop=1.9+t2Rnd()*.7
+ const u=-10.6+i*5.3+2.65,r=t2Rnd(),drop=2.3+r*.45,seed=200+i*31
  t2Box(u-2.55,u+2.55,70.9,71.1,3.2,3.7,0x2f3635)
+ t2Lux('brass',u-2.5,u+2.5,70.87,70.9,3.21,3.25,0x9a7d4a);t2Lux('brass',u-2.5,u+2.5,70.87,70.9,3.96,4.0,0x9a7d4a)
  for(let h=drop;h<3.2;h+=.16)t2Box(u-2.5,u+2.5,70.98,71.02,h,h+.13,0x5b5650)
- t2Box(u-1.4,u+.6,73+t2R(0,1),74+t2R(0,.6),0,.55,T2_WOOD,true)
- t2Box(u-2.4,u+2.4,77.5,78.1,0,1.9,T2_DARK,true)
+ for(let h=1.9+r*.7,g=drop;h<3.2;h+=.16)if(g<3.2)g+=.16;else t2Rnd() // same draws as the lower shutter had
+ // floor, back wall and ceiling joists
+ t2Lux('carpet',u-2.5,u+2.5,71.1,78,.004,.012,[0x4e2a2c,0x2f3f3c,0x3a2f45,0x4a3a28][i])
+ t2Lux('brass',u-2.5,u+2.5,71.02,71.1,0,.018,0x8a7048)
+ t2Lux('wood',u-2.55,u+2.55,78.12,78.2,0,3.4,0x533624)
+ for(const v of [72.6,74.8,77])t2Lux('wood',u-2.55,u+2.55,v-.07,v+.07,3.22,3.36,0x3c2618)
+ for(const s of [-1,1]){t2Lux('wood',u+s*2.53-.02,u+s*2.53+.02,71.3,78.1,0,.9,0x55361f);t2Lux('brass',u+s*2.52-.03,u+s*2.52+.03,71.3,78.1,.9,.94,0x9a7d4a)}
+ // the thrown counter is now a display table of the same size: stone top, brass rim, goods
+ const a=73+t2R(0,1),b=74+t2R(0,.6)
+ t2Rnd()
+ t2Solid(u-1.4,u+.6,a,b,0,.55)
+ t2Lux('wood',u-1.35,u+.55,a+.05,b-.05,.06,.47,0x5a3a28);t2Lux('brass',u-1.4,u+.6,a,b,0,.06,0x8a7048)
+ t2Lux('stone',u-1.4,u+.6,a,b,.47,.55,0x4a443b);t2Lux('brass',u-1.41,u+.61,a-.012,a,.48,.53,0x9a7d4a)
+ for(let w=u-1.1;w<u+.5;w+=.4)t2Lux('brass',w-.012,w+.012,a+.035,a+.05,.1,.43,0x8a7048)
+ // back counter (same collision box): walnut front, stone top
+ t2Solid(u-2.4,u+2.4,77.5,78.1,0,1.9)
+ t2Rnd()
+ t2Lux('wood',u-2.4,u+2.4,77.56,78.1,0,.98,0x5a3a28);t2Lux('stone',u-2.42,u+2.42,77.48,78.1,.98,1.06,0x6a6256);t2Lux('brass',u-2.4,u+2.4,77.54,77.56,.1,.14,0x9a7d4a)
+ for(let w=u-2;w<u+2.1;w+=.8)t2Lux('wood',w-.3,w+.3,77.53,77.56,.22,.86,0x6e4a32)
+ const kind=[0,3,2,1][i]
+ t2Shelf(u-2.35,u+2.35,77.93,1.06,2.9,kind,seed)
+ if(i===0){ // souvenirs
+  t2SideShelf(u-2.38,1,73,75.6,0,seed+1);t2SideShelf(u+2.38,-1,73.4,76.6,3,seed+2)
+  for(let n=0;n<9;n++){const w=u-1.1+(n%5)*.36,h=.1+t2Hh(n,seed)*.12;t2Put('lacquer',SHAPE_BEVEL.edge,w,.55+h/2,a+.25+(n%2)*.3,.3,h,.24,T2_WARES[n%8],t2Hh(n,1)-.5);t2Put('brass',0,w,.55+h/2,a+.25+(n%2)*.3,.05,h+.006,.246,0xa8905a,t2Hh(n,1)-.5)}
+ }else if(i===1){ // tea room: urn, cups, chairs knocked over
+  t2SideShelf(u+2.38,-1,73.4,76.6,3,seed+2)
+  t2Put('brass',1,u+1.3,1.34,77.75,.4,.56,.4,0xa8864e);t2Put('brass',SHAPE_BEVEL.pad,u+1.3,1.66,77.75,.3,.18,.3,0xa8864e);t2Put('iron',1,u+1.3,1.19,77.55,.04,.14,.04,0x2a2822,0,1.57)
+  for(let n=0;n<4;n++){const w=u-1+n*.45;t2Put('lacquer',1,w,.56,a+.3+(n%2)*.3,.19,.015,.19,0xc2bba6);t2Put('lacquer',1,w,.61,a+.3+(n%2)*.3,.09,.09,.09,0xc2bba6)}
+  for(const [cu,cv,yaw] of [[u-1.9,73.9,.5],[u+1.3,75.3,-1.1]]){ // lying chairs: low enough to step over
+   t2Put('leather',SHAPE_BEVEL.pad,cu,.07,cv,.42,.09,.42,0x49312a,yaw);t2Put('wood',SHAPE_BEVEL.edge,cu+sin(yaw)*.45,.04,cv+cos(yaw)*.45,.38,.05,.5,0x55361f,yaw)
+   for(const e of [-1,1])t2Put('brass',0,cu+e*.16*cos(yaw)-sin(yaw)*.3,.05,cv-e*.16*sin(yaw)-cos(yaw)*.3,.035,.035,.34,0x8a7048,yaw)}
+ }else if(i===2){ // books
+  t2SideShelf(u-2.38,1,72.6,76.8,2,seed+1);t2SideShelf(u+2.38,-1,72.6,76.8,2,seed+2)
+  for(let n=0;n<14;n++){const w=u-1.15+(n%5)*.38,h=.55+Math.floor(n/5)*.05;t2Put('leather',SHAPE_BEVEL.edge,w,h+.025,a+.3+(n%3)*.2,.24,.048,.32,T2_WARES[(n*3)%8],t2Hh(n,2)-.5)}
+  for(let n=0;n<11;n++)t2Put('leather',SHAPE_BEVEL.edge,u-1.9+t2Hh(n,4)*3.6,.035,75.3+t2Hh(4,n)*1.8,.22,.045,.3,T2_WARES[n%8],n*1.9)
+ }else{ // left luggage: leather cases on brass racks
+  for(const [cu,s] of [[u-2.3,1],[u+2.3,-1]]){
+   for(const v of [73,74.6,76.2])t2Put('brass',1,cu+s*.16,1.1,v,.05,2.2,.05,0x8a7048)
+   for(let r=0;r<3;r++){const y=.12+r*.7;t2Lux('brass',cu-.18,cu+.18,73,76.2,y,y+.035,0x7a6540)
+    for(let n=0;n<4;n++){if(t2Hh(n,r+s)<.3)continue;const h=.34+t2Hh(r,n)*.2,v=73.4+n*.8;t2Put('leather',SHAPE_BEVEL.soft,cu,y+.035+h/2,v,.34,h,.62,T2_WARES[(n+r*3)%8]);for(const e of [-.18,.18])t2Put('brass',0,cu,y+.035+h/2,v+e,.345,h+.006,.04,0x9a7d4a)}}
+  }
+  for(let n=0;n<3;n++)t2Put('leather',SHAPE_BEVEL.soft,u-.95+n*.55,.55+.12,a+.45,.48,.24,.34,[0x5a3426,0x2f4a48,0x6a5432][n],n*.5-.4)
+ }
+ for(const [du,v] of [[-1.2,73.2],[1.2,75.8]])t2Lamp(u+du,v,2.55,(i+(du>0?1:0))%3!==1)
  for(let k=0;k<7;k++){const a=u+t2R(-2,2),b=t2R(72,76.8);t2Box(a,a+t2R(.15,.5),b,b+t2R(.1,.4),0,t2R(.03,.12),[0x6b6357,0x3d4c4a,0x53433a][k%3])}
 }
-// Faded shop signs, hung above the shutters.
+// Shop signs on lacquer boards with brass frames, hung above the shutters.
 for(let i=0;i<4;i++){
- const map=texture(512,96,c=>{c.fillStyle=['#2b3f41','#3d342a','#2f3a33','#352f38'][i];c.fillRect(0,0,512,96);c.fillStyle='#b4b9ab';c.font='bold 46px sans-serif';c.textAlign='center';c.fillText(['みやげ','喫茶　潮','書　店','手荷物'][i],256,64);c.fillStyle='#14100c55';for(let k=0;k<60;k++)c.fillRect((k*137+i*31)%512,(k*71)%96,2+k%40,2)})
- const [X,Z]=t2W(-10.6+i*5.3+2.65,70.85),m=new T.Mesh(new T.PlaneGeometry(3.6,.68),new T.MeshBasicMaterial({map,color:0x9aa29c,side:T.DoubleSide}))
+ const map=texture(768,144,c=>{c.fillStyle=['#14262a','#2a1c14','#18241c','#241a26'][i];c.fillRect(0,0,768,144);c.strokeStyle='#8a7446';c.lineWidth=4;c.strokeRect(12,12,744,120);c.lineWidth=1.5;c.strokeRect(22,22,724,100)
+  c.fillStyle='#c6ac72';c.font='bold 62px serif';c.textAlign='center';c.fillText(['み や げ','喫 茶　潮','書　店','手 荷 物'][i],384,94);c.fillStyle='#0c0a0866';for(let k=0;k<130;k++)c.fillRect((k*137+i*31)%768,(k*71)%144,2+k%40,2)})
+ const [X,Z]=t2W(-10.6+i*5.3+2.65,70.85),m=new T.Mesh(new T.PlaneGeometry(3.6,.66),new T.MeshBasicMaterial({map,color:0xb4aea0,side:T.DoubleSide}))
  m.position.set(X,3.6,Z);m.rotation.y=T2_YAW;scene.add(m)
 }
-// ---- Gates: benches, numbers, mesh screens with ivy.
+// ---- Gates: leather benches on walnut plinths (same collision boxes as before), mesh screens with ivy.
 for(const [u,v] of [[-7.6,56],[-7.6,66],[7,49],[7,58.5],[7,68.5],[7,75]]){
- t2Box(u-.3,u+.3,v-1.4,v+1.4,5.3,5.45,0x3c4a52);t2Box(u-.3,u+.3,v-1.3,v-1.1,5,5.3,T2_DARK);t2Box(u-.3,u+.3,v+1.1,v+1.3,5,5.3,T2_DARK)
- t2Box(u+(u>0?.24:-.36),u+(u>0?.36:-.24),v-1.4,v+1.4,5.45,5.95,0x35424a);t2Solid(u-.36,u+.36,v-1.4,v+1.4,5,5.95)
+ for(let i=0;i<4;i++)t2Rnd() // the draws of the former slab benches
+ const s=u>0?1:-1
+ t2Lux('wood',u-.28,u+.28,v-1.36,v+1.36,5.16,5.33,0x5a3a28)
+ for(const e of [-1.28,1.28]){t2Lux('brass',u-.3,u+.3,v+e-.04,v+e+.04,5,5.16,0x8a7048);t2Lux('wood',u-.3,u+.36*s+(s<0?.66:0),v+e*1.04-.05,v+e*1.04+.05,5.33,5.72,0x5a3a28)}
+ for(let i=0;i<4;i++){const vv=v-.99+i*.66,torn=i===((v*2|0)%4)
+  t2Put('leather',SHAPE_BEVEL.cushion,u-.02*s,torn?5.385:5.41,vv,.54,torn?.1:.17,.64,torn?0x3c2a22:0x49312a,0,torn?.06:0)
+  t2Put('leather',SHAPE_BEVEL.back,u+.29*s,5.75,vv,.13,.5,.62,0x42291f,0,0,-s*.1)}
+ t2Lux('brass',u+s*.34-.025,u+s*.34+.025,v-1.34,v+1.34,6.01,6.05,0x9a7d4a)
+ t2Solid(u-.36,u+.36,v-1.4,v+1.4,5,5.95)
 }
 for(const v of [57,66]){
  for(let u=7.2;u<=10.6;u+=.34){t2Bar([u,5,v],[Math.min(10.6,u+1.2),7.4,v],.018,0x687270);t2Bar([Math.min(10.6,u+1.2),5,v],[u,7.4,v],.018,0x687270)}
@@ -303,6 +413,74 @@ for(const [u,v,r] of [[.5,56.5,3.6],[3,25,3]]){
  const m=new T.Mesh(g,new T.MeshBasicMaterial({color:0x8fc4ba,transparent:true,opacity:.04,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending}))
  m.position.set(X,5.5,Z);scene.add(m)
 }
+// ---- What is left of a fine interior (推定): dark stone runner with brass lines, walnut wainscot, stone pilasters,
+// brass-trimmed columns, carpets at the gates, coffered soffit and pendant lamps. Visual only, no collision.
+{
+ const BR=0x9a7d4a,BR2=0x8a7048
+ // floor inlay down the middle of both floors
+ const run=(y,v0,v1,skip)=>{for(let v=v0;v<v1-.01;v+=2){const w=Math.min(2,v1-v);if(skip&&v+w>skip[0]&&v<skip[1])continue
+  for(const s of [-1,1]){t2Lux('brass',s*2.4-.04,s*2.4+.04,v,v+w,y,y+.006,BR);t2Lux('stone',s*2.75-.22,s*2.75+.22,v,v+w,y,y+.004,0x332e27);t2Lux('brass',s*3.05-.015,s*3.05+.015,v,v+w,y,y+.006,BR2)}
+  t2Lux('brass',-2.4,2.4,v-.015,v+.015,y,y+.005,BR2)}}
+ run(.001,18,70);run(5.001,46,71,[51.5,61.5])
+ // long walls
+ for(const s of [-1,1]){
+  const face=(d0,d1)=>s<0?[-d1,-d0]:[d0,d1]
+  for(let v=22;v<77.9;v+=2){
+   if(!(s<0&&v<31))for(const L of [0,5]){
+    if(L===5&&s<0&&T2_BR.some(b=>Math.abs(v+1-b.v)<2.2))continue
+    const P=(d0,d1,y0,y1,col,name,a=v+.02,b=Math.min(77.9,v+1.98))=>{const [u0,u1]=face(d0,d1);t2Lux(name,u0,u1,a,b,L+y0,L+y1,col)}
+    P(10.6,10.68,0,.95,0x5c3d29,'wood');P(10.56,10.6,.2,.78,0x72503a,'wood',v+.25,Math.min(77.6,v+1.75));P(10.54,10.68,.95,1.0,BR,'brass',v,Math.min(77.9,v+2));P(10.57,10.68,0,.12,0x35322c,'iron',v,Math.min(77.9,v+2))
+   }
+  }
+  for(let v=25.5;v<77;v+=4){
+   if(s<0&&(v<31||T2_BR.some(b=>Math.abs(v-b.v)<2)))continue
+   const [u0,u1]=face(10.46,10.7)
+   t2Lux('stone',u0,u1,v-.3,v+.3,0,10.7,0x8d8373)
+   for(const [y,h,p] of [[0,.3,.07],[4.3,.14,.06],[5,.3,.07],[9.5,.16,.06]]){const [a,b]=face(10.46-p,10.7);t2Lux('brass',a,b,v-.3-p,v+.3+p,y,y+h,BR2)}
+  }
+  const [a,b]=face(10.5,10.7)
+  for(let v=22;v<77.9;v+=4)t2Lux('brass',a,b,v,Math.min(77.9,v+3.96),3.9,3.98,BR)
+ }
+ // columns: brass foot, collar and capital
+ for(const u of [-5.6,5.6])for(const v of [26,39,49,64]){
+  const h=v>46?4.7:v>30&&v<43?3.22:5
+  for(const [y,t,p] of [[0,.22,.07],[.24,.05,.04],[h-.55,.05,.04],[h-.24,.24,.09]])t2Lux('brass',u-.25-p,u+.25+p,v-.25-p,v+.25+p,y,y+t,BR2)
+  for(const s of [-1,1]){t2Lux('brass',u+s*.255-.008,u+s*.255+.008,v-.02,v+.02,.35,h-.6,BR);t2Lux('brass',u-.02,u+.02,v+s*.255-.008,v+s*.255+.008,.35,h-.6,BR)}
+ }
+ // gallery edges: walnut fascia with a brass line
+ for(const [u0,u1,v] of [[-7,7,34],[-8.2,7,31],[7,10.4,31],[7,10.4,42]]){t2Lux('wood',u0,u1,v-.035,v+.035,3.16,3.5,0x5c3d29);t2Lux('brass',u0,u1,v-.045,v+.045,3.26,3.3,BR)}
+ for(const u of [-7,7]){t2Lux('wood',u-.035,u+.035,34,42,3.16,3.5,0x5c3d29);t2Lux('brass',u-.045,u+.045,34,42,3.26,3.3,BR)}
+ // carpets before the gate benches, borders in brass
+ for(const [u0,u1,v0,v1] of [[-9.9,-6,54,68.5],[4.6,6.55,46.6,52.4],[4.6,6.55,62.6,76.5]]){
+  t2Lux('carpet',u0,u1,v0,v1,5.001,5.009,0x55302f)
+  for(const u of [u0,u1])t2Lux('brass',u-.03,u+.03,v0,v1,5.001,5.012,BR2)
+  for(const v of [v0,v1])t2Lux('brass',u0,u1,v-.03,v+.03,5.001,5.012,BR2)
+ }
+ // beams under the departure floor, lamps on the ground floor
+ for(let v=47;v<71;v+=3){if(v>50.5&&v<62.5){for(const [a,b] of [[-10.6,-3.1],[4.1,10.6]])t2Lux('wood',a,b,v-.12,v+.12,4.5,4.7,0x3c2618)}else t2Lux('wood',-10.6,10.6,v-.12,v+.12,4.5,4.7,0x3c2618)}
+ for(const [u,v,lit] of [[-4.6,47,1],[4.6,47,0],[-6.5,53,0],[6.5,56,1],[-6.5,62,1],[6.5,62,0],[-4,68,1],[4,68,1],[-8,68,0]])t2Lamp(u,v,3.7,lit)
+ // lamps under the roof for the departure floor, and washes on the walls
+ for(const [u,v,lit] of [[-7,48,0],[7,54,1],[-7,61,1],[7,65,0],[-4,69,1],[5,73,1],[-7,74,0]]){
+  t2Put('iron',1,u,9.6,v,.03,2.3,.03,0x2a2822);t2Put('brass',1,u,8.4,v,.6,.14,.6,BR)
+  if(lit){const [X,Z]=t2W(u,v);piece(1,X,8.31,Z,.34,.05,.34,0xffd9a0,MATS.lamp);MATS.sheets.pool.flat(X,5.016,Z,4.4,4.4)}
+ }
+ for(const s of [-1,1])for(const [v,L] of [[29.5,0],[45.5,0],[57.5,0],[69.5,0],[49.5,5],[69.5,5],[77,5]]){
+  if(s<0&&(L===0&&v<31||L===5&&T2_BR.some(b=>Math.abs(v-b.v)<2.6)))continue
+  const u=s*10.54,[X,Z]=t2W(u,v),y=L+2.25
+  t2Put('brass',SHAPE_BEVEL.edge,u,y,v,.1,.36,.16,BR)
+  if((v+L+s)%3<2){piece(0,X,y+.2,Z,.1,.05,.1,0xffd9a0,MATS.lamp,t2Q())
+   const P=(dv,h)=>{const [x,z]=t2W(s*10.5,v+dv);return [x,h,z]}
+   MATS.sheets.wash.quad(P(-.55,y+.2),P(.55,y+.2),P(.9,y+1.5),P(-.9,y+1.5));MATS.sheets.wash.quad(P(-.55,y),P(.55,y),P(.9,y-1.5),P(-.9,y-1.5))}
+ }
+ MATS.sheets.pool.build();MATS.sheets.wash.build()
+}
+// Draw the instanced pieces (world-flush.js has already run).
+for(const {k,mat,items} of batches.values()){
+ const m=new T.InstancedMesh(shapes[k],mat,items.length)
+ items.forEach(([mx,c],i)=>{m.setMatrixAt(i,mx);m.setColorAt(i,c)})
+ m.castShadow=mat!==MATS.lamp;m.receiveShadow=true;m.userData.ground=mat!==MATS.lamp;scene.add(m);cullBy(m)
+}
+batches.clear()
 // ---- Merge.
 const T2_STATS={}
 {
@@ -312,7 +490,6 @@ const T2_STATS={}
   if(!g.attributes.normal)g.computeVertexNormals()
   const m=new T.Mesh(g,mat);m.castShadow=cast;m.receiveShadow=true;scene.add(m);cullBy(m);T2_STATS[name]=g.attributes.position.count/3
  }
- add([['position',t2P,3],['color',t2C,3]],new T.MeshStandardMaterial({vertexColors:true,roughness:.92,metalness:.04,side:T.DoubleSide}),'structure')
- add([['position',t2Grass.pos,3],['uv',t2Grass.uv,2]],grass,'grass',false)
+ add([['position',t2Grass.pos,3],['color',t2Grass.col,3]],new T.MeshStandardMaterial({vertexColors:true,roughness:.95,side:T.DoubleSide}),'grass',false)
  console.info('t2: triangles',JSON.stringify(T2_STATS))
 }

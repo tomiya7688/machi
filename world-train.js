@@ -4,7 +4,7 @@
 // Shared rand(): this file draws from the same seed stream while it runs. At the end the seed is rewound to its start and burned by TR_DRAWS draws, the count the previous version drew, so later modules get the same values.
 const trSeed0=seed
 // Unchanged names (used by other files or the nose below).
-const blue=0x1774bc
+const blue=0x3d5866
 const aisleFloor=0x57534c
 const TR_AX=-5.6,TR_WX=1.28,TR_HW=1.215 // aisle centre x, window wall offset, interior half width (推定)
 const TR_CEIL=2.24,TR_EDGE=2.02 // ceiling peak (measured), wall springing (推定)
@@ -12,11 +12,11 @@ const TR_W0=.735,TR_W1=1.54 // window band above the floor (measured)
 const TR_ROWS=[-7,-6,-4,-3,-2,-1,0,1,2,3,4] // 1.00 m pitch; no row in the side door bays j = ±5
 const TR_DRAWS=6633 // rand() draws made by the previous version of this file (measured in the page)
 // Walnut, aged brass, deep teal leather, ivory lacquer and a wine-dark runner (colours are estimates).
-const trFloorC=0x4b423c,trUnder=0x3d3632,trRunner=0x6e342c,trWall=0x8a6044,trRack=0x9a7c4a,trLug=0x74492f,trFrame=0x947849,trIvory=0xbdb39d
-const trFab=[0x24525a,0x28575c],trFabDark=0x193a40,trHead=0xcbbfa4,trCurtain=0x8d7b66,trStain=0x6c6256
+const trFloorC=0x4b423c,trUnder=0x3d3632,trRunner=0x6e342c,trWall=0x8a6044,trRack=0x9a7c4a,trLug=0x74492f,trFrame=0x947849,trIvory=0x8c8371
+const trFab=[0x2e4245,0x334649],trFabDark=0x222f31,trHead=0x75624a,trCurtain=0x8d7b66,trStain=0x6c6256
 const trPlates={}
 // Interior finishes come from world-materials.js. tb() picks one by colour: wood panels, brass, leather, carpet, lacquer.
-const trBy={[trFloorC]:MATS.carpet,[trUnder]:MATS.carpet,[trRunner]:MATS.carpet,[trWall]:MATS.wood,[trLug]:MATS.leather,[trRack]:MATS.brass,[trFrame]:MATS.brass,[trHead]:MATS.lacquer,[trFabDark]:MATS.leather,[trCurtain]:MATS.leather,[trFab[0]]:MATS.leather,[trFab[1]]:MATS.leather}
+const trBy={[trFloorC]:MATS.carpet,[trUnder]:MATS.carpet,[trRunner]:MATS.carpet,[trWall]:MATS.wood,[trLug]:MATS.leather,[trRack]:MATS.brass,[trFrame]:MATS.brass,[trHead]:MATS.leather,[trFabDark]:MATS.leather,[trCurtain]:MATS.leather,[trFab[0]]:MATS.leather,[trFab[1]]:MATS.leather}
 const tb=(x,y,z,w,h,d,c,solid=false,m=trBy[c]||MATS.lacquer)=>{
  box(x,y,z,w,h,d,c,solid,m)
  if(Math.min(w,h,d)>=.028&&Math.max(w,h,d)>=.16&&Math.max(w,d)<3.5){ // swap the last piece to a rounded box
@@ -26,7 +26,7 @@ const tb=(x,y,z,w,h,d,c,solid=false,m=trBy[c]||MATS.lacquer)=>{
  }
 }
 // Ceiling picture (u across the car, v along it): pale panels, a flat centre light strip painted in the surface, seams, water stains, lost panels.
-const trCeilMat=new T.MeshBasicMaterial({side:T.DoubleSide,color:0xc6c2b8,map:texture(512,2048,(c,w,h)=>{
+const trCeilMat=new T.MeshBasicMaterial({side:T.DoubleSide,color:0xa29c8e,map:texture(512,2048,(c,w,h)=>{
  const g=c.createLinearGradient(0,0,w,0)
  for(const [v,t] of [[0,'#c89a62'],[.1,'#8f7455'],[.3,'#776b5a'],[.4,'#8e826d'],[.5,'#958a74'],[.6,'#8e826d'],[.7,'#776b5a'],[.9,'#8f7455'],[1,'#c89a62']])g.addColorStop(v,t)
  c.fillStyle=g;c.fillRect(0,0,w,h)
@@ -68,6 +68,10 @@ function trLeaf(x,zz,w){
  tb(x,.95,zz,w,1.9,.05,trWall)
  tb(x,1.34,zz,w*.62,.8,.062,0x2c464d)
  tb(x,.98,zz,w*.55,.04,.08,trFrame)
+ // brass glazing frame, raised moulding, kick plate and handle; a pale slant of reflection on the glass
+ for(const e of[-1,1]){tb(x+e*w*.32,1.34,zz,.016,.82,.074,trFrame);tb(x,1.34+e*.41,zz,w*.66,.016,.074,trFrame);tb(x+e*w*.3,.55,zz,.014,.6,.068,trFrame);tb(x,.55+e*.3,zz,w*.62,.014,.068,trFrame)}
+ tb(x,.13,zz,w*.92,.2,.064,trFrame);tb(x+w*.34,1.0,zz,.028,.17,.11,trFrame)
+ for(const e of[-1,1])piece(0,x-w*.08,1.4,zz+e*.033,w*.09,.62,.002,0x4f686c,MATS.lacquer,new T.Quaternion().setFromAxisAngle(new V(0,0,1),-.32))
 }
 function trPanel(zz,full=false){
  if(full){
@@ -77,10 +81,10 @@ function trPanel(zz,full=false){
  }
  tb(-6.62,1.12,zz,.66,2.24,.15,trWall,true)
  tb(-4.58,1.12,zz,.66,2.24,.15,trWall,true)
- tb(TR_AX,2.08,zz,1.38,.32,.15,trWall)
- for(const s of[-1,1]){tb(TR_AX+s*.715,.96,zz,.06,1.92,.18,trFrame);trLeaf(TR_AX+s*.575,zz,.23)}
- tb(TR_AX,1.925,zz,1.49,.05,.18,trFrame)
- tb(TR_AX,2.04,zz,.5,.11,.17,0x223438)
+ tb(TR_AX,2.14,zz,1.38,.2,.15,trWall)
+ for(const s of[-1,1]){tb(TR_AX+s*.715,1.01,zz,.06,2.02,.18,trFrame);trLeaf(TR_AX+s*.575,zz,.23)}
+ tb(TR_AX,2.04,zz,1.49,.04,.18,trFrame)
+ tb(TR_AX,2.13,zz,.5,.09,.17,0x223438)
 }
 // Side door 1.0 m wide, centred at Z on the wall at x: jambs, lintel, threshold. Open, so it stays walkable.
 function trDoor(x,s,Z,w){
@@ -112,10 +116,11 @@ function trSeat(X,Z,s){
  const r=rand()
  if(r>.17){
  const low=r<.27?.09:0 // slipped cover
- P('pad',X,1.17-low,Z-.245,.28,.18,.19,trHead,MATS.lacquer) // linen cover drawn over the headrest
+ P('pad',X,1.17-low,Z-.245,.28,.18,.19,trHead) // worn leather cover over the headrest
+ tb(X,1.262-low,Z-.245,.22,.012,.1,trFrame) // brass clasp
  tb(X,1.07-low,Z-.333,.12,.014,.004,trFrame)
- }else if(r>.08)tb(X+.03,.498,Z+.03,.29,.016,.24,0xc9c8ba) // cover fallen on the cushion
- else tb(X,.014,Z+.2,.3,.016,.22,0xaaa799) // cover fallen on the floor
+ }else if(r>.08)tb(X+.03,.498,Z+.03,.29,.016,.24,0x8f846f) // cover fallen on the cushion
+ else tb(X,.014,Z+.2,.3,.016,.22,0x7d735f) // cover fallen on the floor
  if(rand()<.2)tb(X+.04,.492,Z+.08,.18,.004,.14,trStain)
  if(rand()<.1){ // torn open: the foam shows, a flap of leather hangs from it
   P('pad',X-.06,.96,Z-.32,.09,.16,.035,0x9a7a46,MATS.lacquer)
@@ -134,14 +139,14 @@ for(let car=0;car<4;car++){
  trArch(z)
  for(const s of[-1,1]){
  // Cove moulding with a hidden warm strip: it lights the ceiling above and washes the panel below.
- tb(TR_AX+s*1.14,1.99,z,.15,.05,19.2,trWall)
- tb(TR_AX+s*1.068,2.0,z,.014,.03,19.2,trFrame)
- box(TR_AX+s*1.09,2.024,z,.03,.012,19.2,0xffffff,false,MATS.lamp)
+ tb(TR_AX+s*1.17,2.012,z,.09,.03,19.2,trWall)
+ tb(TR_AX+s*1.122,2.015,z,.012,.024,19.2,trFrame)
+ box(TR_AX+s*1.14,2.033,z,.02,.01,19.2,0x94866c,false,MATS.lamp)
  const x0=TR_AX+s*1.205,W=MATS.sheets.wash,a=z-9.6,b=z+9.6
- W.quad([x0,1.56,a],[x0,1.56,b],[x0,1.965,b],[x0,1.965,a])
- W.quad([TR_AX+s*.72,2.14,a],[TR_AX+s*.72,2.14,b],[TR_AX+s*1.08,2.025,b],[TR_AX+s*1.08,2.025,a])
+ W.quad([x0,1.56,a],[x0,1.56,b],[x0,1.995,b],[x0,1.995,a])
+ W.quad([TR_AX+s*.72,2.15,a],[TR_AX+s*.72,2.15,b],[TR_AX+s*1.11,2.045,b],[TR_AX+s*1.11,2.045,a])
  // and under the rack
- box(TR_AX+s*1.19,1.722,z,.02,.008,15.4,0xffffff,false,MATS.lamp)
+ box(TR_AX+s*1.19,1.848,z,.015,.006,15.4,0x8a7c62,false,MATS.lamp)
  }
  for(const s of[-1,1]){
  const x=TR_AX+s*TR_WX
@@ -171,13 +176,13 @@ for(let car=0;car<4;car++){
  if(rand()<.3)tb(TR_AX+s*1.212,.6,z+j,.004,.2+rand()*.3,.1+rand()*.2,trStain)
  }
  // Slim overhead rack tucked against the wall: shelf, front rail, brackets, a few bags.
- tb(TR_AX+s*1.11,1.74,z,.2,.018,15.6,trRack)
- tb(TR_AX+s*1.005,1.765,z,.028,.028,15.6,trFrame)
- for(let j=-7.5;j<=7.5;j+=2.5)tb(TR_AX+s*1.21,1.745,z+j,.02,.09,.04,trFrame)
- for(const j of[-6,-2,2,6])if(rand()<.6)tb(TR_AX+s*1.11,1.812,z+j+(rand()-.5)*.4,.17,.12,.4,trLug)
+ tb(TR_AX+s*1.15,1.862,z,.13,.012,15.6,trRack)
+ tb(TR_AX+s*1.08,1.878,z,.018,.018,15.6,trFrame)
+ for(let j=-7.5;j<=7.5;j+=2.5)tb(TR_AX+s*1.21,1.87,z+j,.015,.06,.03,trFrame)
+ for(const j of[-6,-2,2,6])if(rand()<.6)tb(TR_AX+s*1.15,1.904,z+j+(rand()-.5)*.4,.12,.07,.4,trLug)
  }
  // A ceiling panel hanging loose beside the cove.
- piece(0,TR_AX+(car%2?1:-1)*.96,1.89,z-3.5+car*1.7,.3,.012,.55,0x9d9480,MATS.lacquer,new T.Quaternion().setFromAxisAngle(new V(0,0,1),(car%2?1:-1)*.75))
+ piece(0,TR_AX+(car%2?1:-1)*1.06,2.01,z-3.5+car*1.7,.22,.01,.55,0x9d9480,MATS.lacquer,new T.Quaternion().setFromAxisAngle(new V(0,0,1),(car%2?1:-1)*.3))
  // Ceiling panels down in the aisle (thin, not solid).
  for(const [dx,y,dz,w,l,rx,ry,rz] of [[.05,.03,-4.3+car,.5,.8,.03,.5,-.04],[-.16,.045,-4.9+car,.3,.34,-.07,-.9,.05]])
   piece(SHAPE_BEVEL.edge,TR_AX+dx,y,z+dz,w,.02,l,0x8d8471,MATS.lacquer,Q3(rx,ry,rz))
@@ -244,22 +249,25 @@ function skin(l,r,low,high,material,offset=0){
  const m=new T.Mesh(geo,material);m.castShadow=m.receiveShadow=true;scene.add(m)
 }
 const paint=(color,roughness=.52,map=patina)=>new T.MeshStandardMaterial({color,map,roughness,metalness:.1,side:T.DoubleSide})
-const ivory=paint(0xffffff),black=paint(0x17212a),trim=paint(0x47535b),skirt=paint(0x1264b3)
+const ivory=paint(0x9fa092),black=paint(0x17212a),trim=paint(0x47535b),skirt=paint(0x3a515a)
 skin(-1,1,-.53,-.09,skirt)
 skin(-1,1,-.09,.065,ivory)
 skin(-1,1,.065,2.91,black)
 const hatch=texture(512,1536,(c,w,h)=>{
- c.fillStyle='#ebece4';c.fillRect(0,0,w,h)
- c.fillStyle='#125d9d';c.font='italic bold 101px serif';c.textAlign='center';c.fillText('Centrair',256,526,466)
+ c.fillStyle='#a3a597';c.fillRect(0,0,w,h)
+ c.fillStyle='#36525e';c.font='italic bold 101px serif';c.textAlign='center';c.fillText('Centrair',256,526,466)
  c.fillRect(253,0,6,h);c.fillStyle='#fbfbf2';c.fillRect(260,0,4,h)
  for(let i=0;i<700;i++){
  c.fillStyle=i%2?'#64411c15':'#4e642020'
  c.fillRect(rand()*w,rand()*h,rand()*5,rand()*110)
  }
  for(let x of [0,251,508]){c.fillStyle='#553a2360';c.fillRect(x,0,5,h)}
+ // rust creeping up from the foot, and grime runs
+ const foot=c.createLinearGradient(0,h,0,h*.55);foot.addColorStop(0,'#3a2616d8');foot.addColorStop(1,'#3a261600');c.fillStyle=foot;c.fillRect(0,h*.55,w,h*.45)
+ for(let i=0;i<170;i++){c.fillStyle=i%3?'#4a2c1650':'#2a332250';c.fillRect((i*197)%w,(i*i*31)%h,2+i%9,20+(i*53)%190)}
 })
 skin(-.344,.344,.06,2.78,trim,.012)
-skin(-.326,.326,.08,2.75,paint(0xffffff,.54,hatch),.023)
+skin(-.326,.326,.08,2.75,paint(0xc9c8ba,.74,hatch),.023)
 const wind=texture(512,768,(c,w,h)=>{
  const g=c.createLinearGradient(0,0,100,h)
  for(let [v,t] of [[0,'#091a22'],[.45,'#304454'],[.52,'#536f76'],[1,'#101e27']])g.addColorStop(v,t)
@@ -302,6 +310,9 @@ for(let j=0;j<17;j++){
  const s=j%2?1:-1
  foliage(-5.6+s*(1.06+rand()*.4),2.59,-1.92-rand()*.54,.6,.52+rand()*1.22,true)
 }
+// Vine mass over the roof of the nose.
+for(let j=0;j<9;j++)foliage(-6.9+rand()*2.6,2.86,-2.3-rand()*.9,.8,.5+rand()*.5)
+for(const u of [-1.35,1.3])for(let j=0;j<3;j++)foliage(-5.6+u,2.5,-1.6-j*.45,.55,1+rand()*.6,true)
 // Rewind the shared seed and burn the draws of the previous version, so later modules see the same rand() values.
 seed=trSeed0
 for(let i=0;i<TR_DRAWS;i++)rand()
