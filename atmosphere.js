@@ -129,10 +129,11 @@ const atmo=(()=>{
   return hits.length?hits[0].point.y:-Infinity
  }
  const roofKey=(ix,iz)=>(ix+8192)*16384+(iz+8192)
- let lastT=null
+ let lastT=null,lastRain=0
  return {update(now,cam){
   const t=now*.001
   const w=weather(now)
+  lastRain=w.rain
   const dtS=lastT==null?0:Math.min(.1,(now-lastT)*.001);lastT=now
   dust.position.copy(cam.position)
   // The sky dome (world-core.js, radius 380 at the origin) follows the camera. Left at the origin, it is cut by the far plane (480) once the camera is about 100 m or more from the origin, and the flat background colour shows through as a grey disc.
@@ -176,6 +177,9 @@ const atmo=(()=>{
  roofProbe(x,z){let drawn=0,inCell=0;const ix=Math.floor(x/RCELL),iz=Math.floor(z/RCELL)
   for(let i=0;i<RN;i++)if(rp[i*6+1]!==rp[i*6+4]){drawn++;const wx=rain.position.x+rx[i],wz=rain.position.z+rz[i];if(Math.floor(wx/RCELL)===ix&&Math.floor(wz/RCELL)===iz)inCell++}
   return {at:roofAt(x,z),cands:roofCand.length,cells:roofMap.size,drawn,inCell}},
+ // Sound (audio.js): current rain level 0..1, and the roof surface height above (x,z) (-Infinity = open sky)
+ rainLevel(){return lastRain},
+ roofHeight(x,z){return roofAt(x,z)},
  // SCREENSHOTS ONLY: pins one weather state by name ('薄曇り','霧','雨','雨上がり'); null resumes the random sequence
  forceWeather(name){forced=WX.find(s=>s.name===name)||null},
  // TEST ONLY: returns the next state name after prevName (used by the shoot script to check the sequence rules)

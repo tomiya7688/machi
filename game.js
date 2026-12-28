@@ -5,7 +5,7 @@ const $=s=>document.querySelector(s),modal=$('dialog')
 const notes=[
 [24,52,'眠る先頭車','青い帯の下に「2000」の数字が残っている。名古屋と海の上の空港を結んだ、ミュースカイだ。\n割れた窓から伸びた木の根が、車輪をすっかり抱き込んでいる。'],
 [88,61,'水際の缶','ベンチの下で、茶筒が柱に当たって鳴っていた。中には小さな録音機。\n裏に子どもの字で「お母さんに、島の音を三つ」。電池の蓋が空っぽだ。'],
-[19,70,'小さな旅行鞄','鞄の内ポケットから、乾いた電池が二本出てきた。私のランタンと同じ型だ。古い電池をしまい、代わりにランタンの電池を持っていく。'],
+[19,70,'小さな旅行鞄','鞄の内ポケットから、新しい電池が二本出てきた。水際の録音機に合う型だ。持っていき、録音機に入れる。'],
 [81,79,'特別車両券','窓ぎわの座席に、薄い紙が貼りついている。中部国際空港発、名鉄名古屋行き。こども一人。\n裏には青いクレヨンで、飛行機と、それを追いかける電車の絵。'],
 [38,62,'最後の改札','改札の隙間に挟まった駅員の日誌。\n「連絡橋の通行が止まった。最後の子を船に乗せた。忘れ物を取りに戻る、と泣くので、私が預かると約束した」'],
 [52,29,'出発案内板','消えた案内板の下に、手書きの矢印がある。\n「船着き場へ。手荷物は置いて、両手をあけてください」\n矢印の先は、今は静かな入江だ。'],
@@ -13,7 +13,7 @@ const notes=[
 [-104.5,-1,'堤道の先の標識','潮が引くと現れる堤道の先に、白いペンキの標識柱が立っている。「満潮時　通行止め」。\n根元の潮位の板には、黒い線が一本だけ。線より下の板は、まだ藻で緑に濡れていた。'],
 [-123,4,'駐機場の貝殻','エプロンの割れ目に、白い貝殻が寄り集まっている。干潮のあいだだけ歩ける、昔の海底だったところ。\n貝殻の下から、古い搭乗券の束が出てきた。行き先は「島の空港」。']]
 // Hints for the journal, one per discovery (the tide ones say when to come).
-const hints=['１番線の先頭、車両の前で','ホームのベンチの下を見る','車内、旅行鞄の近く','車内の窓ぎわの座席','改札口の付近','３階の出発ロビー','スカイデッキの手すり','干潮のあいだに、アプロンの堤道を渡る','干潮のあいだに、堤道を渡って駐機場の北側へ']
+const hints=['１番線の先頭、車両の前で','ホームのベンチの下を見る','車内、旅行鞄の近く','車内の窓ぎわの座席','改札口の付近','３階の出発ロビー','スカイデッキの手すり','干潮のあいだに、エプロンの堤道を渡る','干潮のあいだに、堤道を渡って駐機場の北側へ']
 function show(k,title,body,action='閉じる',fn=()=>modal.close()){
  modal.innerHTML='<small>'+k+'</small><h2>'+title+'</h2>'+body+'<button>'+action+'</button>'
  modal.querySelector('button').onclick=fn
@@ -21,51 +21,36 @@ function show(k,title,body,action='閉じる',fn=()=>modal.close()){
  modal.scrollTop=0
 }
 function finish(){
- ended=true;update();if(!ctx)toggle()
+ ended=true;update();if(!AUDIO.started())toggle()
  ;[523,392,440,330,349,392,262].forEach((f,i)=>tone(f,i*.46))
  show('終章　／　潮の終着駅','島の音を三つ','<p>電池を入れ、再生を押す。<br>一つ目は、電車の扉が閉まる音。<br>二つ目は、飛行機の低いうなり。<br>三つ目は、長い沈黙のあとで……</p>','耳を澄ます',()=>show('終　／　中部国際空港駅','「これ、海の音だよ」','<p>百年前の波と、足もとの波が重なった。<br>私は録音機を鞄にしまった。あの子が渡った対岸まで、明日は私も船を出そう。</p>','探索に戻る'))
 }
-let ctx
-function tone(f,delay=0){
- if(ctx?.state!=='running')return
- let o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+delay
- o.frequency.value=f;g.gain.setValueAtTime(.07,t);g.gain.exponentialRampToValueAtTime(.0001,t+2)
- o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+2)
-}
-function toggle(){
- if(!ctx){
- ctx=new AudioContext()
- let buf=ctx.createBuffer(1,ctx.sampleRate*6,ctx.sampleRate),data=buf.getChannelData(0)
- for(let i=0;i<data.length;i++)data[i]=(Math.random()-.5)*(.24+.12*Math.sin(i/data.length*6.283))
- let sea=ctx.createBufferSource(),filter=ctx.createBiquadFilter()
- filter.frequency.value=530;sea.buffer=buf;sea.loop=true;sea.connect(filter).connect(ctx.destination);sea.start()
- }else if(ctx.state==='running')ctx.suspend();else ctx.resume()
- ctx.onstatechange=()=>$('#audio').textContent=ctx.state==='running'?'音 ON':'音 OFF'
- ctx.onstatechange()
-}
+// Sound lives in audio.js (AUDIO): the 音 button, finds and the ending melody.
+const tone=(f,delay=0)=>AUDIO.tone(f,delay),toggle=()=>AUDIO.toggle()
 $('#audio').onclick=toggle
 // Indices 7 and 8 are tide-gated: reachable on foot only while the apron causeway is open (game.js crossingOpen).
 const points=[[-3.55,1.13,.31],[1,1.1,-10],[-4.84,1.04,-8],[-6.45,.95,-12],[2,1.6,12],[-49,7,18],[-115,11.5,22],[-104.5,-.5,-1],[-123,.4,4]]
-const names=['１番線・先頭車','ホームのベンチ','車内の旅行鞄','車内の座席','改札口','３階・出発ロビー','スカイデッキ','干潮の堤道（アプロン）','干潮の駐機場']
+const names=['１番線・先頭車','ホームのベンチ','車内の旅行鞄','車内の座席','改札口','３階・出発ロビー','スカイデッキ','干潮の堤道（エプロン）','干潮の駐機場']
 const TOTAL=points.length // every discovery; the recorder on the deck (index 6) plays once all are found
 let found=new Set(),ended=false,near=-1
 const crystals=points.map(([x,y,z])=>{
  let a=new T.Mesh(new T.OctahedronGeometry(.066),new T.MeshBasicMaterial({color:0xffe28d}))
  a.position.set(x,y,z);a.scale.y=1.55;scene.add(a)
  const glow=new T.Sprite(new T.SpriteMaterial({map:texture(128,128,c=>{
- let g=c.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'#fffac9');g.addColorStop(.3,'#ffd45777');g.addColorStop(1,'#ffc65900');c.fillStyle=g;c.fillRect(0,0,128,128)
+ let g=c.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'#ffe9a8');g.addColorStop(.25,'#ffd45744');g.addColorStop(1,'#ffc65900');c.fillStyle=g;c.fillRect(0,0,128,128)
  }),blending:T.AdditiveBlending,depthWrite:false}))
- glow.scale.set(.61,.48,1);a.add(glow);return a
+ glow.scale.set(.42,.33,1);a.add(glow);return a
 })
 function update(){
  $('#score').innerHTML='探索記録　'+found.size+' / '+TOTAL+' '+points.map((_,i)=>'<i class="'+(found.has(i)?'filled':'')+'"></i>').join('')
- $('#mission').textContent=ended?'終章　島の音を三つ':found.size===TOTAL?'デッキの手すりで再生する':'金色の光に近づいて調べる'
- crystals.forEach((a,i)=>a.visible=!found.has(i)||i===6&&found.size===TOTAL)
+ $('#mission').textContent=ended?'終章を終えた　島をまだ歩ける':found.size===TOTAL?'デッキの手すりで再生する':'金色の光に近づいて調べる'
+ crystals.forEach((a,i)=>a.visible=!found.has(i)||i===6&&found.size===TOTAL&&!ended)
 }
 function read(){
  if(modal.open)return
  // Terminal 2 departure board: a single note, not part of the record.
  if(near<0){if(t2NearBoard(x,z))show('第２ターミナル・４番ゲート','破れた出発案内板','<p>一行だけ、文字が残っている。「最終便」。\n下には、半分溶けた搭乗券。行き先の欄は、もう読めない。</p>');return}
+ if(ended)return
  if(found.size===TOTAL)return finish()
  let i=near;found.add(i);update();tone(440+i*55)
  show(names[i],notes[i][2],'<p>'+notes[i][3]+'</p>',found.size===TOTAL&&i===6?'録音機を再生':'探索に戻る',found.size===TOTAL&&i===6?finish:undefined)
@@ -74,8 +59,8 @@ function journal(){
  if(modal.open)return modal.close()
  const t=performance.now()/1000,ph=t%TIDE_PERIOD,toLow=(TIDE_PERIOD/2-ph+TIDE_PERIOD)%TIDE_PERIOD
  const nx=tideNext()
- const timetable='<p><small>潮の時刻表（推定）</small></p><p>次の干潮まで約 '+Math.max(1,Math.ceil(toLow/60))+' 分。堤道（アプロン）は潮位 -2.15 以下で開き、-1.80 以上で閉じる。開いている時間は約 '+Math.round(TIDE_OPEN_S/60)+' 分、干潮の前後に限られる。'+(nx?'<br>'+(crossingOpen?'いま開いている。閉じるまで約 ':'いま閉じている。開くまで約 ')+Math.ceil(nx.secs/60)+' 分。':'')+'</p>'
- show('潮の終着駅　 /　放棄から百年','探索手帳','<p>放棄されて百年。潮と緑に呑まれた駅で、九つの記憶を探す。２階の両端に手荷物受取所、３階の両端に搭乗待合室がある。矢印は次の目印の方向を示す。</p><p>車内へは１番線の先頭近くにある開いた扉から。ホーム南端の改札を出て右へ。左右の上り通路から３階へ進み、中央の階段を上ると海に出る。</p>'+timetable+notes.map((n,i)=>'<details><summary>'+(found.has(i)?'◆ '+n[2]:'◇ '+names[i])+'</summary>'+(found.has(i)?(i<7?'<img src="'+(i>>1)+'.png">':'')+'<p>'+n[3]+'</p>':'<p>未調査</p>')+'<p class="hint">ヒント：'+hints[i]+'</p></details>').join('')+'<p><span class="kb">WASD で移動、Shift で走る、Space で跳ぶ、E で調べる。H で画面表示の切り替え。クリックで視点を固定、Esc で解除。矢印キーでも周囲を見渡せます。</span><span class="tc">左の円で移動、画面をなぞって視点変更。船は桟橋の「乗る」で乗り、「出航」で対岸へ。はしごはスティックの上下で段を移る。</span></p>')
+ const timetable='<p><small>潮の時刻表（推定）</small></p><p>次の干潮まで約 '+Math.max(1,Math.ceil(toLow/60))+' 分。堤道（エプロン）は潮位 -2.15 以下で開き、-1.80 以上で閉じる。開いている時間は約 '+Math.round(TIDE_OPEN_S/60)+' 分、干潮の前後に限られる。'+(nx?'<br>'+(crossingOpen?'いま開いている。閉じるまで約 ':'いま閉じている。開くまで約 ')+Math.ceil(nx.secs/60)+' 分。':'')+'</p>'
+ show('潮の終着駅　 /　放棄から百年','探索手帳','<p>放棄されて百年。潮と緑に呑まれた駅で、九つの記憶を探す。２階の両端に手荷物受取所、３階の両端に搭乗待合室がある。矢印は次の目印の方向を示す。</p><p>車内へは１番線の先頭近くにある開いた扉から。ホーム南端の改札を出て右へ。左右の上り通路から３階へ進み、中央の階段を上ると海に出る。</p>'+timetable+notes.map((n,i)=>'<details'+(found.has(i)?'':' open')+'><summary>'+(found.has(i)?'◆ '+n[2]:'◇ '+names[i])+'</summary>'+(found.has(i)?(i<7?'<img src="'+(i>>1)+'.png">':'')+'<p>'+n[3]+'</p>':'<p>未調査</p>')+'<p class="hint">ヒント：'+hints[i]+'</p></details>').join('')+'<p><span class="kb">WASD で移動、Shift で走る、Space で跳ぶ、E で調べる。H で画面表示の切り替え。クリックで視点を固定、Esc で解除。矢印キーでも周囲を見渡せます。</span><span class="tc">左の円で移動、画面をなぞって視点変更。船は桟橋の「乗る」で乗り、「出航」で対岸へ。はしごはスティックの上下で段を移る。</span></p>')
  const close=document.createElement('button')
  close.className='closeJournal'
  close.setAttribute('aria-label','手帳を閉じる')
@@ -453,7 +438,7 @@ function tideHUD(){
   :dHigh<=TIDE_SLACK_S?lvl+'満潮\n潮どまり（推定）'
   :lvl+(rising?'上げ潮':'下げ潮')+'\n干潮まで約 '+mins+' 分'
  const nx=tideNext() // next opening or closing of the causeway
- if(nx)s+='\n堤道（アプロン）'+(nx.open?'が開くまで約 ':'が閉じるまで約 ')+Math.ceil(nx.secs/60)+' 分'
+ if(nx)s+='\n堤道（エプロン）'+(nx.open?'が開くまで約 ':'が閉じるまで約 ')+Math.ceil(nx.secs/60)+' 分'
  // Warning while the causeway is still open and the water is rising toward it (last ~0.5 m before it closes)
  if(crossingOpen&&waterY>=-2.3&&rising)s+='\n潮が満ちてくる。桟橋から戻ること'
  if(performance.now()<retreatNoteUntil)s+='\n潮が満ちた。扉まで戻された'
