@@ -80,8 +80,8 @@ for(let z of [-1,57]){
  box(x,.68,z,3.12,.12,8.15,aluminium)
  for(let j=-19;j<=19;j++)box(x,.77,z+j*.2,2.96,.06,.186,0x263334)
  box(x,.84,z,1.35,.14,6.22,steel)
- caseAt(x+.99,.8,z+1.9,0x9c4d32)
- caseAt(x-.98,.8,z-2,0x2c5963)
+ caseAt(x+.99,.78,z+1.9,0x9c4d32)
+ caseAt(x-.98,.78,z-2,0x2c5963)
  }
  for(let x of [-78,-85,-92])for(let dz of [-5,1.5])seats(x,5,z+dz,5)
  for(let x of [-96,-75]){
