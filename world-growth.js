@@ -456,9 +456,14 @@ for(const [x0,x1,y0,y1,z0,z1] of pvBoxes){
   else curtain((x0+x1)/2,z0+s,(x0+x1)/2,z0+e,y0,between(1.6,3.6))
  }
 }
+// ---- The observation bath (world-bath.js). Plants of the rest of the world that would stand in it are taken out after their draws,
+// then the bath's own solids and boxes are indexed and its plants grown; these draws come last, so nothing else moves.
+for(const list of cells.values())for(let i=list.length-1;i>=0;i--){const e=list[i][0].elements;if(nearBath(e[12],e[13],e[14]))list.splice(i,1)}
+for(const o of solids)if(o.bath)index(boxGrid,[o.x0,o.x1,o.y0,o.y1,o.z0,o.z1])
+for(const b of pvBoxes)if(bathBox(b))index(boxGrid,b)
+bathPlant({shrub,tuft,climber,curtain,seg,plant,footing,crown})
 let triangles=0
-for(const [key,all] of cells){
- const list=all.filter(([mx])=>!nearBath(mx.elements[12],mx.elements[13],mx.elements[14])) // no plant stands in the bath
+for(const [key,list] of cells){
  const [kind,,,lod]=key.split(','),[g,m,cast]=kinds[kind],mesh=new T.InstancedMesh(g,m,list.length)
  list.forEach(([mx,col],i)=>{mesh.setMatrixAt(i,mx);mesh.setColorAt(i,col)})
  mesh.name='plant-'+kind;mesh.castShadow=cast&&lod==='0';mesh.receiveShadow=true
