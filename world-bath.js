@@ -5,12 +5,14 @@
 // Own hash (hsh) for placement; rand() is not called, so the shared sequence is unchanged. Loaded before world-floor.js and world-flush.js.
 ;(function(){
 const hsh=i=>{const v=Math.sin(i*12.9898+78.233)*43758.5453;return v-Math.floor(v)}
+const bathExt=[]                                   // extents of every bath box (for bathBox below)
 const Y0=10,WY=13.55,CEIL=13.85                    // floor top, wall top, ceiling underside (estimates)
 const PL=0x8f8b7e,CEIL_C=0x6f6d64,STONE_C=0xa29b8c,WOOD_C=0x7a563c,IRON_C=0x5b6a64,BRASS_C=0xb8a06a
 // Box from its extents: x0..x1, y0..y1, z0..z1. solid adds the box to walls and solids.
-const B=(x0,x1,y0,y1,z0,z1,c,mat,solid=false)=>box((x0+x1)/2,(y0+y1)/2,(z0+z1)/2,x1-x0,y1-y0,z1-z0,c,solid,mat)
+// A solid is tagged bath:true, so the growth loops that spend rand draws per solid (world-growth.js) skip it and keep their sequence.
+const B=(x0,x1,y0,y1,z0,z1,c,mat,solid=false)=>{box((x0+x1)/2,(y0+y1)/2,(z0+z1)/2,x1-x0,y1-y0,z1-z0,c,solid,mat);bathExt.push([x0,x1,y0,y1,z0,z1]);if(solid)solids[solids.length-1].bath=true}
 // Piers under the bath slab, the same form as the Sky Deck piers (world-skytown.js): 4 m spacing, from the slab bottom (9.4) to y -4 (estimate).
-for(let x=-94;x>=-118;x-=4)for(const z of [37,47.5])box(x,(9.4-4)/2,z,.9,9.4+4,.9,0x6f7470)
+for(let x=-94;x>=-118;x-=4)for(const z of [37,47.5]){box(x,(9.4-4)/2,z,.9,9.4+4,.9,0x6f7470);bathExt.push([x-.45,x+.45,-4,9.4,z-.45,z+.45])}
 // Slab: the floor of the bath, top at y 10.
 B(-120,-92,9.4,Y0,35,49.5,STONE_C,MATS.stone)
 // ---- Outer walls. West: a plinth and a glass wall toward the runway (the apron and runway lie west of the deck).
@@ -79,14 +81,19 @@ const sg=texture(1024,200,(c,W,H)=>{
  c.font='40px sans-serif';c.fillStyle='#aab8b0';c.fillText('SOLA SPA',W/2,H*.92)
 })
 const sign=new T.Mesh(new T.PlaneGeometry(3.5,.8),new T.MeshBasicMaterial({map:sg,side:T.DoubleSide}))
-sign.position.set(-91.6,13.1,37.75);sign.rotation.y=Math.PI/2;scene.add(sign)
+sign.position.set(-91.6,13.1,37.75);sign.rotation.y=Math.PI/2;sign.userData.bath=true;scene.add(sign)
 const nr=texture(512,200,(c,W,H)=>{
  c.fillStyle='#2c3b48';c.fillRect(0,0,W,H)
  for(let i=1;i<3;i++){c.fillStyle='#3a4c5a';c.fillRect(i*W/3-4,0,8,H)}
  c.textAlign='center';c.fillStyle='#e8dfc4';c.font='bold 96px sans-serif';c.fillText('湯',W/2,H*.7)
 })
 const noren=new T.Mesh(new T.PlaneGeometry(3.5,1.5),new T.MeshBasicMaterial({map:nr,side:T.DoubleSide}))
-noren.position.set(-92,11.55,37.75);noren.rotation.y=Math.PI/2;scene.add(noren)
+noren.position.set(-92,11.55,37.75);noren.rotation.y=Math.PI/2;noren.userData.bath=true;scene.add(noren)
 // Sign and noren are plain planes outside the batches, so world-flush's finish pass does not touch them.
+// Growth and floor cover (world-growth.js, world-floor.js) decide from the same geometry as before, with the bath left out
+// (the bath solids and the bath's boxes are skipped there), so every other plant keeps its place. Plants that would stand in
+// the bath are removed after their draws (world-growth.js, nearBath). window.bathBox tests a world-flush box [x0,x1,y0,y1,z0,z1].
+window.bathBox=b=>bathExt.some(q=>Math.abs(b[0]-q[0])<.02&&Math.abs(b[1]-q[1])<.02&&Math.abs(b[2]-q[2])<.02&&Math.abs(b[3]-q[3])<.02&&Math.abs(b[4]-q[4])<.02&&Math.abs(b[5]-q[5])<.02)
+window.nearBath=(x,y,z)=>x>-120.3&&x<-91.7&&z>35.0&&z<49.99&&y>9.4&&y<14
 // Floor walkability for the game is set in game.js floor() (X -120..-89, Z 34.5..49.5, height 10).
 })()
