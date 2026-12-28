@@ -11,11 +11,13 @@ const {onBed}=window.__floorProbe
 
 // ---- What a plant can stand on, hang from or run into: solids, every opaque axis-aligned box, and the walkable floors.
 const GRID=4,boxGrid=new Map(),floorGrid=new Map()
-function index(grid,o){for(let i=Math.floor((o[0]-1)/GRID);i<=Math.floor((o[1]+1)/GRID);i++)for(let k=Math.floor((o[4]-1)/GRID);k<=Math.floor((o[5]+1)/GRID);k++){const q=i+','+k;if(!grid.has(q))grid.set(q,[]);grid.get(q).push(o)}}
-for(const o of solids)if(!o.bath)index(boxGrid,[o.x0,o.x1,o.y0,o.y1,o.z0,o.z1]) // the bath is left out of the decisions (see world-bath.js)
-for(const b of pvBoxes)if(!bathBox(b))index(boxGrid,b)
+// Cell key is a number (cell i and cell k as i*1e6+k; world cells stay far inside ±5e5), so lookups do not build strings.
+const cellKey=(i,k)=>i*1e6+k
+function index(grid,o){for(let i=Math.floor((o[0]-1)/GRID);i<=Math.floor((o[1]+1)/GRID);i++)for(let k=Math.floor((o[4]-1)/GRID);k<=Math.floor((o[5]+1)/GRID);k++){const q=cellKey(i,k);if(!grid.has(q))grid.set(q,[]);grid.get(q).push(o)}}
+for(const o of solids)if(!o.bath)index(boxGrid,[o.x0,o.x1,o.y0,o.y1,o.z0,o.z1])
+for(const b of pvBoxes)if(!bathBox(b))index(boxGrid,b) // the bath is left out of the decisions (see world-bath.js)
 for(const [x0,x1,z0,z1,y] of floors)index(floorGrid,[x0,x1,y-.08,y,z0,z1])
-const none=[],near=(g,x,z)=>g.get(Math.floor(x/GRID)+','+Math.floor(z/GRID))||none
+const none=[],near=(g,x,z)=>g.get(cellKey(Math.floor(x/GRID),Math.floor(z/GRID)))||none
 const inside=(o,x,y,z,m)=>x>o[0]-m&&x<o[1]+m&&y>o[2]-m&&y<o[3]+m&&z>o[4]-m&&z<o[5]+m
 const hit=(x,y,z,m=-.02)=>near(boxGrid,x,z).some(o=>inside(o,x,y,z,m))
 // Walkable surfaces that world-za001.js and world-t2.js answer by rule, not by a box: the highest one at or below y.
@@ -28,8 +30,27 @@ function ruled(x,y,z){
 const touches=(x,y,z,m=.06)=>{const g=ruled(x,y,z);return g!==undefined&&y-g<=m||hit(x,y,z,m)||near(floorGrid,x,z).some(o=>inside(o,x,y,z,m))}
 // A floor listed in `floors` or answered by rule may have nothing drawn at a spot; a root needs something visible under it.
 const merged=[];scene.traverse(o=>{if(o.isMesh&&(!o.isInstancedMesh||o.userData.ground)&&!o.userData.bath)merged.push(o)}) // userData.ground: instanced structure (world-t2.js)
-const ray=new T.Raycaster(),down=new V(0,-1,0)
-const drawn=(x,y,z)=>{if(hit(x,y-.03,z,.03))return true;ray.set(new V(x,y+.12,z),down);ray.far=.3;return ray.intersectObjects(merged,false).length>0}
+// Each plain mesh gets a world box once. The drop ray only reaches y from y-.18 to y+.12 at one (x,z), so a mesh whose box
+// misses that column cannot be hit; skipping it gives the same answer. Instanced and skinned meshes are always tested.
+const mBox=merged.map(m=>{
+ if(m.isInstancedMesh||m.isSkinnedMesh)return null
+ const g=m.geometry;if(!g)return null
+ if(!g.boundingBox)g.computeBoundingBox()
+ const b=g.boundingBox,q=new V()
+ const r=[Infinity,-Infinity,Infinity,-Infinity,Infinity,-Infinity] // x0,x1,y0,y1,z0,z1
+ for(const X of [b.min.x,b.max.x])for(const Y of [b.min.y,b.max.y])for(const Z of [b.min.z,b.max.z]){
+  q.set(X,Y,Z).applyMatrix4(m.matrixWorld)
+  if(q.x<r[0])r[0]=q.x;if(q.x>r[1])r[1]=q.x;if(q.y<r[2])r[2]=q.y;if(q.y>r[3])r[3]=q.y;if(q.z<r[4])r[4]=q.z;if(q.z>r[5])r[5]=q.z
+ }
+ return r
+})
+const ray=new T.Raycaster(),down=new V(0,-1,0),NEAR=1e-3
+const drawn=(x,y,z)=>{if(hit(x,y-.03,z,.03))return true;ray.set(new V(x,y+.12,z),down);ray.far=.3
+ const hits=[];for(let i=0;i<merged.length;i++){const r=mBox[i],m=merged[i]
+  if(!m.layers.test(ray.layers))continue // same filter as intersectObjects
+  if(r&&(x<r[0]-NEAR||x>r[1]+NEAR||z<r[4]-NEAR||z>r[5]+NEAR||y+.12<r[2]-NEAR||y-.18>r[3]+NEAR))continue
+  m.raycast(ray,hits)}
+ return hits.length>0}
 const open=(x,y,z)=>!plantKeepout(x,y,z)&&!hit(x,y,z)
 // Highest top at or below y (within depth) under (x,z); undefined if there is none.
 function support(x,y,z,depth){

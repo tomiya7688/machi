@@ -25,6 +25,52 @@ function tiles(x,y,z,w,d,col=0xbbc1b7){
   if(rand()<.06){const px=cx+rand()*1.6-.8,pz=cz+rand()*1.6-.8,cw=.05+rand()*.2,cl=1+rand()*2;if(!gone)cracks.push([px-cw/2,px+cw/2,pz-cl/2,pz+cl/2,y])}
  }
 }
+// ---- Weathered finishes for the platform (own PRNG: the shared rand() sequence is not touched). Sizes and colours are estimates.
+let wornSeed=6211
+const WR=()=>(wornSeed=(Math.imul(1664525,wornSeed)+1013904223)>>>0)/4294967296
+function wornMat(map,extra){const m=new T.MeshStandardMaterial({map,roughness:.95,...extra});m.userData.finish=true;return m}
+const blotch=(c,x,y,r,col)=>{const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,col);g.addColorStop(1,col.slice(0,7)+'00');c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r)}
+// Tactile paving: scuffed, gritty, in places grown over with a skin of moss.
+const paveMat=wornMat(texture(128,256,(c,w,h)=>{
+ c.fillStyle='#cfc8b8';c.fillRect(0,0,w,h)
+ for(let i=0;i<24;i++)blotch(c,WR()*w,WR()*h,8+WR()*34,['#4a402c90','#e8e0cc60','#33402070'][i%3])
+ for(let i=0;i<900;i++){c.fillStyle=i%2?'#221c1260':'#f4ecd850';c.fillRect(WR()*w,WR()*h,1+WR()*2,1+WR()*2)}
+}))
+// A tactile guide strip along z from z0 to z1: separate tiles, each with three bars; some bars broken, some tiles lost.
+function tactile(cx,z0,z1,y=0){
+ const n=Math.round((z1-z0)/.6),L=(z1-z0)/n
+ for(let k=0;k<n;k++){
+  const z=z0+L*(k+.5)
+  if(WR()<.07){box(cx,y+.006,z,.3,.008,L*.96,0x5a5445,false,paveMat);continue} // lost tile: the mortar bed
+  const t=WR(),col=t<.45?0x877a58:t<.7?0x7e7457:t<.88?0x746d5a:0x666650
+  box(cx,y+.016,z,.32,.028,L-.012,col,false,paveMat)
+  for(let i=-1;i<=1;i++){
+   if(WR()<.14)continue
+   const len=WR()<.22?L*(.25+WR()*.4):L-.07
+   box(cx+i*.095,y+.035,z+(WR()-.5)*(L-.07-len),.034,.012,len,t<.7?0x93865f:0x7a735a,false,paveMat)
+  }
+ }
+}
+// Column concrete: water runs from the head, damp and moss at the foot, cracks, and patches where the skin has spalled off.
+const pillarMats=[0,1,2].map(()=>wornMat(texture(256,1024,(c,w,h)=>{
+ c.fillStyle='#b3b0a4';c.fillRect(0,0,w,h)
+ for(let i=0;i<90;i++)blotch(c,WR()*w,WR()*h,14+WR()*70,['#56524638','#dcd8ca50','#6f5a3c30'][i%3])
+ for(let i=0;i<14;i++){const x=WR()*w,y=WR()<.6?0:WR()*h*.6,L=80+WR()*300,g=c.createLinearGradient(0,y,0,y+L);g.addColorStop(0,i%3?'#3a332660':'#6b3f1e70');g.addColorStop(1,'#3a332600');c.fillStyle=g;c.fillRect(x,y,3+WR()*15,L)}
+ const foot=c.createLinearGradient(0,h,0,h*.68);foot.addColorStop(0,'#222a16f0');foot.addColorStop(.45,'#39432490');foot.addColorStop(1,'#39432400');c.fillStyle=foot;c.fillRect(0,h*.68,w,h*.32)
+ for(let i=0;i<150;i++){c.fillStyle=['#46552a80','#5c683470','#2e3a2080'][i%3];c.beginPath();c.arc(WR()*w,h-WR()*WR()*h*.4,2+WR()*9,0,6.283);c.fill()}
+ for(let i=0;i<5;i++){ // spalls with a lit lower lip and rusty bars
+  const x=20+WR()*(w-80),y=60+WR()*(h-180),a=24+WR()*56,b=30+WR()*110
+  const pts=Array.from({length:11},(_,k)=>{const t=k/11*6.283,r=.55+WR()*.55;return [x+cos(t)*a*r*.7,y+sin(t)*b*r*.6]})
+  const shape=(dy)=>{c.beginPath();pts.forEach(([u,v],k)=>k?c.lineTo(u,v+dy):c.moveTo(u,v+dy));c.closePath()}
+  shape(4);c.fillStyle='#e4ddca';c.fill();shape(0);c.fillStyle='#5a5142';c.fill()
+  c.save();c.clip();for(let k=0;k<260;k++){c.fillStyle=k%2?'#2a241a90':'#9a8c7070';c.fillRect(x-a+WR()*2*a,y-b+WR()*2*b,2+WR()*4,2+WR()*4)}
+  c.fillStyle='#6e3d20';for(const o of [-.25,.2])c.fillRect(x+a*o,y-b,5,2*b);c.restore()
+ }
+ c.strokeStyle='#2c261ccc'
+ for(let i=0;i<9;i++){let x=WR()*w,y=WR()*h;c.lineWidth=1+WR()*2.4;c.beginPath();c.moveTo(x,y);for(let k=0;k<14;k++){x+=(WR()-.5)*30;y+=8+WR()*22;c.lineTo(x,y)}c.stroke()}
+ for(let y=h*.2;y<h;y+=h*.2){c.fillStyle='#35302488';c.fillRect(0,y,w,4);c.fillStyle='#e8e4d660';c.fillRect(0,y+4,w,2)}
+ for(const x of [0,w-7]){c.fillStyle='#e0dccd70';c.fillRect(x,0,7,h);for(let i=0;i<14;i++){c.fillStyle='#4a4436';c.beginPath();c.arc(x+3,WR()*h,3+WR()*9,0,6.283);c.fill()}}
+}),{roughness:.9}))
 // Facing north, the airport express is on the west side of the island.
 tiles(0,0,-39,8,78);tiles(12,0,-39,6,78);tiles(4,0,7,22,14)
 roof(3, -33,24,90,0,7)
@@ -57,7 +103,7 @@ for(const [px,pz] of [[13,-53],[15,-51],[-7,-75],[15,-73],[13,-31]]){
 }
 for(let z=-75;z<0;z+=6){
  for(let x of [0,12]){
- box(x,2.25,z,.66,4.5,.64,0xbbc2c1,true)
+ box(x,2.25,z,.66,4.5,.64,0xc6c2b6,true,pillarMats[(x?1:0)+(((z+75)/6)&1)])
  box(x,.17,z,.71,.34,.69,frame)
  box(x,2.68,z,.68,.17,.67,0x8a7048)
  box(x,.4,z,.72,.05,.7,0x8a7048);box(x,4.2,z,.72,.06,.7,0x8a7048);box(x,4.36,z,.78,.22,.76,0x8a7048)
@@ -68,9 +114,8 @@ for(let z=-75;z<0;z+=6){
 for(const [x,n,tint] of [[-3.84,1,0x3a7286],[3.84,2,0x3f6a52],[9.17,3,0x8a4a3c]]){
  const side=n===1||n===3?1:-1
  const lane=x+side*1.24
- box(lane,.017,-39,.32,.03,78,yellow)
+ tactile(lane,-78,0)
  ;(window.__guideRects=window.__guideRects||[]).push([lane-.16,lane+.16,-78,0]) // walking line and tactile strip: plants keep clear (world-growth.js)
- for(let i=-1;i<=1;i++)box(lane+i*.095,.036,-39,.035,.016,78,0x86703c)
  for(let j=0;j<52;j++){
  const z=j===0?-.6:-.25-1.5*j,door=j%12===3,open=door&&n===1
  box(x,3.04,z,.16,.39,j?1.5:.8,frame)
@@ -100,7 +145,7 @@ for(const [x,n,tint] of [[-3.84,1,0x3a7286],[3.84,2,0x3f6a52],[9.17,3,0x8a4a3c]]
  for(let e of [-1,1])box(X,1.16,Z+e*.35,.084,2.32,.068,n===1?cobalt:frame)
  for(let y of [.13,1.14,2.22])box(X,y,Z,.084,y===1.14?.064:.2,.71,n===1?cobalt:frame)
  }
- box(x+side*.56,.022,z,1.2,.028,1.41,yellow)
+ box(x+side*.56,.022,z,1.2,.028,1.41,0x7d7150,false,paveMat)
  sign(X+side*.035,3.04,z,2.1,.36,n===1?'ミュースカイ　乗車位置':'乗車位置　 '+n+'番線','Boarding Position   /   '+(4-Math.floor(j/12))+'号車',side*pi/2,'#203654')
  }
  for(let z of [-2,-26,-50]){
@@ -128,6 +173,17 @@ for(let [l,r] of [[-7,-3.84],[3.84,9.17]]){
  if(i<4&&(l>0||i===0))box(X+(r-l)/8,1.7,-.2,(r-l)/4,3,.03,white,false,pane)
  }
 }
+// Vine curtains on the canopy ends and along the heads of the platform screens (built in world-floor.js).
+vineRun(-9.1,-76,15.1,-76,6.1,3.6,.2);vineRun(-9.1,10,15.1,10,6.1,3,.24)
+for(const x of [-3.84,3.84,9.17])vineRun(x,-72,x,-8,4.45,1.9,.42)
+// Cracks at the column feet and along the screens: moss, grass and shrubs root in them (world-floor.js, world-growth.js).
+for(let z=-75;z<-3;z+=2.2){
+ for(const x of [-3.4,3.42,9.6,14.4]){
+  if(WR()<.62)continue
+  const cz=z+WR()*1.6,w=.05+WR()*.12;cracks.push([x-w/2,x+w/2,cz-.5,cz+.4+WR(),0])
+ }
+}
+for(let z=-75;z<0;z+=6)for(const x of [0,12])for(const s of [-1,1])if(WR()<.55){const X=x+s*(.44+WR()*.12);cracks.push([X-.05,X+.05,z-.5,z+.5,0])}
 function bench(x,y,z){
  for(let i=0;i<6;i++){
  box(x+i*.09,y+.46,z,.081,.08,2.7,0x9a673d,true)
