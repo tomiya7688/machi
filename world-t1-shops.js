@@ -447,11 +447,13 @@ function menu(zone,x,y,z,nx,text){
  noren('arr',L,-1.35,.06,2.52,2.4,word,col)
  for(const u of [-2.7,.15,2.7])lantern(L.X(-.42),2.27,L.Z(u),2.55,.26,u===.15?0xd98a62:0xe9b978)
  for(const u of [-1.4,1.4]){L.C(u,2.6,2.9,.02,.4,0x1b2022);L.C(u,2.6,2.68,.42,.09,0x3c4a4f,steelM);L.C(u,2.6,2.63,.3,.03,0xf0d8a0,lampM)}
- if(type!=='konbini')counter(L,1.5,.75,2.4,[0x72553c,0x5f7478,0x8a7a62][i%3]);register(L,2.2,.75,1.05)
+ if(type==='book'){counter(L,2.3,.75,.9,0x72553c);register(L,2.2,.75,1.05)} // short counter by the side wall: the lane at z 55 stays open
+ else if(type!=='konbini'){counter(L,1.5,.75,2.4,[0x72553c,0x5f7478,0x8a7a62][i%3]);register(L,2.2,.75,1.05)}
+ else{counter(L,.9,.75,1.2,0x72553c);counter(L,2.55,.75,.4,0x72553c);register(L,2.55,.75,1.05)} // short counters: the lane at z 4 stays open
  if(type==='konbini'){
   shelf(L,-1.45,3.55,2.6,1.9,1,81);shelf(L,1.4,3.55,2.6,1.9,0,83)
   shelf(L,-.4,2.2,1.5,1.2,0,85,true,-1);shelf(L,1.2,2.2,1.5,1.2,3,87,true,-1)
-  goods(L,.4,1.7,.72,1.05,3,89)
+  goods(L,.4,1.45,.72,1.05,3,89) // on the short counter at u .3..1.5
  }else if(type==='noodle'){
   counter(L,-.2,2.55,4.4,0x5a3a28);for(const u of [-1.9,-.9,.1,1.1])stool(L.X(1.9),y,L.Z(u),true)
   goods(L,-2.3,1.9,2.5,1.05,3,91)
@@ -466,8 +468,8 @@ function menu(zone,x,y,z,nx,text){
  }else if(type==='bento'){
   showcase(L,-1.3,2.3,2.0,0,105);showcase(L,1.1,2.3,2.0,0,107);shelf(L,0,3.55,4.6,1.6,0,109);goods(L,.4,1.7,.72,1.05,0,111)
  }else{
-  shelf(L,-1.45,3.55,2.6,2.0,2,113);shelf(L,1.45,3.55,2.6,2.0,2,115);shelf(L,-.3,2.2,1.6,1.5,2,117,true,-1);shelf(L,1.4,2.2,1.6,1.5,2,119,true,-1)
-  for(let k=0;k<10;k++)L.B(-2.2+hh(k,2)*3,1.2+hh(2,k)*1.8,.03,.2,.04,.28,ware(k),bright,Q(0,k*1.9,0))
+  shelf(L,-1.45,3.55,2.6,2.0,2,113);shelf(L,1.45,3.55,2.6,2.0,2,115);shelf(L,-2.1,2.2,1.6,1.5,2,117,true,-1);shelf(L,2.1,2.2,1.6,1.5,2,119,true,-1)
+  for(let k=0;k<10;k++)L.B(-1.6+hh(k,2)*2.4,1.2+hh(2,k)*1.8,.03,.2,.04,.28,ware(k),bright,Q(0,k*1.9,0))
  }
  // fallen sign board and growth at the front
  L.B(-2.2,.55,.32,.5,.62,.04,0x3a2a22,bright,Q(0,0,0));L.B(-2.2,.55,.02,.54,.03,.36,0x46342a)
