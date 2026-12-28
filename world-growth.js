@@ -14,8 +14,8 @@ const GRID=4,boxGrid=new Map(),floorGrid=new Map()
 // Cell key is a number (cell i and cell k as i*1e6+k; world cells stay far inside ±5e5), so lookups do not build strings.
 const cellKey=(i,k)=>i*1e6+k
 function index(grid,o){for(let i=Math.floor((o[0]-1)/GRID);i<=Math.floor((o[1]+1)/GRID);i++)for(let k=Math.floor((o[4]-1)/GRID);k<=Math.floor((o[5]+1)/GRID);k++){const q=cellKey(i,k);if(!grid.has(q))grid.set(q,[]);grid.get(q).push(o)}}
-for(const o of solids)index(boxGrid,[o.x0,o.x1,o.y0,o.y1,o.z0,o.z1])
-for(const b of pvBoxes)index(boxGrid,b)
+for(const o of solids)if(!o.bath)index(boxGrid,[o.x0,o.x1,o.y0,o.y1,o.z0,o.z1])
+for(const b of pvBoxes)if(!bathBox(b))index(boxGrid,b) // the bath is left out of the decisions (see world-bath.js)
 for(const [x0,x1,z0,z1,y] of floors)index(floorGrid,[x0,x1,y-.08,y,z0,z1])
 const none=[],near=(g,x,z)=>g.get(cellKey(Math.floor(x/GRID),Math.floor(z/GRID)))||none
 const inside=(o,x,y,z,m)=>x>o[0]-m&&x<o[1]+m&&y>o[2]-m&&y<o[3]+m&&z>o[4]-m&&z<o[5]+m
@@ -29,7 +29,7 @@ function ruled(x,y,z){
 }
 const touches=(x,y,z,m=.06)=>{const g=ruled(x,y,z);return g!==undefined&&y-g<=m||hit(x,y,z,m)||near(floorGrid,x,z).some(o=>inside(o,x,y,z,m))}
 // A floor listed in `floors` or answered by rule may have nothing drawn at a spot; a root needs something visible under it.
-const merged=[];scene.traverse(o=>{if(o.isMesh&&(!o.isInstancedMesh||o.userData.ground))merged.push(o)}) // userData.ground: instanced structure (world-t2.js)
+const merged=[];scene.traverse(o=>{if(o.isMesh&&(!o.isInstancedMesh||o.userData.ground)&&!o.userData.bath)merged.push(o)}) // userData.ground: instanced structure (world-t2.js)
 // Each plain mesh gets a world box once. The drop ray only reaches y from y-.18 to y+.12 at one (x,z), so a mesh whose box
 // misses that column cannot be hit; skipping it gives the same answer. Instanced and skinned meshes are always tested.
 const mBox=merged.map(m=>{
@@ -407,7 +407,9 @@ for(const list of window.__crackSpots){
  if(shrub(x,y,z,h,h*between(.9,1.4)))for(let i=Math.floor(between(0,3));i>0;i--)tuft(x+between(-.6,.6),y,z+between(-.6,.6),between(.2,.45))
 }
 // ---- Wall and pillar feet: climbers up the face, a shrub beside some of them.
+// Solids tagged bath (world-bath.js) are skipped here: each solid spends rand draws, so they would shift every later plant.
 for(const o of solids){
+ if(o.bath)continue
  const w=o.x1-o.x0,dp=o.z1-o.z0
  for(const y of [0,5,10]){
   if(o.y0>y+.05||o.y1<y+1||o.y1-o.y0<1)continue
@@ -434,6 +436,7 @@ for(const [x0,x1,z0,z1,y] of floors){
 }
 // ---- Posts and columns: climbers from the floor to the head, and vines from whatever the head carries.
 for(const o of solids){
+ if(o.bath)continue
  const w=o.x1-o.x0,dp=o.z1-o.z0,h=o.y1-o.y0
  if(w>1.3||dp>1.3||h<3||h>8||R()>.5)continue
  const x=(o.x0+o.x1)/2,z=(o.z0+o.z1)/2
@@ -443,6 +446,7 @@ for(const o of solids){
 }
 // ---- Roof beams: thick curtains hung from stretches of the long beams over the terminal and platforms.
 for(const [x0,x1,y0,y1,z0,z1] of pvBoxes){
+ if(bathBox([x0,x1,y0,y1,z0,z1]))continue
  const w=x1-x0,dp=z1-z0
  if(y0<3.8||y0>18||y1-y0>.45||Math.min(w,dp)>.45||Math.max(w,dp)<5||x1<-105||x0>20||z1<-80||z0>70)continue
  const L=Math.max(w,dp)
@@ -452,6 +456,12 @@ for(const [x0,x1,y0,y1,z0,z1] of pvBoxes){
   else curtain((x0+x1)/2,z0+s,(x0+x1)/2,z0+e,y0,between(1.6,3.6))
  }
 }
+// ---- The observation bath (world-bath.js). Plants of the rest of the world that would stand in it are taken out after their draws,
+// then the bath's own solids and boxes are indexed and its plants grown; these draws come last, so nothing else moves.
+for(const list of cells.values())for(let i=list.length-1;i>=0;i--){const e=list[i][0].elements;if(nearBath(e[12],e[13],e[14]))list.splice(i,1)}
+for(const o of solids)if(o.bath)index(boxGrid,[o.x0,o.x1,o.y0,o.y1,o.z0,o.z1])
+for(const b of pvBoxes)if(bathBox(b))index(boxGrid,b)
+bathPlant({shrub,tuft,climber,curtain,seg,plant,footing,crown})
 let triangles=0
 for(const [key,list] of cells){
  const [kind,,,lod]=key.split(','),[g,m,cast]=kinds[kind],mesh=new T.InstancedMesh(g,m,list.length)
