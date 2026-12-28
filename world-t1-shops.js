@@ -418,7 +418,7 @@ function menu(zone,x,y,z,nx,text){
   for(let k=0;k<6;k++)L.B(-.6+hh(k,3)*1.4,1.1+hh(3,k)*.7,.05,.18,.1,.2,ware(k+4),bright,Q(0,k,0))
  }else if(type==='izakaya'){
   counter(L,-.5,2.1,3.4,0x5a3a28)
-  for(const u of [-1.8,-.9,.1,.9])stool(L.X(1.45),y,L.Z(u),true)
+  for(const u of [-1.8,-.9])stool(L.X(1.45),y,L.Z(u),true) // two stools only: the lane at the front stays open
   goods(L,-2.1,1.1,2.15,1.05,1,63)
   for(const u of [-1.4,.4]){L.C(u,2.0,1.14,.3,.18,0x23292b,steelM);L.C(u,2.0,1.24,.32,.02,0x66767a,steelM)}
   for(const [u,t] of [[-2.1,'手羽先'],[-1.7,'味噌串'],[-1.3,'地酒'],[1.9,'焼鳥']])menu('shop',-41.56,y+2.35,L.Z(u),-1,t)
@@ -447,7 +447,7 @@ function menu(zone,x,y,z,nx,text){
  noren('arr',L,-1.35,.06,2.52,2.4,word,col)
  for(const u of [-2.7,.15,2.7])lantern(L.X(-.42),2.27,L.Z(u),2.55,.26,u===.15?0xd98a62:0xe9b978)
  for(const u of [-1.4,1.4]){L.C(u,2.6,2.9,.02,.4,0x1b2022);L.C(u,2.6,2.68,.42,.09,0x3c4a4f,steelM);L.C(u,2.6,2.63,.3,.03,0xf0d8a0,lampM)}
- counter(L,1.5,.75,2.4,[0x72553c,0x5f7478,0x8a7a62][i%3]);register(L,2.2,.75,1.05)
+ if(type!=='konbini')counter(L,1.5,.75,2.4,[0x72553c,0x5f7478,0x8a7a62][i%3]);register(L,2.2,.75,1.05)
  if(type==='konbini'){
   shelf(L,-1.45,3.55,2.6,1.9,1,81);shelf(L,1.4,3.55,2.6,1.9,0,83)
   shelf(L,-.4,2.2,1.5,1.2,0,85,true,-1);shelf(L,1.2,2.2,1.5,1.2,3,87,true,-1)
