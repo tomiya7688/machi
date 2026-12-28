@@ -180,10 +180,10 @@ function floatsOn(X,Z){ return !islandGroundAt(X,Z)||waterY>=ISLAND_GROUND_Y }
 function boatOnlyZone(X,Z){ return X>3.8&&X<9.2&&Z>-77&&Z<1||X>-170&&X<-98.5&&Z>-42&&Z<20 }
 function islandWalkable(X,Z){ return waterY<ISLAND_GROUND_Y&&floor(X,Z)===undefined&&!boatOnlyZone(X,Z)&&islandGroundAt(X,Z) }
 function walkFloor(X,Z){ const g=floor(X,Z); return g!==undefined?g:islandWalkable(X,Z)?ISLAND_GROUND_Y:undefined }
-// Step out of a grounded boat onto the exposed ground beside it (1.5-4 m, clear of walls). Returns false if no such spot exists.
+// Step out of a grounded boat onto the exposed ground beside it (nearest spot 1.5-8 m away, clear of walls). The apron and causeway strip are boat-only ground, so a boat there may need the wider search. Returns false if no such spot exists.
 function stepOutGrounded(){
  if(!boat.grounded||waterY>=ISLAND_GROUND_Y)return false
- for(let r=1.5;r<=4;r+=.5)for(let k=0;k<24;k++){
+ for(let r=1.5;r<=8;r+=.5)for(let k=0;k<24;k++){
   const a=k*Math.PI/12,X=boat.x+Math.cos(a)*r,Z=boat.z+Math.sin(a)*r
   if(islandWalkable(X,Z)&&!wallBlocked(X,ISLAND_GROUND_Y,Z)){boat.on=false;x=X;z=Z;y=ISLAND_GROUND_Y;airborne=false;vx=vz=0;return true}
  }
@@ -289,8 +289,10 @@ function sailStep(dt){
  if(d<=sp){ boat.x=t[0];boat.z=t[1];boat.auto.shift();if(!boat.auto.length)boat.auto=null }
  else { boat.x+=dx/d*sp; boat.z+=dz/d*sp; boat.heading=Math.atan2(-dz,dx) }
 }
+// Deck height under the player: afloat from the water surface, aground on the boat's grounded height (boatUpdate, mesh at ISLAND_GROUND_Y+.05).
+function boatDeck(){ return boat.grounded?ISLAND_GROUND_Y+.35:waterY+.4 }
 function boatStep(f,r,dt){
- if(boat.auto){ sailStep(dt); x=boat.x;z=boat.z;y=waterY+.4;airborne=false;vx=vz=0; return }
+ if(boat.auto){ sailStep(dt); x=boat.x;z=boat.z;y=boatDeck();airborne=false;vx=vz=0; return }
  const m=Math.hypot(f,r)
  if(m>0){
   const dx=(r*cos(yaw)-f*sin(yaw))/m, dz=(-f*cos(yaw)-r*sin(yaw))/m, sp=2.6*Math.min(1,m)*dt
@@ -301,18 +303,24 @@ function boatStep(f,r,dt){
   else if(can(X,boat.z))boat.x=X
   else if(can(boat.x,Z))boat.z=Z
  }
- x=boat.x;z=boat.z;y=waterY+.4;airborne=false;vx=vz=0
+ x=boat.x;z=boat.z;y=boatDeck();airborne=false;vx=vz=0
 }
-// If the tide drops while the boat is over the island ground, move it a short step to the nearest water cell (searched in rings
-// of 0.5 m out to 6 m). If there is none that close, the boat rests on the ground where it is (grounded) until the tide rises.
-// It never jumps to another place.
+// Aground: when the tide drops under a boat, it is either over exposed island ground or in a blocked zone on water.
+// A boat over exposed ground stays where it lies (grounded); it is never moved across land. It floats again from where it lies when the tide rises.
+// A boat afloat inside a blocked zone moves to the nearest water cell that it can reach through water only (seaPath).
+function seaPath(X0,Z0,X1,Z1){
+ const n=Math.ceil(Math.hypot(X1-X0,Z1-Z0)/.25)
+ for(let i=1;i<=n;i++){const t=i/n;if(!boatClear(X0+(X1-X0)*t,Z0+(Z1-Z0)*t))return false}
+ return true
+}
 function boatNudge(){
  boat.grounded=false
  if(floatsOn(boat.x,boat.z)&&!boatBlocked(boat.x,boat.z)&&floor(boat.x,boat.z)===undefined)return
+ if(!floatsOn(boat.x,boat.z)){boat.grounded=true;return} // over exposed ground: stays put
  let best=null
  for(let r=.5;r<=6&&!best;r+=.5)for(let k=0;k<24&&!best;k++){
   const a=k*Math.PI/12,X=boat.x+Math.cos(a)*r,Z=boat.z+Math.sin(a)*r
-  if(onWater(X,Z))best=[X,Z]
+  if(onWater(X,Z)&&seaPath(boat.x,boat.z,X,Z))best=[X,Z]
  }
  if(best){boat.x=best[0];boat.z=best[1];if(boat.on){x=boat.x;z=boat.z}}
  else boat.grounded=true
