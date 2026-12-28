@@ -21,28 +21,12 @@ function show(k,title,body,action='閉じる',fn=()=>modal.close()){
  modal.scrollTop=0
 }
 function finish(){
- ended=true;update();if(!ctx)toggle()
+ ended=true;update();if(!AUDIO.started())toggle()
  ;[523,392,440,330,349,392,262].forEach((f,i)=>tone(f,i*.46))
  show('終章　／　潮の終着駅','島の音を三つ','<p>電池を入れ、再生を押す。<br>一つ目は、電車の扉が閉まる音。<br>二つ目は、飛行機の低いうなり。<br>三つ目は、長い沈黙のあとで……</p>','耳を澄ます',()=>show('終　／　中部国際空港駅','「これ、海の音だよ」','<p>百年前の波と、足もとの波が重なった。<br>私は録音機を鞄にしまった。あの子が渡った対岸まで、明日は私も船を出そう。</p>','探索に戻る'))
 }
-let ctx
-function tone(f,delay=0){
- if(ctx?.state!=='running')return
- let o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+delay
- o.frequency.value=f;g.gain.setValueAtTime(.07,t);g.gain.exponentialRampToValueAtTime(.0001,t+2)
- o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+2)
-}
-function toggle(){
- if(!ctx){
- ctx=new AudioContext()
- let buf=ctx.createBuffer(1,ctx.sampleRate*6,ctx.sampleRate),data=buf.getChannelData(0)
- for(let i=0;i<data.length;i++)data[i]=(Math.random()-.5)*(.24+.12*Math.sin(i/data.length*6.283))
- let sea=ctx.createBufferSource(),filter=ctx.createBiquadFilter()
- filter.frequency.value=530;sea.buffer=buf;sea.loop=true;sea.connect(filter).connect(ctx.destination);sea.start()
- }else if(ctx.state==='running')ctx.suspend();else ctx.resume()
- ctx.onstatechange=()=>$('#audio').textContent=ctx.state==='running'?'音 ON':'音 OFF'
- ctx.onstatechange()
-}
+// Sound lives in audio.js (AUDIO): the 音 button, finds and the ending melody.
+const tone=(f,delay=0)=>AUDIO.tone(f,delay),toggle=()=>AUDIO.toggle()
 $('#audio').onclick=toggle
 // Indices 7 and 8 are tide-gated: reachable on foot only while the apron causeway is open (game.js crossingOpen).
 const points=[[-3.55,1.13,.31],[1,1.1,-10],[-4.84,1.04,-8],[-6.45,.95,-12],[2,1.6,12],[-49,7,18],[-115,11.5,22],[-104.5,-.5,-1],[-123,.4,4]]
