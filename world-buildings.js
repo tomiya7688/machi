@@ -209,6 +209,8 @@ function ovgBuild(b,bi,p,tops,ears){
 }
 // Existing geometry as it was before this module ran. Buildings added here are not tested against each other (their outlines are disjoint).
 const BLD_BASE_SOLIDS=solids.slice(),BLD_BASE_WALLS=walls.slice()
+// Bounding box [x0,x1,z0,z1] of each clip zone. A point outside it is outside the zone, so bldInPoly is only run inside it.
+const BLD_ZONE_BOX=BLD_CLIP_ZONES.map(Q=>{let x0=Infinity,x1=-Infinity,z0=Infinity,z1=-Infinity;for(const [x,z] of Q){if(x<x0)x0=x;if(x>x1)x1=x;if(z<z0)z0=z;if(z>z1)z1=z}return [x0,x1,z0,z1]})
 // The check against the existing geometry: returns a reason when the building's bounding box overlaps something already built.
 function bldClashes(x0,x1,z0,z1,y0,y1){
  const hit=o=>o.x0<x1&&o.x1>x0&&o.z0<z1&&o.z1>z0&&o.y0<y1&&o.y1>y0
@@ -289,9 +291,12 @@ function bldBuild(b,bi){
  const xs=p.map(v=>v[0]), zs=p.map(v=>v[1])
  const x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs)
  // Clipped buildings are not skipped: whatever touches a boat channel, the basin or a solid is left out (see pieceState).
- const blockedAt=(x,z)=>BLD_CLIP_ZONES.some(Q=>bldInPoly(Q,x,z))
-  ||BLD_BASE_SOLIDS.some(o=>x>o.x0-.3&&x<o.x1+.3&&z>o.z0-.3&&z<o.z1+.3&&o.y0<b.h&&o.y1>BLD_FOUND_Y)
-  ||BLD_BASE_WALLS.some(([a,c,d,e,lo,hi])=>x>a&&x<c&&z>d&&z<e&&lo<b.h&&hi>BLD_FOUND_Y)
+ // Solids and walls that can reach this building's height are picked once here (b.h does not change while it is built).
+ const solidsH=BLD_BASE_SOLIDS.filter(o=>o.y0<b.h&&o.y1>BLD_FOUND_Y)
+ const wallsH=BLD_BASE_WALLS.filter(([a,c,d,e,lo,hi])=>lo<b.h&&hi>BLD_FOUND_Y)
+ const blockedAt=(x,z)=>BLD_CLIP_ZONES.some((Q,k)=>{const zb=BLD_ZONE_BOX[k];return x>=zb[0]&&x<=zb[1]&&z>=zb[2]&&z<=zb[3]&&bldInPoly(Q,x,z)})
+  ||solidsH.some(o=>x>o.x0-.3&&x<o.x1+.3&&z>o.z0-.3&&z<o.z1+.3)
+  ||wallsH.some(([a,c,d,e])=>x>a&&x<c&&z>d&&z<e)
  // Box version (x0..x1, z0..z1 already thickened): a 4x4 grid of points, the zone corners, and the solids and walls it overlaps.
  const boxBlocked=(x0,x1,z0,z1)=>{
   for(let u=0;u<=3;u++)for(let v=0;v<=3;v++)if(blockedAt(x0+(x1-x0)*u/3,z0+(z1-z0)*v/3))return true
