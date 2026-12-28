@@ -6,8 +6,8 @@ for(let x=-7;x<=14;x+=1.65){
  box(x,.59,10.895,.49,.24,.16,blue)
  box(x,1.036,11.4,.27,.038,.39,0x6acfd7)
 }
-box(0,.012,19,.36,.024,14,yellow)
-box(-8,.012,26,16,.024,.36,yellow)
+tactile(0,12,26)
+for(let x=-16;x<-.3;x+=.6)box(x+.3,.016,26,.588,.028,.34,x%1.8<-1?0x716a55:0x857650,false,paveMat) // the branch toward the stairs
 ;(window.__guideRects=window.__guideRects||[]).push([-.18,.18,12,26],[-16,0,25.82,26.18]) // plaza walking lines: plants keep clear
 for(let z of [19,37])tree(12,0,z,12)
 for(let z of [18,38])bench(5,0,z)
