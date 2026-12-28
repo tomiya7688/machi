@@ -72,19 +72,64 @@ function foliage(x,y,z,s,h=s,hang=false,n=3,quiet=false){
  if(hang)plantReq.push({k:'hang',x,y:y+h/2,z,w:s,len:h})
  else plantReq.push({k:'mass',x,y,z,w:s,h:h/2})
 }
+// Bark: furrows, pale lichen and moss (estimate). Own PRNG, so the shared rand() sequence is not touched.
+const barkMat=(()=>{
+ let s=4021
+ const R=()=>(s=(Math.imul(1664525,s)+1013904223)>>>0)/4294967296
+ const map=texture(256,512,(c,w,h)=>{
+  c.fillStyle='#b4ab98';c.fillRect(0,0,w,h)
+  for(let i=0;i<150;i++){ // furrows, wrapped across the seam
+   const x=R()*w,y=R()*h,L=40+R()*190,lw=1.5+R()*5
+   c.strokeStyle=i%4?'#4a423868':'#e2d8c048';c.lineWidth=i%4?lw:lw*.5
+   for(const dx of [-w,0,w])for(const dy of [-h,0]){c.beginPath();c.moveTo(x+dx,y+dy);c.bezierCurveTo(x+dx+9,y+dy+L*.3,x+dx-9,y+dy+L*.7,x+dx+3,y+dy+L);c.stroke()}
+  }
+  for(let i=0;i<260;i++){c.fillStyle=['#56653a80','#6d7a4870','#3f4c2c80','#a9ae9250'][i%4];c.beginPath();c.ellipse(R()*w,R()*h,2+R()*11,2+R()*16,0,0,6.283);c.fill()}
+ })
+ map.wrapS=map.wrapT=T.RepeatWrapping
+ const m=new T.MeshStandardMaterial({map,roughness:.95});m.userData.finish=true;return m
+})()
+// A tapered length of wood: diameter d at the start, .82 d at the end.
+const taperShape=shapes.push(new T.CylinderGeometry(.41,.5,1,7,1,true))-1
+function wood(a,b,d,c){
+ const v=b.clone().sub(a),l=v.length()
+ piece(taperShape,(a.x+b.x)/2,(a.y+b.y)/2,(a.z+b.z)/2,d,l+d*.25,d,c,barkMat,new T.Quaternion().setFromUnitVectors(up,v.normalize()))
+}
+// Trunk that leans and bends, limbs leaving it at different heights and curving up, forked tips, buttress roots. No rand() calls.
 function tree(x,y,z,h){
  box(x,y+.65,z,h*.073,1.3,h*.073,0x574633,true)
- let a=x+.45,b=z+.22
- beam(x,y,z,a,y+h*.68,b,h*.088,0x514334)
+ const a=x+.45,b=z+.22,H=h*.68,phase=sin(x*12.9+z*7.7)*3
+ const at=u=>new V(x+(a-x)*u+sin(u*5.2+phase)*h*.022*sin(pi*u),y+H*u,z+(b-z)*u+sin(u*4.1+phase*2)*h*.022*sin(pi*u))
+ const wide=u=>h*.105*(1-.56*u)+h*.05*Math.max(0,.14-u)*5 // flared foot
+ for(let i=0;i<6;i++)wood(at(i/6),at((i+1)/6),wide(i/6),0x7c705e)
+ const top=at(1),lead=new V(a+cos(phase)*h*.09,y+h*.88,b+sin(phase)*h*.09),mid=top.clone().lerp(lead,.5);mid.x-=h*.035
+ wood(top,mid,h*.048,0x776a58);wood(mid,lead,h*.028,0x776a58)
  plantReq.push({k:'base',x,y,z,r:h*.09})
+ plantReq.push({k:'crown',x:lead.x,y:lead.y,z:lead.z,r:h*.17,limb:[[x,y,z],top.toArray(),lead.toArray()]})
  for(let i=0;i<11;i++){
- let X=a+sin(i*4)*h*.33,Z=b+cos(i*4)*h*.32,Y=y+h*(.56+rand()*.46)
- // The branch starts on the trunk line, at .51 of the height.
- const u=.51/.68,p=[x+(a-x)*u,y+h*.51,z+(b-z)*u]
- beam(...p,X,Y,Z,h*.028,0x594736)
- foliage(X,Y,Z,h*.62,h*.43,false,4,true)
- plantReq.push({k:'crown',x:X,y:Y,z:Z,r:h*.21,limb:[[x,y,z],p,[X,Y,Z]]})
- beam(x,y+.58,z,x+sin(i)*1.2,y,z+cos(i)*1.2,.14,0x524132)
+  const X=a+sin(i*4)*h*.33,Z=b+cos(i*4)*h*.32,Y=y+h*(.56+rand()*.46)
+  const u=Math.max(.5,Math.min(1,(Y-y)/H-.3+.16*sin(i*2.6))),p=at(u),end=new V(X,Y,Z)
+  let prev=p,first
+  for(let k=1;k<=4;k++){
+   const t=k/4,q=p.clone().lerp(end,t);q.y+=sin(pi*t)*h*.055;q.x+=sin(i*3+k*2.1)*h*.012*(1-t);q.z+=cos(i*5+k*1.7)*h*.012*(1-t)
+   wood(prev,q,h*.04*(1-.19*k),0x726453);prev=q;if(k===2)first=q
+  }
+  // A fork leaves the middle of the limb, to the side and up.
+  const s=i%2?1:-1,f=first.clone().add(new V((end.z-p.z)*.34*s,h*(.07+.035*(i%3)),-(end.x-p.x)*.34*s))
+  wood(first,f,h*.017,0x726453)
+  if(i%2===0)plantReq.push({k:'crown',x:f.x,y:f.y,z:f.z,r:h*.12,limb:[[x,y,z],first.toArray(),f.toArray()]})
+  foliage(X,Y,Z,h*.62,h*.43,false,4,true)
+  plantReq.push({k:'crown',x:X,y:Y,z:Z,r:h*.21,limb:[[x,y,z],p.toArray(),[X,Y,Z]]})
+ }
+ // Leafy growth clinging to the trunk itself.
+ for(let i=0;i<5;i++){
+  const p=at(.2+i*.17),o=i*2.4+phase,q=[p.x+cos(o)*wide(.2+i*.17)*.7,p.y,p.z+sin(o)*wide(.2+i*.17)*.7]
+  plantReq.push({k:'crown',x:q[0],y:q[1],z:q[2],r:.5,limb:[[x,y,z],p.toArray(),q]})
+ }
+ // Buttress roots arch out of the foot and run along the floor.
+ for(let i=0;i<7;i++){
+  const o=i*.9+phase+sin(i*7)*.25,L=h*(.09+.045*(1+sin(i*3+phase))),bend=sin(i*5)*.5
+  const root=t=>new V(x+cos(o+bend*t)*L*t,y+.025+h*.055*(1-t)**2.4,z+sin(o+bend*t)*L*t)
+  for(let k=0;k<3;k++)wood(root(k/3),root((k+1)/3),h*.04*(1-.27*k),0x6c5f4d)
  }
 }
 // Hanging vines are recorded as runs along real edges [ax,az,bx,bz,yTop,maxDrop,gap]; world-floor.js builds the curtains once every floor exists.
