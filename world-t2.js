@@ -374,13 +374,19 @@ for(let i=0;i<6;i++){
  const [X,Z]=t2W(s*(i<3?10.05:10.45),v),m=new T.Mesh(new T.PlaneGeometry(1.5,.75),new T.MeshBasicMaterial({map,side:T.DoubleSide}))
  m.position.set(X,i<3?8.25:7.3,Z);m.rotation.y=T2_YAW-s*Math.PI/2;scene.add(m)
 }
+// Ceiling lamps (u,v,lit). Their roof cells are never torn: a cell (u0,v0) covers [u0,u0+2]x[v0,v0+2].
+const T2_CEILING_LAMPS=[[-7,48,0],[7,54,1],[-7,61,1],[7,65,0],[-4,69,1],[5,73,1],[-7,74,0]]
+const T2_LAMP_CELLS=new Set(T2_CEILING_LAMPS.map(([u,v])=>[2*Math.floor((u+34)/2)-34,2*Math.floor(v/2)].join()))
+const lampCell=(u,v)=>T2_LAMP_CELLS.has([2*Math.floor((u+34)/2)-34,2*Math.floor(v/2)].join())
 // ---- Roof over the pier south of v 78 (world-buildings.js leaves it out): 2 m cells, with skylights and torn cells.
 {
  const out=bldClean(BLD_DATA.find(b=>b.id==='way/729350763').p)
  const hole=(u,v)=>u>-5&&u<6&&v>50&&v<63||u>-2&&u<8&&v>20&&v<30
  for(let v=0;v<78;v+=2)for(let u=-34;u<36;u+=2){
   const [X,Z]=t2W(u+1,v+1)
-  if(!bldInPoly(out,X,Z)||hole(u+1,v+1)||Math.abs(u+1)<11&&t2Rnd()<.07)continue
+  if(!bldInPoly(out,X,Z)||hole(u+1,v+1))continue
+  // The 7% gap draw keeps its order; cells under a hanging lamp are never torn (they are the lamp's support).
+  if(Math.abs(u+1)<11&&t2Rnd()<.07&&!lampCell(u,v))continue
   t2Box(u,u+2,v,v+2,10.75,11,0x39413f)
  }
  for(const [u0,u1,v0,v1] of [[-5,6,50,63],[-2,8,20,30]]){
@@ -460,7 +466,7 @@ for(const [u,v,r] of [[.5,56.5,3.6],[3,25,3]]){
  for(let v=47;v<71;v+=3){if(v>50.5&&v<62.5){for(const [a,b] of [[-10.6,-3.1],[4.1,10.6]])t2Lux('wood',a,b,v-.12,v+.12,4.5,4.7,0x3c2618)}else t2Lux('wood',-10.6,10.6,v-.12,v+.12,4.5,4.7,0x3c2618)}
  for(const [u,v,lit] of [[-4.6,47,1],[4.6,47,0],[-6.5,53,0],[6.5,56,1],[-6.5,62,1],[6.5,62,0],[-4,68,1],[4,68,1],[-8,68,0]])t2Lamp(u,v,3.7,lit)
  // lamps under the roof for the departure floor, and washes on the walls
- for(const [u,v,lit] of [[-7,48,0],[7,54,1],[-7,61,1],[7,65,0],[-4,69,1],[5,73,1],[-7,74,0]]){
+ for(const [u,v,lit] of T2_CEILING_LAMPS){
   t2Put('iron',1,u,9.6,v,.03,2.3,.03,0x2a2822);t2Put('brass',1,u,8.4,v,.6,.14,.6,BR)
   if(lit){const [X,Z]=t2W(u,v);piece(1,X,8.31,Z,.34,.05,.34,0xffd9a0,MATS.lamp);MATS.sheets.pool.flat(X,5.016,Z,4.4,4.4)}
  }
