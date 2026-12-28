@@ -22,7 +22,7 @@ function gridOf(list,box){
  return {g,sync(){for(;done<list.length;done++)add(list[done])}}
 }
 const nearby=(idx,x,z)=>{idx.sync();return idx.g.get(cellKey(Math.floor(x/GRID),Math.floor(z/GRID)))||[]}
-const floorGrid=gridOf(floors,f=>[f[0],f[1],f[2],f[3]]),solidGrid=gridOf(solids,o=>[o.x0,o.x1,o.z0,o.z1])
+const floorGrid=gridOf(floors,f=>[f[0],f[1],f[2],f[3]]),solidGrid=gridOf(solids.filter(o=>!o.bath),o=>[o.x0,o.x1,o.z0,o.z1]) // the bath is left out of the decisions (world-bath.js)
 const onFloor=(x,z,y,m=0)=>!(Math.abs(y-5)<.01&&inArrivalHole(x,z,m))&&nearby(floorGrid,x,z).some(f=>Math.abs(f[4]-y)<.01&&x>f[0]+m&&x<f[1]-m&&z>f[2]+m&&z<f[3]-m)
 const pvList=[] // opaque boxes drawn by world-flush.js (filled below), for the curtain anchors
 const onBed=(x,z,y)=>y>-.1&&y<3&&z<1&&onTrack(x)
@@ -170,7 +170,9 @@ function foot(x,y,z){
  mat(x,y,z,between(.1,.34))
  if(R()<.2)for(let j=0;j<3;j++)tuft(x+between(-.07,.07),y,z+between(-.07,.07),between(.09,.24))
 }
+// Solids tagged bath (world-bath.js) are skipped: this loop spends own-PRNG draws per solid, so they would shift the moss and vines after them.
 for(const o of solids){
+ if(o.bath)continue
  const w=o.x1-o.x0,d=o.z1-o.z0
  for(const y of [0,5,10]){
   if(o.y0>y+.05||o.y1<y+.4||o.y1-o.y0<.4)continue
@@ -223,7 +225,7 @@ function lowest(x,z,y){
  for(const o of nearby(solidGrid,x,z))if(o.y1<y-.5&&x>o.x0-.1&&x<o.x1+.1&&z>o.z0-.1&&z<o.z1+.1)low=Math.max(low,o.y1+.05)
  return low
 }
-for(const k of pvBoxes)pvList.push({x0:k[0],x1:k[1],y0:k[2],y1:k[3],z0:k[4],z1:k[5]})
+for(const k of pvBoxes)if(!bathBox(k))pvList.push({x0:k[0],x1:k[1],y0:k[2],y1:k[3],z0:k[4],z1:k[5]})
 vineRuns.forEach(([ax,az,bx,bz,y,drop,gap],run)=>{
  const len=Math.hypot(bx-ax,bz-az);if(len<.5)return
  const ux=(bx-ax)/len,uz=(bz-az)/len,n=Math.ceil(len/.3)

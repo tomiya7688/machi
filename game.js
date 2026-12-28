@@ -139,6 +139,8 @@ function floor(X,Z){
  if(X<=-99&&X>-109.5&&Z>-2.5&&Z<.5)return crossingOpen?causewayTop(-X):undefined
  if(X<=-109.5&&X>-170&&Z>-42&&Z<20)return crossingOpen?CAUSEWAY_APRON:undefined
  if(X<-71&&X>=-89&&Z>6.4&&Z<49.6||X<-89&&X>-238.6&&Math.abs(Z-28)<6.65)return 10
+ // Observation bath 風の湯 (world-bath.js): floor at 10 inside its footprint; its walls are solids.
+ if(X<-89&&X>=-120&&Z>=34.5&&Z<49.5)return 10
  // Terminal 1 gates (world-t1-gates.js): connector and piers D, I at y 5; bus stairs and apron at y 0. Stair treads rise 0.2 m per 0.8 m run.
  if(X>=-70&&X<=-34&&Z>=64.6&&Z<66)return 5
  if(X>=-70&&X<=-54&&Z>=66&&Z<116||X>=-50&&X<=-34&&Z>=66&&Z<121)return 5
@@ -385,6 +387,7 @@ function locationName(){
  // Apron, causeway and airfield outside the hall footprint: never a terminal label.
  if(x<-71&&y<7)return '空港エプロン'
  // Sky deck: x below -89 along z 21.35..34.65, at height 10 (floor(): the X < -89 band).
+if(x<-89&&x>=-120&&z>=35&&z<49.5&&y>7)return '風の湯'
 if(x<-89&&Math.abs(z-28)<6.65&&y>7)return 'スカイデッキ'
  // Brick street and lantern alley: x -89..-71 at height 10, away from the z 28 cross street.
 if(x<-71&&x>=-89&&y>9&&Math.abs(z-28)>5)return z<28?'レンガ通り':'ちょうちん横丁'
