@@ -6,9 +6,9 @@ cd "$(dirname "$0")/.."
 fail=0
 
 echo "== syntax: every tracked .js file"
-while IFS= read -r f; do
-  if ! node --check "$f"; then echo "NG syntax: $f"; fail=1; fi
-done < <(git ls-files '*.js')
+if ! git ls-files -z '*.js' | xargs -0 -n 1 -P 8 sh -c 'node --check "$1" || { echo "NG syntax: $1" >&2; exit 1; }' _; then
+  fail=1
+fi
 
 echo "== forbidden paths must not be tracked"
 if git ls-files | grep -E '^(reference|scratchpad)/|^\.playwright-mcp/'; then
