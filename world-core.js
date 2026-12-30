@@ -1,9 +1,21 @@
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(69,1,.045,480),V=T.Vector3
 const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'})
 document.body.append(renderer.domElement)
+let quality='med'
 function resize(){
- renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.setSize(innerWidth,innerHeight)
+ const cap=quality==='low'?1:quality==='high'?2:1.6
+ renderer.setPixelRatio(Math.min(devicePixelRatio,cap));renderer.setSize(innerWidth,innerHeight)
  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
+}
+function setQuality(q){
+ if(q!=='low'&&q!=='med'&&q!=='high')return
+ quality=q;resize()
+ const sz=q==='low'?(software?1024:1536):q==='high'?(software?2048:4096):(software?1536:4096)
+ if(sun.shadow.mapSize.x!==sz){
+  sun.shadow.mapSize.set(sz,sz)
+  if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}
+  renderer.shadowMap.needsUpdate=true
+ }
 }
 resize();window.onresize=resize
 let seed=393

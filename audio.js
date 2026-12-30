@@ -8,7 +8,7 @@ const AUDIO=(()=>{
  const rnd=(a,b)=>a+(b-a)*Math.random()
  let ctx=null,master,amb,verb,verbOut,silent,rainIn,rainLP,hissBuf
  let bus={},wind={},meters={},clicks=[],queue=[],live=[]
- let force=null,covered=false,roofT=-1,nextDrip=0,nextCreak=0,lastPhase=null,rainAcc=0,tickT=0,wasOn=false
+ let force=null,covered=false,roofT=-1,nextDrip=0,nextCreak=0,lastPhase=null,rainAcc=0,tickT=0,wasOn=false,vol=.5
  const label=()=>{const b=document.getElementById('audio');if(b&&ctx)b.textContent=ctx.state==='running'?'音 ON':'音 OFF'}
  const set=(p,v)=>p.setTargetAtTime(v,ctx.currentTime,.35)
 
@@ -111,7 +111,7 @@ const AUDIO=(()=>{
   else lastPhase=null
  }
  function build(){
-  master=ctx.createGain();master.gain.value=.5
+  master=ctx.createGain();master.gain.value=vol
   const comp=ctx.createDynamicsCompressor();comp.threshold.value=-24;comp.ratio.value=3;comp.attack.value=.01;comp.release.value=.25
   master.connect(comp).connect(ctx.destination)
   silent=ctx.createGain();silent.gain.value=0;silent.connect(ctx.destination)
@@ -186,6 +186,8 @@ const AUDIO=(()=>{
  requestAnimationFrame(tick)
  return {
   toggle,tone,started:()=>!!ctx,
+  setVolume:v=>{vol=Math.max(0,Math.min(1,Number(v)));if(master&&ctx)master.gain.setTargetAtTime(vol,ctx.currentTime,.04)},
+  getVolume:()=>vol,
   // Test hooks: force room, rain, tide, surface or walking (null clears); one-shot step; RMS and peak of a layer.
   force:f=>{force=f},step:k=>ctx&&step(k),bell:f=>ctx&&bell(f),
   meter(name){
