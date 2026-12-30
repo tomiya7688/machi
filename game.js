@@ -21,7 +21,7 @@ function show(k,title,body,action='閉じる',fn=()=>modal.close()){
  modal.scrollTop=0
 }
 function finish(){
- ended=true;update();if(!AUDIO.started())toggle()
+ ended=true;update();saveProgress();if(!AUDIO.started())toggle()
  ;[523,392,440,330,349,392,262].forEach((f,i)=>tone(f,i*.46))
  show('終章　／　潮の終着駅','島の音を三つ','<p>電池を入れ、再生を押す。<br>一つ目は、電車の扉が閉まる音。<br>二つ目は、飛行機の低いうなり。<br>三つ目は、長い沈黙のあとで……</p>','耳を澄ます',()=>show('終　／　中部国際空港駅','「これ、海の音だよ」','<p>百年前の波と、足もとの波が重なった。<br>私は録音機を鞄にしまった。あの子が渡った対岸まで、明日は私も船を出そう。</p>','探索に戻る'))
 }
@@ -32,7 +32,51 @@ $('#audio').onclick=toggle
 const points=[[-3.55,1.13,.31],[1,1.1,-10],[-4.84,1.04,-8],[-6.45,.95,-12],[2,1.6,12],[-49,7,18],[-115,11.5,22],[-104.5,-.5,-1],[-123,.4,4]]
 const names=['１番線・先頭車','ホームのベンチ','車内の旅行鞄','車内の座席','改札口','３階・出発ロビー','スカイデッキ','干潮の堤道（エプロン）','干潮の駐機場']
 const TOTAL=points.length // every discovery; the recorder on the deck (index 6) plays once all are found
+const SAVE_KEY='machi-save-v1',SETTINGS_KEY='machi-settings-v1'
 let found=new Set(),ended=false,near=-1
+let settings={vol:.5,quality:'med',sens:1}
+function readStore(k){try{const v=localStorage.getItem(k);return v?JSON.parse(v):null}catch(e){return null}}
+function writeStore(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function loadSettings(){
+ const s=readStore(SETTINGS_KEY)
+ if(s&&typeof s==='object'){
+  if(Number.isFinite(s.vol))settings.vol=Math.max(0,Math.min(1,s.vol))
+  if(s.quality==='low'||s.quality==='med'||s.quality==='high')settings.quality=s.quality
+  if(Number.isFinite(s.sens))settings.sens=Math.max(.4,Math.min(2.5,s.sens))
+ }
+ AUDIO.setVolume(settings.vol)
+ setQuality(settings.quality)
+}
+function saveSettings(){writeStore(SETTINGS_KEY,settings)}
+function saveProgress(){
+ const data={found:[...found],ended}
+ if(typeof x==='number'&&!boat.on&&!ladder&&!airborne&&Number.isFinite(x)&&Number.isFinite(z)&&floor(x,z)!==undefined){
+  data.x=+x.toFixed(2);data.z=+z.toFixed(2);data.y=+y.toFixed(2);data.yaw=+yaw.toFixed(3);data.pitch=+pitch.toFixed(3)
+ }
+ writeStore(SAVE_KEY,data)
+}
+function loadProgress(){
+ const d=readStore(SAVE_KEY)
+ if(!d||typeof d!=='object')return
+ if(Array.isArray(d.found))d.found.forEach(i=>{if(Number.isInteger(i)&&i>=0&&i<TOTAL)found.add(i)})
+ ended=!!d.ended
+ if(Number.isFinite(d.x)&&Number.isFinite(d.z)){
+  const prevY=y
+  if(Number.isFinite(d.y))y=d.y
+  const fy=floor(d.x,d.z)
+  if(fy!==undefined){
+   x=d.x;z=d.z;y=Number.isFinite(d.y)?d.y:fy;eyeY=y
+   if(Number.isFinite(d.yaw))yaw=d.yaw
+   if(Number.isFinite(d.pitch))pitch=Math.max(-1.44,Math.min(1.44,d.pitch))
+  }else y=prevY
+ }
+}
+function resetProgress(){
+ found.clear();ended=false
+ try{localStorage.removeItem(SAVE_KEY)}catch(e){}
+ x=-3.23;z=camera.aspect<.8?5.5:3.35;y=0;eyeY=0;yaw=camera.aspect<.8?.31:.204;pitch=-.044;vx=vz=vy=0;airborne=false
+ update()
+}
 const crystals=points.map(([x,y,z])=>{
  let a=new T.Mesh(new T.OctahedronGeometry(.066),new T.MeshBasicMaterial({color:0xffe28d}))
  a.position.set(x,y,z);a.scale.y=1.55;scene.add(a)
@@ -52,7 +96,7 @@ function read(){
  if(near<0){if(t2NearBoard(x,z))show('第２ターミナル・４番ゲート','破れた出発案内板','<p>一行だけ、文字が残っている。「最終便」。\n下には、半分溶けた搭乗券。行き先の欄は、もう読めない。</p>');return}
  if(ended)return
  if(found.size===TOTAL)return finish()
- let i=near;found.add(i);update();tone(440+i*55)
+ let i=near;found.add(i);update();saveProgress();tone(440+i*55)
  show(names[i],notes[i][2],'<p>'+notes[i][3]+'</p>',found.size===TOTAL&&i===6?'録音機を再生':'探索に戻る',found.size===TOTAL&&i===6?finish:undefined)
 }
 function journal(){
@@ -69,7 +113,35 @@ function journal(){
  modal.prepend(close)
  floorMap()
 }
-$('#book').onclick=journal;$('#action').onclick=()=>boatKey()||read();$('#sail').onclick=startSail
+function settingsDialog(){
+ if(modal.open)return modal.close()
+ const qLabels={low:'低',med:'標準',high:'高'}
+ show('設定','環境設定',
+  '<div class="settingRow"><label for="optVol">音量</label><input id="optVol" type="range" min="0" max="100" step="5" value="'+Math.round(settings.vol*100)+'"><output id="optVolOut">'+Math.round(settings.vol*100)+'%</output></div>'+
+  '<div class="settingRow"><label for="optSens">視点感度</label><input id="optSens" type="range" min="40" max="250" step="10" value="'+Math.round(settings.sens*100)+'"><output id="optSensOut">'+settings.sens.toFixed(1)+'x</output></div>'+
+  '<div class="settingRow"><label>描画品質</label><div class="seg">'+['low','med','high'].map(q=>'<button type="button" data-q="'+q+'" class="'+(settings.quality===q?'active':'')+'">'+qLabels[q]+'</button>').join('')+'</div></div>'+
+  '<div class="settingRow"><label>保存データ</label><span class="val">'+found.size+' / '+TOTAL+(ended?'（終章済）':'')+'</span></div>'+
+  '<p class="hint">進行状況（発見した記憶と現在地）と設定は自動で保存されます。</p>'+
+  '<div class="settingBtns"><button type="button" id="optReset" class="dangerBtn">最初からやり直す</button></div>',
+  '探索に戻る'
+ )
+ const close=document.createElement('button')
+ close.className='closeJournal';close.setAttribute('aria-label','設定を閉じる');close.textContent='×';close.onclick=()=>modal.close()
+ modal.prepend(close)
+ const volEl=$('#optVol'),volOut=$('#optVolOut')
+ volEl.oninput=()=>{settings.vol=volEl.value/100;volOut.textContent=volEl.value+'%';AUDIO.setVolume(settings.vol);saveSettings()}
+ const sensEl=$('#optSens'),sensOut=$('#optSensOut')
+ sensEl.oninput=()=>{settings.sens=sensEl.value/100;sensOut.textContent=settings.sens.toFixed(1)+'x';saveSettings()}
+ modal.querySelectorAll('[data-q]').forEach(btn=>btn.onclick=()=>{
+  settings.quality=btn.dataset.q;setQuality(settings.quality);saveSettings()
+  modal.querySelectorAll('[data-q]').forEach(b=>b.classList.toggle('active',b===btn))
+ })
+ $('#optReset').onclick=()=>{
+  show('確認','最初からやり直しますか？','<p>保存されている記憶（'+found.size+' / '+TOTAL+'）と現在地を消去し、駅のホームに戻ります。</p><div class="settingBtns"><button type="button" id="confirmReset" class="dangerBtn">消去してやり直す</button></div>','キャンセル',settingsDialog)
+  $('#confirmReset').onclick=()=>{resetProgress();modal.close()}
+ }
+}
+$('#book').onclick=journal;$('#settings').onclick=settingsDialog;$('#action').onclick=()=>boatKey()||read();$('#sail').onclick=startSail
 // Touch jump button (shown only on coarse pointers, see index.html). Same one-shot flag as Space.
 $('#jump').onpointerdown=e=>{e.preventDefault();jumpQ=true}
 let x=-3.23,z=3.35,y=0,eyeY=y,yaw=.204,pitch=-.044,walk=0,joyX=0,joyY=0
@@ -103,7 +175,8 @@ canvas.onclick=e=>{
 }
 function look(dx,dy){
  if(modal.open)return
- yaw-=dx*.0026;pitch=Math.max(-1.44,Math.min(1.44,pitch-dy*.0026))
+ const s=.0026*settings.sens
+ yaw-=dx*s;pitch=Math.max(-1.44,Math.min(1.44,pitch-dy*s))
 }
 document.onmousemove=e=>{if(document.pointerLockElement)look(e.movementX,e.movementY)}
 canvas.onpointerdown=e=>canvas.setPointerCapture(e.pointerId)
@@ -536,7 +609,9 @@ function loop(now){
  $('#name').textContent=locationName();guide()
  renderer.render(scene,camera);requestAnimationFrame(loop)
 }
-update();requestAnimationFrame(loop)
+loadSettings();loadProgress();update();requestAnimationFrame(loop)
+window.addEventListener('pagehide',saveProgress)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)saveProgress()})
 
 function floorMap(){
  const map=texture(1200,750,c=>{
