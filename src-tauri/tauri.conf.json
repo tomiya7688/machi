@@ -1,0 +1,33 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "潮の終着駅",
+  "version": "0.1.0",
+  "identifier": "jp.machi.shio-terminal",
+  "build": {
+    "beforeDevCommand": "node scripts/build-web.mjs",
+    "beforeBuildCommand": "node scripts/build-web.mjs",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "title": "潮の終着駅 ｜ 中部国際空港",
+        "width": 1280,
+        "height": 720,
+        "minWidth": 640,
+        "minHeight": 480,
+        "resizable": true,
+        "fullscreen": false
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "resources": []
+  }
+}

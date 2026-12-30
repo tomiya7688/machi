@@ -113,6 +113,17 @@ function journal(){
  modal.prepend(close)
  floorMap()
 }
+async function toggleFullscreen(){
+ const tw=window.__TAURI__?.window?.getCurrentWindow?.()
+ if(tw){
+  try{await tw.setFullscreen(!(await tw.isFullscreen()))}catch(e){}
+  return
+ }
+ try{
+  if(document.fullscreenElement)await document.exitFullscreen()
+  else await document.documentElement.requestFullscreen?.()
+ }catch(e){}
+}
 function settingsDialog(){
  if(modal.open)return modal.close()
  const qLabels={low:'低',med:'標準',high:'高'}
@@ -120,6 +131,7 @@ function settingsDialog(){
   '<div class="settingRow"><label for="optVol">音量</label><input id="optVol" type="range" min="0" max="100" step="5" value="'+Math.round(settings.vol*100)+'"><output id="optVolOut">'+Math.round(settings.vol*100)+'%</output></div>'+
   '<div class="settingRow"><label for="optSens">視点感度</label><input id="optSens" type="range" min="40" max="250" step="10" value="'+Math.round(settings.sens*100)+'"><output id="optSensOut">'+settings.sens.toFixed(1)+'x</output></div>'+
   '<div class="settingRow"><label>描画品質</label><div class="seg">'+['low','med','high'].map(q=>'<button type="button" data-q="'+q+'" class="'+(settings.quality===q?'active':'')+'">'+qLabels[q]+'</button>').join('')+'</div></div>'+
+  '<div class="settingRow"><label>表示モード</label><button type="button" id="optFull">全画面切替（F11）</button></div>'+
   '<div class="settingRow"><label>保存データ</label><span class="val">'+found.size+' / '+TOTAL+(ended?'（終章済）':'')+'</span></div>'+
   '<p class="hint">進行状況（発見した記憶と現在地）と設定は自動で保存されます。</p>'+
   '<div class="settingBtns"><button type="button" id="optReset" class="dangerBtn">最初からやり直す</button></div>',
@@ -136,6 +148,7 @@ function settingsDialog(){
   settings.quality=btn.dataset.q;setQuality(settings.quality);saveSettings()
   modal.querySelectorAll('[data-q]').forEach(b=>b.classList.toggle('active',b===btn))
  })
+ $('#optFull').onclick=()=>{toggleFullscreen()}
  $('#optReset').onclick=()=>{
   show('確認','最初からやり直しますか？','<p>保存されている記憶（'+found.size+' / '+TOTAL+'）と現在地を消去し、駅のホームに戻ります。</p><div class="settingBtns"><button type="button" id="confirmReset" class="dangerBtn">消去してやり直す</button></div>','キャンセル',settingsDialog)
   $('#confirmReset').onclick=()=>{resetProgress();modal.close()}
@@ -152,6 +165,7 @@ function clear(){keys.clear();joyX=joyY=0;$('#stick').style.transform=''}
 window.onblur=clear
 window.onkeydown=e=>{
  if(e.repeat)return
+ if(e.code==='F11'){e.preventDefault();toggleFullscreen();return}
  if(e.code==='KeyM')return journal()
  if(modal.open)return
  if(e.code==='KeyH'){
