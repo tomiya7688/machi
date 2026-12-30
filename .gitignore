@@ -2,3 +2,8 @@
 reference/
 .playwright-mcp/
 scratchpad/
+# Build outputs and desktop packaging artifacts
+dist/
+node_modules/
+src-tauri/target/
+src-tauri/gen/
