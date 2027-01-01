@@ -15,8 +15,9 @@ const notes=[
 // Hints for the journal, one per discovery (the tide ones say when to come).
 const hints=['１番線の先頭、車両の前で','ホームのベンチの下を見る','車内、旅行鞄の近く','車内の窓ぎわの座席','改札口の付近','３階の出発ロビー','スカイデッキの手すり','干潮のあいだに、エプロンの堤道を渡る','干潮のあいだに、堤道を渡って駐機場の北側へ']
 function show(k,title,body,action='閉じる',fn=()=>modal.close()){
- modal.innerHTML='<small>'+k+'</small><h2>'+title+'</h2>'+body+'<button>'+action+'</button>'
- modal.querySelector('button').onclick=fn
+ modal.innerHTML='<small>'+k+'</small><h2>'+title+'</h2>'+body+'<button class="actBtn">'+action+'</button>'
+ // Bind the action by its class: the first button may be a control in the body or the × added later.
+ modal.querySelector('.actBtn').onclick=fn
  if(!modal.open)modal.showModal()
  modal.scrollTop=0
 }
@@ -92,6 +93,8 @@ function loadProgress(){
 function resetProgress(){
  found.clear();ended=false
  try{localStorage.removeItem(SAVE_KEY)}catch(e){}
+ // Back to the platform: leave the boat, stop any sailing or ladder climb, and moor the boat at its first dock.
+ boat.on=false;boat.grounded=false;boat.auto=null;boat.x=DOCKS[0].water[0];boat.z=DOCKS[0].water[1];ladder=null
  x=-3.23;z=camera.aspect<.8?5.5:3.35;y=0;eyeY=0;yaw=camera.aspect<.8?.31:.204;pitch=-.044;vx=vz=vy=0;airborne=false
  update()
 }
@@ -174,7 +177,7 @@ function settingsDialog(){
  $('#optFull').onclick=()=>{toggleFullscreen()}
  $('#optCredits').onclick=()=>openCredits(settingsDialog)
  $('#optReset').onclick=()=>{
-  show('確認','最初からやり直しますか？','<p>保存されている記憶（'+found.size+' / '+TOTAL+'）と現在地を消去し、駅のホームに戻ります。</p><div class="settingBtns"><button type="button" id="confirmReset" class="dangerBtn">消去してやり直す</button></div>','キャンセル',settingsDialog)
+  show('確認','最初からやり直しますか？','<p>保存されている記憶（'+found.size+' / '+TOTAL+'）と現在地を消去し、駅のホームに戻ります。</p><div class="settingBtns"><button type="button" id="confirmReset" class="dangerBtn">消去してやり直す</button></div>','キャンセル',()=>{modal.close();settingsDialog()})
   $('#confirmReset').onclick=()=>{resetProgress();modal.close()}
  }
 }
