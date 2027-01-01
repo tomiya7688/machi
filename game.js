@@ -160,6 +160,7 @@ function settingsDialog(){
   '<div class="settingRow"><label>情報</label><button type="button" id="optCredits">クレジットと免責</button></div>'+
   '<div class="settingRow"><label>保存データ</label><span class="val">'+found.size+' / '+TOTAL+(ended?'（終章済）':'')+'</span></div>'+
   '<p class="hint">進行状況（発見した記憶と現在地）と設定は自動で保存されます。</p>'+
+  '<p class="hint">描画 three.js（MIT、THREE-LICENSE に全文）／地図データ © OpenStreetMap contributors（ODbL）</p>'+
   '<div class="settingBtns"><button type="button" id="optReset" class="dangerBtn">最初からやり直す</button></div>',
   '探索に戻る'
  )
