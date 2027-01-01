@@ -9,7 +9,7 @@ const dist = path.join(root, 'dist')
 const indexPath = path.join(root, 'index.html')
 const html = fs.readFileSync(indexPath, 'utf8')
 
-const files = new Set(['index.html', 'THREE-LICENSE'])
+const files = new Set(['index.html', 'THREE-LICENSE', 'boot-guard.js'])
 for (const match of html.matchAll(/<script[^>]+src="([^"]+)"/g)) {
   const ref = match[1].split(/[?#]/)[0]
   if (/^(https?:|\/\/|data:)/.test(ref)) continue
