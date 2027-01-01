@@ -1,3 +1,13 @@
+// One heart-shaped ivy leaf on a texture: stalk point at the origin, tip toward -y, length `l` px. The two halves differ in
+// tone so the fold reads, and pale veins keep the shape legible at a distance. hue/sat/light are HSL (degrees, %, %).
+function ivyLeaf(c,l,hue,sat,light){
+ const half=(s,d)=>{c.fillStyle=`hsl(${hue},${sat}%,${light+d}%)`;c.beginPath();c.moveTo(0,0)
+  c.bezierCurveTo(s*l*.14,l*.2,s*l*.56,l*.08,s*l*.47,-l*.3);c.bezierCurveTo(s*l*.4,-l*.62,s*l*.12,-l*.74,0,-l);c.closePath();c.fill()}
+ half(-1,-3);half(1,3)
+ c.strokeStyle=`hsl(${hue-8},${sat}%,${light+15}%)`;c.lineWidth=Math.max(1,l*.028);c.beginPath();c.moveTo(0,0);c.lineTo(0,-l*.8)
+ for(const [y,x] of [[-.12,.3],[-.34,.25]])for(const s of [-1,1]){c.moveTo(0,l*y);c.lineTo(s*l*x,l*(y-.17))}
+ c.stroke()
+}
 // Branch cards are alpha-tested so individual leaves cast shadows.
 // Material tints (estimates) grey the greens toward the dark, misty palette; the textures keep their shapes.
 const leaves=new T.MeshStandardMaterial({side:T.DoubleSide,alphaTest:.43,color:0x6e7765,map:texture(512,512,c=>{
