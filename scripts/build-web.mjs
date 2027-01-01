@@ -15,10 +15,6 @@ for (const match of html.matchAll(/<script[^>]+src="([^"]+)"/g)) {
   if (/^(https?:|\/\/|data:)/.test(ref)) continue
   files.add(ref)
 }
-for (const name of fs.readdirSync(root)) {
-  if (/^\d+\.png$/.test(name)) files.add(name)
-}
-
 fs.rmSync(dist, { recursive: true, force: true })
 fs.mkdirSync(dist, { recursive: true })
 
