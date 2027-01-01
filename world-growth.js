@@ -145,11 +145,13 @@ const kinds={
 const cells=new Map(),d=new T.Object3D(),count={sprigA:0,sprigB:0,sprigFanA:0,sprigFanB:0,tuft:0,stem:0,soil:0},tone=new T.Color()
 // `lod`: 1 marks detail (thin stems, the extra leaf cards) that is dropped beyond FAR metres; the masses stay.
 const FAR=30,CELL=32
+// Each cell keeps its instances as flat numbers (16 matrix elements and 3 colour channels per instance), not one Matrix4 and Color object per plant.
 function add(kind,pos,q,sx,sy,sz,col,lod=0){
  const key=kind+','+Math.floor(pos.x/CELL)+','+Math.floor(pos.z/CELL)+','+lod
- if(!cells.has(key))cells.set(key,[])
+ let L=cells.get(key);if(!L){L={m:[],c:[]};cells.set(key,L)}
  d.position.copy(pos);d.quaternion.copy(q);d.scale.set(sx,sy,sz);d.updateMatrix()
- cells.get(key).push([d.matrix.clone(),col.clone()]);count[kind]++
+ const e=d.matrix.elements;for(let i=0;i<16;i++)L.m.push(e[i])
+ L.c.push(col.r,col.g,col.b);count[kind]++
 }
 
 // ---- A plant: an anchor on a surface, a chain of stems from it, sprigs on the stem nodes. Nodes are [point, segment].
@@ -458,19 +460,25 @@ for(const [x0,x1,y0,y1,z0,z1] of pvBoxes){
 }
 // ---- The observation bath (world-bath.js). Plants of the rest of the world that would stand in it are taken out after their draws,
 // then the bath's own solids and boxes are indexed and its plants grown; these draws come last, so nothing else moves.
-for(const list of cells.values())for(let i=list.length-1;i>=0;i--){const e=list[i][0].elements;if(nearBath(e[12],e[13],e[14]))list.splice(i,1)}
+for(const L of cells.values()){const m=L.m,c=L.c,n=m.length/16;let w=0
+ for(let i=0;i<n;i++){if(nearBath(m[i*16+12],m[i*16+13],m[i*16+14]))continue
+  if(w!==i){for(let k=0;k<16;k++)m[w*16+k]=m[i*16+k];for(let k=0;k<3;k++)c[w*3+k]=c[i*3+k]}
+  w++}
+ m.length=w*16;c.length=w*3}
 for(const o of solids)if(o.bath)index(boxGrid,[o.x0,o.x1,o.y0,o.y1,o.z0,o.z1])
 for(const b of pvBoxes)if(bathBox(b))index(boxGrid,b)
 bathPlant({shrub,tuft,climber,curtain,seg,plant,footing,crown})
 let triangles=0
-for(const [key,list] of cells){
- const [kind,,,lod]=key.split(','),[g,m,cast]=kinds[kind],mesh=new T.InstancedMesh(g,m,list.length)
- list.forEach(([mx,col],i)=>{mesh.setMatrixAt(i,mx);mesh.setColorAt(i,col)})
+const tc=new T.Color()
+for(const [key,L] of cells){
+ const n=L.m.length/16,[kind,,,lod]=key.split(','),[g,m,cast]=kinds[kind],mesh=new T.InstancedMesh(g,m,n)
+ mesh.instanceMatrix.array.set(L.m)
+ for(let i=0;i<n;i++){tc.setRGB(L.c[i*3],L.c[i*3+1],L.c[i*3+2]);mesh.setColorAt(i,tc)}
  mesh.name='plant-'+kind;mesh.castShadow=cast&&lod==='0';mesh.receiveShadow=true
  mesh.layers.set(1) // the main camera sees layer 1; the water reflection pass does not
  if(lod==='1')mesh.userData.far=FAR
  scene.add(mesh);cullBy(mesh)
- triangles+=list.length*(g.index?g.index.count:g.attributes.position.count)/3
+ triangles+=n*(g.index?g.index.count:g.attributes.position.count)/3
 }
 window.__growth={plants:plants.length,...count,triangles,meshes:cells.size}
 console.info('growth:',JSON.stringify(window.__growth))
