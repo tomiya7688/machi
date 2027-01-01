@@ -68,7 +68,13 @@ const evaluate = async expression => {
 }
 
 console.log('loading', url)
-const built = await evaluate(`(async()=>{for(let i=0;i<900;i++){if(window.__floorBuildMs!==undefined)return Math.round(window.__floorBuildMs);await new Promise(r=>setTimeout(r,200))}return -1})()`)
+// An evaluation made while the page is still loading can lose its context and return nothing, so poll from here.
+let built = -1
+for (let i = 0; i < 900; i++) {
+  const ms = await evaluate('window.__floorBuildMs === undefined ? 0 : Math.max(1, Math.round(window.__floorBuildMs))')
+  if (ms > 0) { built = ms; break }
+  await sleep(200)
+}
 if (!(built > 0)) { console.error('The world did not finish building.'); cleanup(1) }
 console.log('world built in', built, 'ms')
 
