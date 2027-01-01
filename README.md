@@ -49,6 +49,8 @@ Chrome の場所は環境変数 `CHROME` で指定できる。`scripts/audit-pag
 - `npm run desktop:build` — 配布用にビルドする。Windows では `src-tauri/target/release/bundle/nsis/`（日本語・英語のインストーラ）と `bundle/msi/` に、Linux では `bundle/deb/` と `bundle/appimage/`、macOS では `bundle/dmg/` に出力される。
 - `npm run desktop:build -- --no-bundle` — インストーラを作らず実行ファイルだけを作る（`src-tauri/target/release/shio-terminal.exe`）。
 
+Windows / Linux / macOS の三つは、GitHub Actions の **Desktop release**（`.github/workflows/release.yml`）でも作れる。手動実行か `v*` タグの push で走り、各 OS のインストーラを artifact に残す。macOS は署名なしの arm64 のみ。
+
 デスクトップ版は Windows の WebView2 上で動く。進行状況と設定は WebView の `localStorage` に保存され、Windows では `%LOCALAPPDATA%\jp.machi.shio-terminal\` に残る。全画面は F11 または設定の「全画面切替」で切り替える。
 
 ## 第1ターミナル・第2ターミナルの探索
