@@ -314,7 +314,7 @@ function dockHint(){
   for(const d of DOCKS) if(Math.hypot(x-d.land[0],z-d.land[1])<2.4&&floor(x,z)===0)return '乗る'
   if(zaAtPier(x,z)&&zaBoatAtPier()&&zaDeckOK()||t2AtWaterStair(x,z)&&t2BoatInPool())return '乗る' }
  else{ if(boat.grounded&&waterY<ISLAND_GROUND_Y)return '陸へ降りる'
-  for(const d of DOCKS) if(Math.hypot(boat.x-d.water[0],boat.z-d.water[1])<2.6)return boat.auto?'渡航中':'降りる（<span class="kb">Qで</span>対岸へ）'
+  for(const d of DOCKS) if(Math.hypot(boat.x-d.water[0],boat.z-d.water[1])<2.6)return boat.auto?'渡航中':'降りる（<span class="kb">Qで</span><span class="gp">Bで</span>対岸へ）'
   if(zaBoatAtPier()&&zaDeckOK()||t2BoatInPool())return '上陸' }
  return ''
 }
@@ -630,10 +630,10 @@ function loop(now){
  // Action button: the E key label is hidden on touch (.kb); on the ladder the hint names the stick instead.
  const dh=near<0?dockHint():''
  let label=''
- if(ladder)label='<span class="kb">W / S　段を移動</span><span class="tc">スティックで段を移動</span>'
- else if(near>=0)label='<span class="kb">E　</span>'+(found.size===TOTAL?'録音機を再生':notes[near][2])
- else if(dh)label='<span class="kb">E　</span>'+dh
- else if(!boat.on&&t2NearBoard(x,z))label='<span class="kb">E　</span>破れた出発案内板'
+ if(ladder)label='<span class="kb">W / S　段を移動</span><span class="tc">スティックで段を移動</span><span class="gp">左スティックで段を移動</span>'
+ else if(near>=0)label='<span class="kb">E　</span><span class="gp">X　</span>'+(found.size===TOTAL?'録音機を再生':notes[near][2])
+ else if(dh)label='<span class="kb">E　</span><span class="gp">X　</span>'+dh
+ else if(!boat.on&&t2NearBoard(x,z))label='<span class="kb">E　</span><span class="gp">X　</span>破れた出発案内板'
  if(label!==actLabel){actLabel=label;$('#action').innerHTML=label}
  $('#action').hidden=!label
  // Sail button (touch): shown when the moored boat can cross to the other dock.
