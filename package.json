@@ -5,6 +5,7 @@
   "description": "潮の終着駅 ｜ 中部国際空港",
   "scripts": {
     "build:web": "node scripts/build-web.mjs",
+    "audit": "node scripts/audit.mjs",
     "tauri": "tauri",
     "desktop:dev": "node scripts/build-web.mjs && tauri dev",
     "desktop:build": "node scripts/build-web.mjs && tauri build"

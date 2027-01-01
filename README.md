@@ -27,6 +27,18 @@ three.js は three 0.170.0 と同梱の Water を esbuild でまとめたもの�
 
 [名鉄の空港アクセス案内](https://www.meitetsu.co.jp/train/centrair/guidance/index.html) の車両写真と、[のりば案内](https://www.meitetsu.co.jp/train/centrair/station_2012/index.html) の各ホームの写真を参照。先頭車の曲面・貫通扉・前面窓、ホームのガラス壁や色分けを3Dで制作した。ガラスの欠損、開いた扉、植生は架空の表現。
 
+## 自動監査
+
+`npm run audit`（`node scripts/audit.mjs`）で、実際のページをヘッドレス Chrome（無ければ Edge）で開き、ゲーム本体の関数を使って次を確認する。失敗すると終了コード 1。
+
+- 九つの記憶すべてに立てる場所があり、駅のホームから歩いて行けるか（高さ別の `floor()` と壁・段差の規則、潮で開く堤道を含む）
+- 徒歩で行ける地名（風の湯、スカイタウン、レンガ通り、ちょうちん横丁、各ロビー、エプロン、車内など）
+- 堤道の二つの記憶が、開いているときだけ足場を持つこと
+- フライトオブドリームズの桟橋と第２ターミナルの水面（プール・水際の段）に船で着けられること
+- 手帳の地図、設定ダイアログ、音の ON/OFF の記憶
+
+Chrome の場所は環境変数 `CHROME` で指定できる。`scripts/audit-page.js` がページ側で動く検査本体。
+
 ## デスクトップ版と配布
 
 同じ `index.html` を **Tauri v2** で包んだデスクトップ版を同梱している。必要環境は Node.js 20 以上と Rust（stable）、各 OS の [Tauri の前提パッケージ](https://v2.tauri.app/start/prerequisites/)。
