@@ -22,5 +22,10 @@ while IFS= read -r ref; do
   if [ ! -f "$ref" ]; then echo "NG missing reference: $ref"; fail=1; fi
 done < <(grep -oE '(src|href)="[^"]+"' index.html | sed -E 's/^(src|href)="//; s/"$//; s/[?#].*$//')
 
+echo "== playtest audit (headless browser)"
+if ! node scripts/audit.mjs; then
+  fail=1
+fi
+
 if [ "$fail" -ne 0 ]; then echo "CI: FAILED"; exit 1; fi
 echo "CI: passed"
