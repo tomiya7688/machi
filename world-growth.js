@@ -73,47 +73,59 @@ function side(x,y,z,reach){
 }
 
 // ---- Textures. A sprig is one thick twig from the bottom centre with every leaf joined to it by a stalk, so no leaf stands alone.
+// Leaves are drawn from the back (dark, shaded) to the front (lighter), each casting a faint shadow on those behind, so one card
+// reads as several layers. The shadow is below alphaTest, so it never shows outside a leaf. Own PRNG: placement is unaffected.
+let paint=9043
+const P01=()=>(paint=(Math.imul(1664525,paint)+1013904223)>>>0)/4294967296
+const span=(a,b)=>a+P01()*(b-a)
+function leaves3d(c,n,at,len){
+ const list=Array.from({length:n},(_,i)=>{const depth=(i+P01())/n;return {depth,...at(i)}})
+ c.lineCap='round'
+ for(const L of list){
+  const d=L.depth,old=P01()<.035
+  c.strokeStyle=`hsl(70,22%,${13+d*12}%)`;c.lineWidth=3;c.beginPath();c.moveTo(L.sx,L.sy);c.quadraticCurveTo((L.sx+L.x)/2,L.sy,L.x,L.y);c.stroke()
+  c.save();c.translate(L.x,L.y);c.rotate(L.a)
+  c.shadowColor='rgba(0,0,0,.32)';c.shadowBlur=9;c.shadowOffsetY=6
+  ivyLeaf(c,span(...len)*(1.12-d*.25),old?span(38,52):span(112,122)-d*38,old?span(30,42):span(27,40),14+d*25+span(-3,5))
+  c.restore()
+ }
+}
 function sprigMap(){
- return texture(256,256,c=>{
-  const cols=['#516a37','#647c3e','#3e5832','#748548','#587138','#6c7240','#33492c']
-  const main=t=>[128+sin(t*3)*9,254-t*196]
-  c.lineCap='round'
-  c.strokeStyle='#4a4730';c.lineWidth=9;c.beginPath();c.moveTo(128,256);for(let i=1;i<=12;i++)c.lineTo(...main(i/12));c.stroke()
-  for(let i=0;i<34;i++){
-   const t=(i+R())/34,[sx,sy]=main(t*.98),s=i%2?1:-1,d=between(12,62)*(1-t*.3),x=sx+s*d,y=sy-between(-8,30),l=between(36,54)
-   c.strokeStyle='#4a4730';c.lineWidth=5;c.beginPath();c.moveTo(sx,sy);c.lineTo(x,y);c.stroke()
-   c.save();c.translate(x,y);c.rotate(s*between(.3,1.5))
-   c.fillStyle=cols[Math.floor(R()*7)];c.beginPath();c.moveTo(0,5);c.bezierCurveTo(-l*.5,-l*.15,-l*.42,-l*.75,0,-l);c.bezierCurveTo(l*.42,-l*.75,l*.5,-l*.15,0,5);c.fill()
-   c.strokeStyle='#8a9164';c.lineWidth=1.5;c.beginPath();c.moveTo(0,0);c.lineTo(0,-l*.7);c.stroke();c.restore()
-  }
+ return texture(512,512,c=>{
+  const main=t=>[256+sin(t*3)*18,508-t*360]
+  c.lineCap='round';c.strokeStyle='#3d3a28';c.lineWidth=11;c.beginPath();c.moveTo(256,512);for(let i=1;i<=12;i++)c.lineTo(...main(i/12));c.stroke()
+  leaves3d(c,24,i=>{
+   const t=(i*.618)%1,[sx,sy]=main(t),s=i%2?1:-1,x=Math.max(74,Math.min(438,sx+s*span(24,140)*(1-t*.35))),y=Math.max(96,Math.min(440,sy+span(-40,30)))
+   return {sx,sy,x,y,a:s*span(.5,2.5)}
+  },[66,104])
  })
 }
 // A fan is a dense mass: twigs spread from the same foot, each covered in leaves to its end.
 function fanMap(){
- return texture(256,256,c=>{
-  const cols=['#47602f','#587136','#344d2b','#67783f','#4c6431','#60663a','#2b4229']
-  c.lineCap='round'
-  const twigs=Array.from({length:9},(_,i)=>{const a=-pi/2+(i-4)*.34+between(-.1,.1),l=between(150,215)*(1-Math.abs(i-4)*.06);return [128+cos(a)*l*.62,256+sin(a)*l,128+cos(a)*l*.15,256+sin(a)*l*.7]})
-  const at=(T,t)=>[(1-t)*(1-t)*128+2*t*(1-t)*T[2]+t*t*T[0],(1-t)*(1-t)*256+2*t*(1-t)*T[3]+t*t*T[1]]
-  c.strokeStyle='#41422c';c.lineWidth=7
-  for(const T of twigs){c.beginPath();c.moveTo(128,256);c.quadraticCurveTo(T[2],T[3],T[0],T[1]);c.stroke()}
-  for(let i=0;i<190;i++){
-   const [x0,y0]=at(twigs[i%9],between(.22,1)),a=R()*6.283,d=between(6,24),x=Math.max(24,Math.min(232,x0+cos(a)*d)),y=Math.max(30,Math.min(236,y0+sin(a)*d)),l=between(11,25) // smaller and varied; narrower, pointed leaves (ivy, estimate)
-   c.strokeStyle='#41422c';c.lineWidth=4;c.beginPath();c.moveTo(x0,y0);c.lineTo(x,y);c.stroke()
-   c.save();c.translate(x,y);c.rotate(Math.atan2(x-x0,y0-y)+between(-.9,.9))
-   c.fillStyle=cols[Math.floor(R()*7)];c.beginPath();c.moveTo(0,4);c.bezierCurveTo(-l*.38,-l*.12,-l*.3,-l*.85,0,-l);c.bezierCurveTo(l*.3,-l*.85,l*.38,-l*.12,0,4);c.fill()
-   c.strokeStyle='#848c5c';c.lineWidth=1.3;c.beginPath();c.moveTo(0,0);c.lineTo(0,-l*.7);c.stroke();c.restore()
-  }
+ return texture(512,512,c=>{
+  const twigs=Array.from({length:7},(_,i)=>{const a=-pi/2+(i-3)*.42+span(-.12,.12),l=span(300,420)*(1-Math.abs(i-3)*.06);return [256+cos(a)*l*.62,512+sin(a)*l,256+cos(a)*l*.15,512+sin(a)*l*.7]})
+  const at=(T,t)=>[(1-t)*(1-t)*256+2*t*(1-t)*T[2]+t*t*T[0],(1-t)*(1-t)*512+2*t*(1-t)*T[3]+t*t*T[1]]
+  c.lineCap='round';c.strokeStyle='#37362a';c.lineWidth=9
+  for(const T of twigs){c.beginPath();c.moveTo(256,512);c.quadraticCurveTo(T[2],T[3],T[0],T[1]);c.stroke()}
+  leaves3d(c,78,i=>{
+   const [sx,sy]=at(twigs[i%7],span(.22,1)),a=P01()*6.283,d=span(20,56),x=Math.max(62,Math.min(450,sx+cos(a)*d)),y=Math.max(80,Math.min(456,sy+sin(a)*d))
+   return {sx,sy,x,y,a:Math.atan2(x-sx,sy-y)+span(-1,1)}
+  },[46,80])
  })
 }
 function leafMat(map){
- const m=new T.MeshLambertMaterial({map,alphaTest:.34,side:T.DoubleSide,color:0xb9c2a8,emissive:0x273023,emissiveMap:map})
- // Both sides of a card take the sky light, so no sprig turns black from behind.
- m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','vec3 normal=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);vec3 nonPerturbedNormal=normal;')}
+ const m=new T.MeshLambertMaterial({map,alphaTest:.34,side:T.DoubleSide,color:0xcdd3c0,emissive:0x1d241a,emissiveMap:map})
+ // Mostly sky light on both sides, so no sprig turns black from behind, plus part of the card's own facing so the mass has depth.
+ m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','vec3 normal=normalize(normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz)*.62+normalize(vNormal)*(gl_FrontFacing?.6:-.6));vec3 nonPerturbedNormal=normal;')}
  return m
 }
 // Sprig card: its base (the foot of the twig) is the origin, it grows along +y.
-const sprigGeo=new T.PlaneGeometry(1,1).translate(0,.5,0)
+// The leaf card is folded along its diagonal toward +z only: depth and uneven light with no extra triangles, and it does not
+// sink into a wall it lies on.
+const flatGeo=new T.PlaneGeometry(1,1).translate(0,.5,0)
+const sprigGeo=flatGeo.clone()
+for(const i of [0,3])sprigGeo.attributes.position.setZ(i,.22)
+sprigGeo.computeVertexNormals()
 const stemGeo=new T.CylinderGeometry(.75,1,1,3,1,true).translate(0,.5,0)
 // Soil patch: thin, irregular cracks full of soil, running out from one point (not a solid dark star).
 // Four cracks, each three zig-zag segments whose strip narrows toward the tip (estimates). Still 14 rand() draws, so later plants keep their places.
@@ -138,10 +150,11 @@ const soilGeo=(()=>{const p=[],rs=Array.from({length:14},()=>R())
 const kinds={
  sprigA:[sprigGeo,leafMat(sprigMap()),true],sprigB:[sprigGeo,leafMat(sprigMap()),true],
  sprigFanA:[sprigGeo,leafMat(fanMap()),true],sprigFanB:[sprigGeo,leafMat(fanMap()),true],
- tuft:[sprigGeo,grass,false],
+ tuft:[flatGeo,grass,false],
  stem:[stemGeo,new T.MeshLambertMaterial({color:0x383222,emissive:0x0e0d09}),false],
  soil:[soilGeo,new T.MeshLambertMaterial({color:0x4d4531,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-3}),false]
 }
+for(let i=0;i<2724;i++)R() // the draws of the earlier card textures, so plants keep their places
 const cells=new Map(),d=new T.Object3D(),count={sprigA:0,sprigB:0,sprigFanA:0,sprigFanB:0,tuft:0,stem:0,soil:0},tone=new T.Color()
 // `lod`: 1 marks detail (thin stems, the extra leaf cards) that is dropped beyond FAR metres; the masses stay.
 const FAR=30,CELL=32
@@ -177,7 +190,7 @@ function sprig(P,n,dir,s,shade=1){
   q.setFromUnitVectors(up,dv).multiply(new T.Quaternion().setFromAxisAngle(up,R()*6.283))
   const k=turn>2?s*.65:s
   if(CARD.some(([u,w])=>!open(...v.set(u*k,w*k,0).applyQuaternion(q).add(at).toArray())))continue
-  tone.setHSL(between(.2,.27),between(.05,.22),between(.6,.82)*shade)
+  tone.setHSL(between(.2,.27),between(.05,.22),between(.56,.9)*shade)
   add(R()<.5?'sprigA':'sprigB',at,q,k,k,k,tone,1)
   P.sprigs.push([at.x,at.y,at.z,n[1]])
   return
@@ -191,7 +204,7 @@ function fan(P,n,dir,s,shade=1,face,lod=0){
   if(face){z.copy(face).addScaledVector(dv,-face.dot(dv)).normalize();x.crossVectors(dv,z);q.setFromRotationMatrix(m.makeBasis(x,dv,z))}
   else{if(turn)dv.applyAxisAngle(up,turn*1.26);q.setFromUnitVectors(up,dv).multiply(new T.Quaternion().setFromAxisAngle(up,R()*6.283))}
   if(CARD.some(([u,w])=>!open(...v.set(u*k,w*k,0).applyQuaternion(q).add(at).toArray()))){if(face)dir=dir.clone().applyAxisAngle(face,1.9);continue}
-  tone.setHSL(between(.2,.27),between(.05,.22),between(.6,.84)*shade)
+  tone.setHSL(between(.2,.27),between(.05,.22),between(.56,.92)*shade)
   add(R()<.5?'sprigFanA':'sprigFanB',at,q,k,k,k,tone,lod)
   P.sprigs.push([at.x,at.y,at.z,n[1]])
   return

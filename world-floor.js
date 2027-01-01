@@ -194,24 +194,27 @@ for(let i=0;i<150*G;i++){
 }
 
 // --- Vine curtains: a continuous sheet of strands along each run, with an uneven lower edge.
-const vineMap=texture(512,512,c=>{
- function leaf(x,y,r,col){
+// Drawn at twice the size: heart leaves large enough to read, on every other strand so the curtain has gaps to see through.
+const vineMap=texture(1024,1024,c=>{
+ c.scale(2,2)
+ function leaf(x,y,r,col,show=true){
   for(const dx of [-512,0,512]){
-   c.save();c.translate(x+dx,y);c.rotate(between(-1,1));c.fillStyle=col
-   c.beginPath();c.moveTo(0,r);c.bezierCurveTo(-r*1.2,r*.2,-r*.7,-r,0,-r*.5);c.bezierCurveTo(r*.7,-r,r*1.2,r*.2,0,r);c.fill();c.restore()
+   const turn=between(-1,1);if(!show)continue
+   c.save();c.translate(x+dx,y-r*.6);c.rotate(turn+pi);ivyLeaf(c,r*2.5,...col);c.restore()
   }
  }
  function stalk(ax,ay,bx,by){c.strokeStyle='#2c3320';c.lineWidth=2;c.beginPath();c.moveTo(ax,ay);c.lineTo(bx,by);c.stroke()}
- const cols=['#1f2a1a','#2b3822','#36452a','#425030','#4d5532','#565838']
+ const cols=[[112,32,15],[106,30,20],[100,30,25],[90,32,30],[80,34,34],[62,32,33]]
  for(let i=0;i<74;i++){
   const x=(i+R())*512/74,end=between(.3,1)*504,phase=R()*6
   for(let y=0;y<end;y+=6){
    const t=y/end,px=x+sin(y*.025+phase)*9
-   c.fillStyle='#2c3320';c.fillRect(px-1,y,4,8)
-   for(let j=0;j<2;j++){const lx=px+between(-11,11)*(1.15-t*.6),ly=y+between(-4,4),r=between(4,11)*(1.1-t*.45),col=cols[Math.floor(R()*6)];stalk(px+1,y+3,lx,ly);leaf(lx,ly,r,col)}
+   const show=i%2===0
+    if(show){c.fillStyle='#2c3320';c.fillRect(px-1,y,3,8)}
+   for(let j=0;j<2;j++){const lx=px+between(-11,11)*(1.15-t*.6),ly=y+between(-4,4),r=between(4,11)*(1.1-t*.45),col=cols[Math.floor(R()*6)];if(show)stalk(px+1,y+3,lx,ly);leaf(lx,ly,r*1.25,col,show&&(j===0||y%12===0))}
   }
  }
- for(let i=0;i<900;i++){const lx=R()*512,ly=between(4,70)*R()+6,r=between(7,15),col=cols[Math.floor(R()*5)];stalk(lx,0,lx,ly);leaf(lx,ly,r,col)}
+ for(let i=0;i<900;i++){const lx=R()*512,ly=between(4,70)*R()+6,r=between(7,15),col=cols[Math.floor(R()*5)],show=i%2===0;if(show)stalk(lx,0,lx,ly);leaf(lx,ly,r,col,show)}
 })
 vineMap.wrapS=T.RepeatWrapping
 const vines=collector()
