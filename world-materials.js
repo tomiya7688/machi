@@ -370,7 +370,7 @@ function finishPass(){
     c.getHSL(hsl,T.SRGBColorSpace)
     if(hsl.h>.03&&hsl.h<.1&&hsl.s>.25&&hsl.l<.45&&max>.4)f=['wood',0x7a563c]
     else{
-     if(hsl.s>.22&&!(hex===0xf0d8a0||hex===0xe9b978||hex===0xd98a62||hex===0xe4d3a4||hex===0xe9d3a0))c.setHSL(hsl.h,.22+(hsl.s-.22)*.35,hsl.l*.94,T.SRGBColorSpace)
+     if(hsl.s>.22&&!(hex===0xf0d8a0||hex===0xe9b978||hex===0xd98a62||hex===0xe4d3a4||hex===0xe9d3a0)){const own=new T.Color().copy(c);own.setHSL(hsl.h,.22+(hsl.s-.22)*.35,hsl.l*.94,T.SRGBColorSpace);items[i][1]=own}
      if((hex===0xf0d8a0&&w>.2)||((hex===0xe9b978||hex===0xd98a62)&&w>.2&&h>.1))pools.push([x,y,z,w*7,w*7])
      continue
     }
@@ -386,7 +386,7 @@ function finishPass(){
  for(const [name,k,m,hex] of moved){
   const mat=MATS[name],e=m.elements,key=mat.id+'-'+k+'-'+Math.floor(e[12]/32)+'-'+Math.floor(e[14]/32)
   if(!batches.has(key))batches.set(key,{k,mat,items:[]})
-  batches.get(key).items.push([m,new T.Color(hex)])
+  batches.get(key).items.push([m,colorOf(hex)])
  }
  // Warm pools under the lamps.
  for(const [x,y,z,w,dp] of pools){const L=level(y-.3);if(y-L<4.9&&!(L===5&&inArrivalHole(x,z,w/2)))pool.flat(x,L+.012,z,w,dp)}

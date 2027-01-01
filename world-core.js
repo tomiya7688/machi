@@ -7,10 +7,12 @@ function resize(){
  renderer.setPixelRatio(Math.min(devicePixelRatio,cap));renderer.setSize(innerWidth,innerHeight)
  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
 }
+// Shadow map side by quality: low 1024, med 2048, high 4096 on a GPU (software renderers: med 1536, high 2048).
+function shadowSize(q){return q==='low'?1024:q==='high'?(software?2048:4096):(software?1536:2048)}
 function setQuality(q){
  if(q!=='low'&&q!=='med'&&q!=='high')return
  quality=q;resize()
- const sz=q==='low'?(software?1024:1536):q==='high'?(software?2048:4096):(software?1536:4096)
+ const sz=shadowSize(q)
  if(sun.shadow.mapSize.x!==sz){
   sun.shadow.mapSize.set(sz,sz)
   if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}
@@ -29,7 +31,7 @@ scene.add(new T.HemisphereLight(0xc2d5d3,0x66766b,1.85),sun,sun.target)
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFSoftShadowMap
 sun.castShadow=true
-sun.shadow.mapSize.set(software?1536:4096,software?1536:4096)
+sun.shadow.mapSize.set(shadowSize(quality),shadowSize(quality))
 Object.assign(sun.shadow.camera,{left:-38,right:38,top:38,bottom:-38,near:1,far:160})
 sun.shadow.normalBias=.023;sun.shadow.bias=-.00012
 renderer.shadowMap.autoUpdate=false
@@ -68,14 +70,15 @@ const metal=new T.MeshStandardMaterial({map:patina,roughness:.74,metalness:.13})
 const glass=new T.MeshStandardMaterial({transparent:true,opacity:.23,color:0x80c7ce,depthWrite:false})
 const shapes=[new T.BoxGeometry(),new T.CylinderGeometry(.5,.5,1,10),new T.PlaneGeometry()]
 const cylLow=shapes.push(new T.CylinderGeometry(.5,.5,1,6))-1 // 6-sided cylinder for thin pieces (under 30 cm across). Estimate: about 2 px or less on screen; 24 instead of 40 triangles each.
-const batches=new Map(),dummy=new T.Object3D(),walls=[],solids=[]  // every solid box, for plant and object physics (full AABB)
+const batches=new Map(),dummy=new T.Object3D(),walls=[],solids=[],colors=new Map() // colors: one shared Color per hex (finishPass copies before it changes one)
+function colorOf(h){let c=colors.get(h);if(!c)colors.set(h,c=new T.Color(h));return c}  // every solid box, for plant and object physics (full AABB)
 function piece(k,x,y,z,w,h,d,color,mat=metal,rot=null,lod=null){ // lod: userData range for the batch (far / near, metres), see the render hook below
  if(k===1&&Math.max(w,d)<.3)k=cylLow
  const key=mat.id+'-'+k+'-'+Math.floor(x/32)+'-'+Math.floor(z/32)
  if(!batches.has(key))batches.set(key,{k,mat,items:[],lod})
  dummy.position.set(x,y,z);dummy.scale.set(w,h,d);dummy.rotation.set(0,0,0)
  if(rot)dummy.quaternion.copy(rot)
- dummy.updateMatrix();batches.get(key).items.push([dummy.matrix.clone(),new T.Color(color)])
+ dummy.updateMatrix();batches.get(key).items.push([dummy.matrix.clone(),colorOf(color)])
 }
 function box(x,y,z,w,h,d,c,solid=false,m=metal){
  piece(0,x,y,z,w,h,d,c,m)

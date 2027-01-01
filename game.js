@@ -15,8 +15,9 @@ const notes=[
 // Hints for the journal, one per discovery (the tide ones say when to come).
 const hints=['１番線の先頭、車両の前で','ホームのベンチの下を見る','車内、旅行鞄の近く','車内の窓ぎわの座席','改札口の付近','３階の出発ロビー','スカイデッキの手すり','干潮のあいだに、エプロンの堤道を渡る','干潮のあいだに、堤道を渡って駐機場の北側へ']
 function show(k,title,body,action='閉じる',fn=()=>modal.close()){
- modal.innerHTML='<small>'+k+'</small><h2>'+title+'</h2>'+body+'<button>'+action+'</button>'
- modal.querySelector('button').onclick=fn
+ modal.innerHTML='<small>'+k+'</small><h2>'+title+'</h2>'+body+'<button class="actBtn">'+action+'</button>'
+ // Bind the action by its class: the first button may be a control in the body or the × added later.
+ modal.querySelector('.actBtn').onclick=fn
  if(!modal.open)modal.showModal()
  modal.scrollTop=0
 }
@@ -92,6 +93,8 @@ function loadProgress(){
 function resetProgress(){
  found.clear();ended=false
  try{localStorage.removeItem(SAVE_KEY)}catch(e){}
+ // Back to the platform: leave the boat, stop any sailing or ladder climb, and moor the boat at its first dock.
+ boat.on=false;boat.grounded=false;boat.auto=null;boat.x=DOCKS[0].water[0];boat.z=DOCKS[0].water[1];ladder=null
  x=-3.23;z=camera.aspect<.8?5.5:3.35;y=0;eyeY=0;yaw=camera.aspect<.8?.31:.204;pitch=-.044;vx=vz=vy=0;airborne=false
  update()
 }
@@ -129,6 +132,10 @@ function journal(){
  close.textContent='×'
  close.onclick=()=>modal.close()
  modal.prepend(close)
+ const credits=document.createElement('button')
+ credits.type='button';credits.textContent='クレジットと免責'
+ credits.onclick=()=>openCredits(journal)
+ modal.append(credits)
  floorMap()
 }
 async function toggleFullscreen(){
@@ -150,6 +157,7 @@ function settingsDialog(){
   '<div class="settingRow"><label for="optSens">視点感度</label><input id="optSens" type="range" min="40" max="250" step="10" value="'+Math.round(settings.sens*100)+'"><output id="optSensOut">'+settings.sens.toFixed(1)+'x</output></div>'+
   '<div class="settingRow"><label>描画品質</label><div class="seg">'+['low','med','high'].map(q=>'<button type="button" data-q="'+q+'" class="'+(settings.quality===q?'active':'')+'">'+qLabels[q]+'</button>').join('')+'</div></div>'+
   '<div class="settingRow"><label>表示モード</label><button type="button" id="optFull">全画面切替（F11）</button></div>'+
+  '<div class="settingRow"><label>情報</label><button type="button" id="optCredits">クレジットと免責</button></div>'+
   '<div class="settingRow"><label>保存データ</label><span class="val">'+found.size+' / '+TOTAL+(ended?'（終章済）':'')+'</span></div>'+
   '<p class="hint">進行状況（発見した記憶と現在地）と設定は自動で保存されます。</p>'+
   '<p class="hint">描画 three.js（MIT、THREE-LICENSE に全文）／地図データ © OpenStreetMap contributors（ODbL）</p>'+
@@ -168,8 +176,9 @@ function settingsDialog(){
   modal.querySelectorAll('[data-q]').forEach(b=>b.classList.toggle('active',b===btn))
  })
  $('#optFull').onclick=()=>{toggleFullscreen()}
+ $('#optCredits').onclick=()=>openCredits(settingsDialog)
  $('#optReset').onclick=()=>{
-  show('確認','最初からやり直しますか？','<p>保存されている記憶（'+found.size+' / '+TOTAL+'）と現在地を消去し、駅のホームに戻ります。</p><div class="settingBtns"><button type="button" id="confirmReset" class="dangerBtn">消去してやり直す</button></div>','キャンセル',settingsDialog)
+  show('確認','最初からやり直しますか？','<p>保存されている記憶（'+found.size+' / '+TOTAL+'）と現在地を消去し、駅のホームに戻ります。</p><div class="settingBtns"><button type="button" id="confirmReset" class="dangerBtn">消去してやり直す</button></div>','キャンセル',()=>{modal.close();settingsDialog()})
   $('#confirmReset').onclick=()=>{resetProgress();modal.close()}
  }
 }
@@ -315,7 +324,7 @@ function dockHint(){
   for(const d of DOCKS) if(Math.hypot(x-d.land[0],z-d.land[1])<2.4&&floor(x,z)===0)return '乗る'
   if(zaAtPier(x,z)&&zaBoatAtPier()&&zaDeckOK()||t2AtWaterStair(x,z)&&t2BoatInPool())return '乗る' }
  else{ if(boat.grounded&&waterY<ISLAND_GROUND_Y)return '陸へ降りる'
-  for(const d of DOCKS) if(Math.hypot(boat.x-d.water[0],boat.z-d.water[1])<2.6)return boat.auto?'渡航中':'降りる（<span class="kb">Qで</span>対岸へ）'
+  for(const d of DOCKS) if(Math.hypot(boat.x-d.water[0],boat.z-d.water[1])<2.6)return boat.auto?'渡航中':'降りる（<span class="kb">Qで</span><span class="gp">Bで</span>対岸へ）'
   if(zaBoatAtPier()&&zaDeckOK()||t2BoatInPool())return '上陸' }
  return ''
 }
@@ -631,10 +640,10 @@ function loop(now){
  // Action button: the E key label is hidden on touch (.kb); on the ladder the hint names the stick instead.
  const dh=near<0?dockHint():''
  let label=''
- if(ladder)label='<span class="kb">W / S　段を移動</span><span class="tc">スティックで段を移動</span>'
- else if(near>=0)label='<span class="kb">E　</span>'+(found.size===TOTAL?'録音機を再生':notes[near][2])
- else if(dh)label='<span class="kb">E　</span>'+dh
- else if(!boat.on&&t2NearBoard(x,z))label='<span class="kb">E　</span>破れた出発案内板'
+ if(ladder)label='<span class="kb">W / S　段を移動</span><span class="tc">スティックで段を移動</span><span class="gp">左スティックで段を移動</span>'
+ else if(near>=0)label='<span class="kb">E　</span><span class="gp">X　</span>'+(found.size===TOTAL?'録音機を再生':notes[near][2])
+ else if(dh)label='<span class="kb">E　</span><span class="gp">X　</span>'+dh
+ else if(!boat.on&&t2NearBoard(x,z))label='<span class="kb">E　</span><span class="gp">X　</span>破れた出発案内板'
  if(label!==actLabel){actLabel=label;$('#action').innerHTML=label}
  $('#action').hidden=!label
  // Sail button (touch): shown when the moored boat can cross to the other dock.
