@@ -2,7 +2,7 @@
 
 index.html を WebGL 2 対応ブラウザで開く。ローカル配信する場合はこのディレクトリで python3 -m http.server 8080 を実行。外部配信やビルドは不要。story.html は旧版。
 
-WASD で移動、Shift で走る。Space でジャンプ、H で画面表示の切り替え。画面をクリックしてマウス視点、Esc で解除。ドラッグや矢印キーでも視点変更可能。E で調査、M で手帳。タッチ操作は左の円とスワイプを使う。進捗はページを開いている間のみ保持。
+WASD で移動、Shift で走る。Space でジャンプ、H で画面表示の切り替え。画面をクリックしてマウス視点、Esc で解除。ドラッグや矢印キーでも視点変更可能。E で調査、M で手帳、右上の「設定」で音量・視点感度・描画品質・データ初期化が可能。タッチ操作は左の円とスワイプを使う。進行状況と設定は自動保存される。
 
 ## 設定と設計方針
 
@@ -19,7 +19,7 @@ WASD で移動、Shift で走る。Space でジャンプ、H で画面表示の�
 - [空港駅の連絡](https://www.centrair.jp/access/train.html) と [アクセスプラザの案内図](https://www.centrair.jp/access/access-plaza/) をもとに、駅から西へ向かい中央の到着階通路と左右の出発階通路に分岐する構造にした。
 - [国内線到着](https://www.centrair.jp/flight/flow/t1-domestic-arrival.html) と [国際線出発](https://www.centrair.jp/flight/flow/t1-international-departure.html) の階層を参照。2階到着、3階出発、4階スカイタウンとデッキを接続した。
 
-実測復元ではない。距離、柱、店舗、階段、カウンター位置、車体や植生は演出用。第2ターミナル、駐車場、全搭乗口の個別再現などは探索対象外。手帳の画像は物語用のイラスト。実際の経路案内には使えない。
+実測復元ではない。距離、柱、店舗、階段、カウンター位置、車体や植生は演出用。駐車場や全搭乗口の個別再現などは探索対象外。手帳の画像は物語用のイラスト。実際の経路案内には使えない。
 
 three.js は three 0.170.0 と同梱の Water を esbuild でまとめたもの。ライセンスは THREE-LICENSE に収録。
 
@@ -27,6 +27,18 @@ three.js は three 0.170.0 と同梱の Water を esbuild でまとめたもの�
 
 [名鉄の空港アクセス案内](https://www.meitetsu.co.jp/train/centrair/guidance/index.html) の車両写真と、[のりば案内](https://www.meitetsu.co.jp/train/centrair/station_2012/index.html) の各ホームの写真を参照。先頭車の曲面・貫通扉・前面窓、ホームのガラス壁や色分けを3Dで制作した。ガラスの欠損、開いた扉、植生は架空の表現。
 
-## 第1ターミナルの探索
+## デスクトップ版と配布
 
-アクセスプラザの中央通路から2階へ、両脇の上り通路から3階へ進む。2階の南北には手荷物受取所、3階の南北には搭乗待合室がある。3階中央の階段を上がると4階の商店街とスカイデッキに出る。実在の施設を参考に、内部を歩いて回れるよう動線・店舗・設備を創作した。現地の立ち入り区分や運用は再現していない。
+同じ `index.html` を **Tauri v2** で包んだデスクトップ版を同梱している。必要環境は Node.js 20 以上と Rust（stable）、各 OS の [Tauri の前提パッケージ](https://v2.tauri.app/start/prerequisites/)。
+
+- `npm install` — 依存を取得する。
+- `npm run build:web` — 実行に必要なファイルだけを `dist/` に集める（`index.html` のスクリプト一覧と `0.png`〜`3.png` を読む）。Web 版はこの `dist/` をそのまま zip にして配布でき、サーバもビルドも要らない。
+- `npm run desktop:dev` — `dist/` を作ってから `tauri dev` を起動する。
+- `npm run desktop:build` — 配布用にビルドする。Windows では `src-tauri/target/release/bundle/nsis/`（日本語・英語のインストーラ）と `bundle/msi/` に、Linux では `bundle/deb/` と `bundle/appimage/`、macOS では `bundle/dmg/` に出力される。
+- `npm run desktop:build -- --no-bundle` — インストーラを作らず実行ファイルだけを作る（`src-tauri/target/release/shio-terminal.exe`）。
+
+デスクトップ版は Windows の WebView2 上で動く。進行状況と設定は WebView の `localStorage` に保存され、Windows では `%LOCALAPPDATA%\jp.machi.shio-terminal\` に残る。全画面は F11 または設定の「全画面切替」で切り替える。
+
+## 第1ターミナル・第2ターミナルの探索
+
+アクセスプラザの中央通路から2階へ、両脇の上り通路から3階へ進む。2階の南北には手荷物受取所、3階の南北には搭乗待合室がある。3階中央の階段を上がると4階の商店街（スカイタウン）とスカイデッキ、南西側の展望風呂「風の湯」に出る。第2ターミナル南端サテライト（浸水した1階・船からの進入・搭乗橋）も内部を歩ける。実在の施設を参考に動線・店舗・設備を創作したものであり、現地の立ち入り区分や運用は再現していない。

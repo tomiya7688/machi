@@ -1,0 +1,15 @@
+[package]
+name = "shio-terminal"
+version = "0.1.0"
+description = "潮の終着駅 ｜ 中部国際空港"
+edition = "2021"
+
+[lib]
+name = "shio_terminal_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
