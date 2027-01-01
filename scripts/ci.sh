@@ -23,8 +23,11 @@ while IFS= read -r ref; do
 done < <(grep -oE '(src|href)="[^"]+"' index.html | sed -E 's/^(src|href)="//; s/"$//; s/[?#].*$//')
 
 echo "== playtest audit (headless browser)"
-if ! node scripts/audit.mjs; then
-  fail=1
+# Outside GitHub Actions a passing run prints only the result lines; a failing run prints everything.
+if out=$(node scripts/audit.mjs 2>&1); then
+  if [ -n "${CI:-}" ]; then echo "$out"; else echo "$out" | grep -E '^(world built|AUDIT)'; fi
+else
+  echo "$out"; fail=1
 fi
 
 if [ "$fail" -ne 0 ]; then echo "CI: FAILED"; exit 1; fi

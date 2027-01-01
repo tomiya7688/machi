@@ -3,6 +3,7 @@
 // Usage:
 //   NODE_PATH=<dir containing playwright> node scripts/store-shots.js [outDir]
 //   STORE_CHROMIUM=/path/to/chrome node scripts/store-shots.js [outDir]   (optional browser override)
+//   SHOTS=<list.json> SHOT_WIDTH=960 node scripts/store-shots.js [outDir]   (own viewpoints, smaller 16:9 images)
 //
 // outDir defaults to <repo>/scratchpad/store (git-ignored). Shots are never committed.
 // The script serves the repo over a local HTTP server, starts a fresh browser context
@@ -83,7 +84,10 @@ async function main() {
     await page.addStyleTag({ content: '#hud,#ldScreen,dialog,#pad,#jump,#sail,#action,#direction,#help{display:none!important}' })
     await page.evaluate(() => { const d = document.querySelector('dialog'); if (d && d.open) d.close() })
 
-    for (const s of SHOTS) {
+    const width = Number(process.env.SHOT_WIDTH) || 1920
+    await page.setViewportSize({ width, height: Math.round(width * 9 / 16) })
+    const shots = process.env.SHOTS ? JSON.parse(fs.readFileSync(process.env.SHOTS, 'utf8')) : SHOTS
+    for (const s of shots) {
       const shot = s
       // Drop the player at the spot; the game settles y onto the floor. Read it back.
       await page.evaluate((p) => { x = p.x; z = p.z; y = 0; eyeY = 0 }, shot)
