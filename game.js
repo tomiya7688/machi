@@ -21,20 +21,20 @@ function show(k,title,body,action='閉じる',fn=()=>modal.close()){
  modal.scrollTop=0
 }
 function finish(){
- ended=true;update();saveProgress();if(!AUDIO.started())toggle()
+ ended=true;update();saveProgress();if(!settings.audio)setAudio(true)
  ;[523,392,440,330,349,392,262].forEach((f,i)=>tone(f,i*.46))
  show('終章　／　潮の終着駅','島の音を三つ','<p>電池を入れ、再生を押す。<br>一つ目は、電車の扉が閉まる音。<br>二つ目は、飛行機の低いうなり。<br>三つ目は、長い沈黙のあとで……</p>','耳を澄ます',()=>show('終　／　中部国際空港駅','「これ、海の音だよ」','<p>百年前の波と、足もとの波が重なった。<br>私は録音機を鞄にしまった。あの子が渡った対岸まで、明日は私も船を出そう。</p>','探索に戻る'))
 }
 // Sound lives in audio.js (AUDIO): the 音 button, finds and the ending melody.
 const tone=(f,delay=0)=>AUDIO.tone(f,delay),toggle=()=>AUDIO.toggle()
-$('#audio').onclick=toggle
+$('#audio').onclick=()=>setAudio(!settings.audio)
 // Indices 7 and 8 are tide-gated: reachable on foot only while the apron causeway is open (game.js crossingOpen).
 const points=[[-3.55,1.13,.31],[1,1.1,-10],[-4.84,1.04,-8],[-6.45,.95,-12],[2,1.6,12],[-49,7,18],[-115,11.5,22],[-104.5,-.5,-1],[-123,.4,4]]
 const names=['１番線・先頭車','ホームのベンチ','車内の旅行鞄','車内の座席','改札口','３階・出発ロビー','スカイデッキ','干潮の堤道（エプロン）','干潮の駐機場']
 const TOTAL=points.length // every discovery; the recorder on the deck (index 6) plays once all are found
 const SAVE_KEY='machi-save-v1',SETTINGS_KEY='machi-settings-v1'
 let found=new Set(),ended=false,near=-1
-let settings={vol:.5,quality:'med',sens:1}
+let settings={vol:.5,quality:'med',sens:1,audio:false}
 function readStore(k){try{const v=localStorage.getItem(k);return v?JSON.parse(v):null}catch(e){return null}}
 function writeStore(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function loadSettings(){
@@ -43,11 +43,29 @@ function loadSettings(){
   if(Number.isFinite(s.vol))settings.vol=Math.max(0,Math.min(1,s.vol))
   if(s.quality==='low'||s.quality==='med'||s.quality==='high')settings.quality=s.quality
   if(Number.isFinite(s.sens))settings.sens=Math.max(.4,Math.min(2.5,s.sens))
+  if(typeof s.audio==='boolean')settings.audio=s.audio
  }
  AUDIO.setVolume(settings.vol)
  setQuality(settings.quality)
+ // Sound is remembered too, but a browser may only start it after an input: the first gesture starts it.
+ if(settings.audio){$('#audio').textContent='音 ON';armAudio()}
 }
 function saveSettings(){writeStore(SETTINGS_KEY,settings)}
+// Start the stored audio state on the first input, so the 音 button and the sound never disagree.
+function armAudio(){
+ const go=()=>{
+  window.removeEventListener('pointerdown',go,true);window.removeEventListener('keydown',go,true)
+  if(settings.audio&&(!AUDIO.started()||AUDIO.state()!=='running'))toggle()
+ }
+ window.addEventListener('pointerdown',go,true);window.addEventListener('keydown',go,true)
+}
+function setAudio(on){
+ settings.audio=!!on
+ if(settings.audio){if(!AUDIO.started()||AUDIO.state()!=='running')toggle()}
+ else if(AUDIO.started()&&AUDIO.state()==='running')toggle()
+ $('#audio').textContent=settings.audio?'音 ON':'音 OFF'
+ saveSettings()
+}
 function saveProgress(){
  const data={found:[...found],ended}
  if(typeof x==='number'&&!boat.on&&!ladder&&!airborne&&Number.isFinite(x)&&Number.isFinite(z)&&floor(x,z)!==undefined){
@@ -104,7 +122,7 @@ function journal(){
  const t=performance.now()/1000,ph=t%TIDE_PERIOD,toLow=(TIDE_PERIOD/2-ph+TIDE_PERIOD)%TIDE_PERIOD
  const nx=tideNext()
  const timetable='<p><small>潮の時刻表（推定）</small></p><p>次の干潮まで約 '+Math.max(1,Math.ceil(toLow/60))+' 分。堤道（エプロン）は潮位 -2.15 以下で開き、-1.80 以上で閉じる。開いている時間は約 '+Math.round(TIDE_OPEN_S/60)+' 分、干潮の前後に限られる。'+(nx?'<br>'+(crossingOpen?'いま開いている。閉じるまで約 ':'いま閉じている。開くまで約 ')+Math.ceil(nx.secs/60)+' 分。':'')+'</p>'
- show('潮の終着駅　 /　放棄から百年','探索手帳','<p>放棄されて百年。潮と緑に呑まれた駅で、九つの記憶を探す。２階の両端に手荷物受取所、３階の両端に搭乗待合室がある。矢印は次の目印の方向を示す。</p><p>車内へは１番線の先頭近くにある開いた扉から。ホーム南端の改札を出て右へ。左右の上り通路から３階へ進み、中央の階段を上ると海に出る。</p>'+timetable+notes.map((n,i)=>'<details'+(found.has(i)?'':' open')+'><summary>'+(found.has(i)?'◆ '+n[2]:'◇ '+names[i])+'</summary>'+(found.has(i)?(i<7?'<img src="'+(i>>1)+'.png">':'')+'<p>'+n[3]+'</p>':'<p>未調査</p>')+'<p class="hint">ヒント：'+hints[i]+'</p></details>').join('')+'<p><span class="kb">WASD で移動、Shift で走る、Space で跳ぶ、E で調べる。H で画面表示の切り替え。クリックで視点を固定、Esc で解除。矢印キーでも周囲を見渡せます。</span><span class="tc">左の円で移動、画面をなぞって視点変更。船は桟橋の「乗る」で乗り、「出航」で対岸へ。はしごはスティックの上下で段を移る。</span></p>')
+ show('潮の終着駅　 /　放棄から百年','探索手帳','<p>放棄されて百年。潮と緑に呑まれた駅で、九つの記憶を探す。２階の両端に手荷物受取所、３階の両端に搭乗待合室がある。矢印は次の目印の方向を示す。</p><p>車内へは１番線の先頭近くにある開いた扉から。ホーム南端の改札を出て右へ。左右の上り通路から３階へ進み、中央の階段を上ると海に出る。</p><p>記憶のほかにも歩ける場所がある。４階のスカイタウンと風の湯、そして南の空港島へ船で渡った先のフライトオブドリームズと第２ターミナルだ。</p>'+timetable+notes.map((n,i)=>'<details'+(found.has(i)?'':' open')+'><summary>'+(found.has(i)?'◆ '+n[2]:'◇ '+names[i])+'</summary>'+(found.has(i)?(i<7?'<img src="'+(i>>1)+'.png">':'')+'<p>'+n[3]+'</p>':'<p>未調査</p>')+'<p class="hint">ヒント：'+hints[i]+'</p></details>').join('')+'<p><span class="kb">WASD で移動、Shift で走る、Space で跳ぶ、E で調べる。H で画面表示の切り替え。クリックで視点を固定、Esc で解除。矢印キーでも周囲を見渡せます。</span><span class="tc">左の円で移動、画面をなぞって視点変更。船は桟橋の「乗る」で乗り、「出航」で対岸へ。はしごはスティックの上下で段を移る。</span></p>')
  const close=document.createElement('button')
  close.className='closeJournal'
  close.setAttribute('aria-label','手帳を閉じる')
@@ -638,6 +656,38 @@ function floorMap(){
   c.strokeStyle='#5f77651c'
   for(let i=0;i<400;i+=16){
    c.beginPath();c.moveTo(i,0);c.lineTo(i,250);c.moveTo(0,i);c.lineTo(400,i);c.stroke()
+  }
+  // South island (概略・推定の作図): the station plan ends near z 65, so beyond the terminal the sheet switches to
+  // the south island, where Flight of Dreams (ZA_CX, ZA_CZ) and Terminal 2 (t2W) stand.
+  if(z>70){
+   const SX=a=>20+(a+120)*1.13
+   // z 60..560 at 0.26 px/m, a slip for the empty open sea (560..960), then z 960..1180 at 0.28 px/m.
+   const SZ=b=>b<=560?30+(b-60)*.26:b<=960?160+(b-560)*.0225:169+(b-960)*.28
+   const box=(a,b,u,v,color='#faf3de')=>{
+    c.fillStyle=color;c.strokeStyle='#6e8276'
+    c.fillRect(SX(a),SZ(b),SX(u)-SX(a),SZ(v)-SZ(b));c.strokeRect(SX(a),SZ(b),SX(u)-SX(a),SZ(v)-SZ(b))
+   }
+   label('空港島　南側（概略）',14,18,11);label('↑ N',358,18,12)
+   box(-71,60,-34,150) // Terminal 1 piers (the station plan covers the terminal itself)
+   label('第１ターミナル',SX(-70),SZ(150)+10,9)
+   // Boat channels (seaBounds): south along the island, then out to each ruin.
+   c.setLineDash([4,3]);c.strokeStyle='#6e8276';c.lineWidth=1
+   c.strokeRect(SX(-20),SZ(330),SX(120)-SX(-20),SZ(560)-SZ(330))
+   c.strokeRect(SX(-60),SZ(960),SX(200)-SX(-60),SZ(1180)-SZ(960))
+   c.setLineDash([])
+   label('船の通り道',SX(-18),SZ(330)+11,8,'#6e8276')
+   box(ZA_CX-31,ZA_CZ-31,ZA_CX+32,ZA_CZ+31,'#e1cfac')
+   label('フライトオブドリームズ',SX(ZA_CX-31),SZ(ZA_CZ-31)-4,8)
+   const cor=[t2W(-10.35,0),t2W(10.35,0),t2W(10.35,T2_VN),t2W(-10.35,T2_VN)]
+   box(Math.min(...cor.map(p=>p[0])),Math.min(...cor.map(p=>p[1])),Math.max(...cor.map(p=>p[0])),Math.max(...cor.map(p=>p[1])))
+   label('第２ターミナル',SX(-27),SZ(1077)+11,8)
+   // The slip where the open sea is left out.
+   c.setLineDash([2,3]);c.strokeStyle='#6e827699';c.beginPath();c.moveTo(14,164.5);c.lineTo(386,164.5);c.stroke();c.setLineDash([])
+   label('≈',196,167,10,'#6e8276')
+   label('● 現在地',14,244,10,ink)
+   c.translate(SX(x),SZ(z));c.rotate(-yaw);c.fillStyle=ink;c.strokeStyle='white';c.lineWidth=1.5
+   c.beginPath();c.moveTo(0,-9);c.lineTo(6,7);c.lineTo(0,4);c.lineTo(-6,7);c.closePath();c.fill();c.stroke()
+   return
   }
   // Keep the long deck and track ends condensed without moving the player off the plan.
   const X=a=>a<-89?54+(a+89)*.29:276+a*2.5
