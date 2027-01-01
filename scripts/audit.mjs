@@ -98,6 +98,8 @@ console.log('boat:', JSON.stringify(report.boat))
 if (!report.ui.journal) bad.push('the journal did not open with a map')
 if (!report.ui.settings) bad.push('the settings dialog did not open')
 if (report.ui.audio.after !== !report.ui.audio.before || report.ui.audio.stored !== report.ui.audio.after) bad.push('the sound switch was not remembered')
+if (!report.ui.save?.written || !report.ui.save?.restored) bad.push('the save was not written or restored: ' + JSON.stringify(report.ui.save))
+if (report.ui.ending?.first !== '島の音を三つ' || !String(report.ui.ending?.second).includes('海の音') || report.ui.ending?.ended !== true || report.ui.ending?.closed !== true) bad.push('the ending did not play through: ' + JSON.stringify(report.ui.ending))
 console.log('ui:', JSON.stringify(report.ui))
 
 if (bad.length) {

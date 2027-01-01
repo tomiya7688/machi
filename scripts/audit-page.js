@@ -101,6 +101,38 @@
   document.getElementById('audio').click()
  } catch (e) { out.ui.audio = { error: String(e) } }
 
+ // 6. Saving and restoring: the found memories and the position come back after a reload does loadProgress().
+ try {
+  const save = { found: [...found], ended, x, z, y, yaw }
+  found.clear(); ended = false
+  found.add(2); found.add(5); x = -5.5; z = 9.5; y = 0; yaw = 1.25
+  saveProgress()
+  const stored = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')
+  found.clear(); ended = true; x = 0; z = 0; y = 0; yaw = 0
+  loadProgress()
+  out.ui.save = {
+   written: stored.found && stored.found.length === 2 && stored.x === -5.5 && stored.z === 9.5,
+   restored: found.has(2) && found.has(5) && found.size === 2 && Math.abs(x + 5.5) < .01 && Math.abs(z - 9.5) < .01 && Math.abs(yaw - 1.25) < .01 && ended === false
+  }
+  found.clear(); save.found.forEach(i => found.add(i)); ended = save.ended; x = save.x; z = save.z; y = save.y; yaw = save.yaw
+  saveProgress()
+ } catch (e) { out.ui.save = { error: String(e) } }
+
+ // 7. The ending: once all nine are found, finish() opens the two closing pages and marks the game ended.
+ try {
+  const save = { found: [...found], ended }
+  for (let i = 0; i < TOTAL; i++) found.add(i)
+  update()
+  finish()
+  const first = modal.open && modal.querySelector('h2').textContent
+  modal.querySelector('button').click()
+  const second = modal.querySelector('h2').textContent
+  modal.querySelector('button').click()
+  out.ui.ending = { first, second, ended, closed: !modal.open }
+  found.clear(); save.found.forEach(i => found.add(i)); ended = save.ended
+  saveProgress()
+ } catch (e) { out.ui.ending = { error: String(e) } }
+
  x = keep.x; z = keep.z; y = keep.y; yaw = keep.yaw
  return out
 })()
