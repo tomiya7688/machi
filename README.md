@@ -27,6 +27,18 @@ three.js は three 0.170.0 と同梱の Water を esbuild でまとめたもの�
 
 [名鉄の空港アクセス案内](https://www.meitetsu.co.jp/train/centrair/guidance/index.html) の車両写真と、[のりば案内](https://www.meitetsu.co.jp/train/centrair/station_2012/index.html) の各ホームの写真を参照。先頭車の曲面・貫通扉・前面窓、ホームのガラス壁や色分けを3Dで制作した。ガラスの欠損、開いた扉、植生は架空の表現。
 
+## 自動監査
+
+`npm run audit`（`node scripts/audit.mjs`）で、実際のページをヘッドレス Chrome（無ければ Edge）で開き、ゲーム本体の関数を使って次を確認する。失敗すると終了コード 1。
+
+- 九つの記憶すべてに立てる場所があり、駅のホームから歩いて行けるか（高さ別の `floor()` と壁・段差の規則、潮で開く堤道を含む）
+- 徒歩で行ける地名（風の湯、スカイタウン、レンガ通り、ちょうちん横丁、各ロビー、エプロン、車内など）
+- 堤道の二つの記憶が、開いているときだけ足場を持つこと
+- フライトオブドリームズの桟橋と第２ターミナルの水面（プール・水際の段）に船で着けられること
+- 手帳の地図、設定ダイアログ、音の ON/OFF の記憶
+
+Chrome の場所は環境変数 `CHROME` で指定できる。`scripts/audit-page.js` がページ側で動く検査本体。
+
 ## デスクトップ版と配布
 
 同じ `index.html` を **Tauri v2** で包んだデスクトップ版を同梱している。必要環境は Node.js 20 以上と Rust（stable）、各 OS の [Tauri の前提パッケージ](https://v2.tauri.app/start/prerequisites/)。
@@ -36,6 +48,10 @@ three.js は three 0.170.0 と同梱の Water を esbuild でまとめたもの�
 - `npm run desktop:dev` — `dist/` を作ってから `tauri dev` を起動する。
 - `npm run desktop:build` — 配布用にビルドする。Windows では `src-tauri/target/release/bundle/nsis/`（日本語・英語のインストーラ）と `bundle/msi/` に、Linux では `bundle/deb/` と `bundle/appimage/`、macOS では `bundle/dmg/` に出力される。
 - `npm run desktop:build -- --no-bundle` — インストーラを作らず実行ファイルだけを作る（`src-tauri/target/release/shio-terminal.exe`）。
+
+Windows / Linux / macOS の三つは、GitHub Actions の **Desktop release**（`.github/workflows/release.yml`）でも作れる。手動実行か `v*` タグの push で走り、各 OS のインストーラを artifact に残す。macOS は署名なしの arm64 のみ。
+
+Linux の `.deb` はパッケージ名に ASCII しか使えないため、`src-tauri/tauri.linux.conf.json` で `productName` だけ `shio-terminal` に上書きしている（Windows と macOS は日本語名のまま）。
 
 デスクトップ版は Windows の WebView2 上で動く。進行状況と設定は WebView の `localStorage` に保存され、Windows では `%LOCALAPPDATA%\jp.machi.shio-terminal\` に残る。全画面は F11 または設定の「全画面切替」で切り替える。
 
