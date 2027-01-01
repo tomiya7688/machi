@@ -96,7 +96,7 @@ dialog .hint{color:#6b5233;font-size:13px}
 <div id="hud"><header><div><small>放棄から百年　 /　潮の終着駅</small><h1 id="name"></h1><small class="credit">地図データ © OpenStreetMap contributors</small></div><div><button id="audio">音 OFF</button> <button id="book">手帳<span class="kb">　M</span></button> <button id="settings">設定</button><div id="tide" aria-label="潮位計"><div id="tideBar"><i id="tideFill"></i></div><div id="tideTxt"></div></div></div></header>
 <div id="direction"><span id="arrow">↑</span><span id="target"></span></div><div id="cross"></div><button hidden id="action"></button><button hidden id="sail">出航</button><button id="jump">跳ぶ</button><div id="pad"><div id="stick"></div></div>
 <footer><div><small id="score"></small><div id="mission"></div></div><b id="help">WASD　移動　 /　マウス　視点　 /　Shift　走る　 /　Space　跳ぶ　 /　E　調べる　 /　H　表示</b></footer></div>
-<dialog></dialog><script type="text/x-deferred" src="three.js"></script><script type="text/x-deferred" src="world-core.js"></script><script type="text/x-deferred" src="world-materials.js"></script><script type="text/x-deferred" src="world-plants-base.js"></script><script type="text/x-deferred" src="world-platform.js"></script><script type="text/x-deferred" src="world-train.js"></script><script type="text/x-deferred" src="world-link.js"></script><script type="text/x-deferred" src="world-terminal.js"></script><script type="text/x-deferred" src="world-skytown.js"></script><script type="text/x-deferred" src="world-t1-gates.js"></script><script type="text/x-deferred" src="world-aircraft.js"></script><script type="text/x-deferred" src="world-plants.js"></script><script type="text/x-deferred" src="world-track.js"></script><script type="text/x-deferred" src="world-ruins.js"></script><script type="text/x-deferred" src="world-roots.js"></script><script type="text/x-deferred" src="world-quay.js"></script><script type="text/x-deferred" src="world-tower.js"></script><script type="text/x-deferred" src="world-buildings.js"></script><script type="text/x-deferred" src="world-facilities.js"></script><script type="text/x-deferred" src="world-bridges.js"></script><script type="text/x-deferred" src="world-arrival.js"></script><script type="text/x-deferred" src="world-t1-shops.js"></script><script type="text/x-deferred" src="world-bath.js"></script><script type="text/x-deferred" src="world-floor.js"></script><script type="text/x-deferred" src="world-flush.js"></script><script type="text/x-deferred" src="world-water.js"></script><script type="text/x-deferred" src="world-island.js"></script><script type="text/x-deferred" src="world-za001.js"></script><script type="text/x-deferred" src="world-t2.js"></script><script type="text/x-deferred" src="world-growth.js"></script><script type="text/x-deferred" src="atmosphere.js"></script><script type="text/x-deferred" src="audio.js"></script><script type="text/x-deferred" src="game.js"></script>
+<dialog></dialog><script src="boot-guard.js"></script><script type="text/x-deferred" src="three.js"></script><script type="text/x-deferred" src="world-core.js"></script><script type="text/x-deferred" src="world-materials.js"></script><script type="text/x-deferred" src="world-plants-base.js"></script><script type="text/x-deferred" src="world-platform.js"></script><script type="text/x-deferred" src="world-train.js"></script><script type="text/x-deferred" src="world-link.js"></script><script type="text/x-deferred" src="world-terminal.js"></script><script type="text/x-deferred" src="world-skytown.js"></script><script type="text/x-deferred" src="world-t1-gates.js"></script><script type="text/x-deferred" src="world-aircraft.js"></script><script type="text/x-deferred" src="world-plants.js"></script><script type="text/x-deferred" src="world-track.js"></script><script type="text/x-deferred" src="world-ruins.js"></script><script type="text/x-deferred" src="world-roots.js"></script><script type="text/x-deferred" src="world-quay.js"></script><script type="text/x-deferred" src="world-tower.js"></script><script type="text/x-deferred" src="world-buildings.js"></script><script type="text/x-deferred" src="world-facilities.js"></script><script type="text/x-deferred" src="world-bridges.js"></script><script type="text/x-deferred" src="world-arrival.js"></script><script type="text/x-deferred" src="world-t1-shops.js"></script><script type="text/x-deferred" src="world-bath.js"></script><script type="text/x-deferred" src="world-floor.js"></script><script type="text/x-deferred" src="world-flush.js"></script><script type="text/x-deferred" src="world-water.js"></script><script type="text/x-deferred" src="world-island.js"></script><script type="text/x-deferred" src="world-za001.js"></script><script type="text/x-deferred" src="world-t2.js"></script><script type="text/x-deferred" src="world-growth.js"></script><script type="text/x-deferred" src="atmosphere.js"></script><script type="text/x-deferred" src="audio.js"></script><script type="text/x-deferred" src="game.js"></script>
 <script>
 // Loads the scripts marked text/x-deferred one at a time, in document order, so each runs after the previous one.
 // A double requestAnimationFrame before each file lets the browser paint the progress screen in between.
@@ -111,43 +111,39 @@ dialog .hint{color:#6b5233;font-size:13px}
   if(f==='game.js')return '探索の準備をしています'
   return '読み込んでいます'
  }
+ // Failures are explained by boot-guard.js (Japanese messages on this screen); here the loader only stops.
  function fail(text){
-  failed=true;msg.hidden=true;err.hidden=false;err.textContent=text
- }
- function hasWebGL(){
-  try{var c=document.createElement('canvas');return !!(c.getContext('webgl2')||c.getContext('webgl'))}catch(e){return false}
+  failed=true;BootGuard.fail(text)
  }
  function frames(fn){requestAnimationFrame(function(){requestAnimationFrame(fn)})}
  function finish(){
+  if(failed||BootGuard.failed())return
   fill.style.width='100%';msg.textContent='最初の一枚を描いています'
+  BootGuard.ready()
   // The game's first loop() renders in the next frame; fade after that frame has been painted.
   frames(function(){
    screen.classList.add('done')
    setTimeout(function(){screen.remove()},1000)
   })
  }
- // Errors that reach the window before the first frame are shown instead of a blank page.
- window.addEventListener('error',function(e){
-  if(!screen.isConnected||screen.classList.contains('done'))return
-  var m=String(e.message||'')
-  if(/webgl/i.test(m))fail('この環境では WebGL を使えないため、島を描けません。WebGL が有効なブラウザで開いてください。')
-  else fail('描画の準備中にエラーが起きました（'+m+'）。ページを再読み込みしてください。')
- })
- if(!hasWebGL()){
-  fail('この環境では WebGL を使えないため、島を描けません。WebGL が有効なブラウザで開いてください。')
+ // WebGL 2 is required by the renderer; without it, explain on the loading screen and do not load anything.
+ if(!BootGuard.hasWebGL2()){
+  fail(BootGuard.MSG.webgl2)
   return
  }
  function next(){
-  if(failed)return
+  if(failed||BootGuard.failed())return
   if(i>=N){finish();return}
   var f=files[i]
   fill.style.width=(i/N*100).toFixed(1)+'%'
   msg.textContent=stage(f)+'　'+(i+1)+' / '+N
   frames(function(){
-   var s=document.createElement('script')
+   var s=document.createElement('script'),watch
+   // Watchdog: a file that neither loads nor runs in time stops the loader with a message instead of spinning forever.
+   watch=setTimeout(function(){fail('ファイル「'+f+'」の読み込みに時間がかかりすぎています。通信を確かめて、ページを再読み込みしてください。')},45000)
    s.src=f
-   s.onload=function(){i++;next()}
-   s.onerror=function(){fail('ファイル「'+f+'」を読み込めませんでした。ファイルが揃っているか確かめて、ページを再読み込みしてください。')}
+   s.onload=function(){clearTimeout(watch);i++;next()}
+   s.onerror=function(){clearTimeout(watch);fail('ファイル「'+f+'」を読み込めませんでした。ファイルが揃っているか確かめて、ページを再読み込みしてください。')}
    document.body.appendChild(s)
   })
  }
