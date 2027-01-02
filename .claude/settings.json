@@ -13,5 +13,18 @@
     "deny": [
       "mcp__Hugging_Face"
     ]
+  },
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR\"/scripts/sync-remote.sh",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
   }
 }
