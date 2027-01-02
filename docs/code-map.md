@@ -6,6 +6,7 @@
 |---|---|
 | 読み込み順 | `index.html` |
 | ゲーム本体（移動、記憶、手帳、設定、船） | `game.js` |
+| キー設定（割り当ての変換と保存内容） | `keys.js` |
 | 起動失敗の説明／ゲームパッド／音／クレジット | `boot-guard.js`／`gamepad.js`／`audio.js`／`credits.js` |
 | 空、光、塵、光芒 | `atmosphere.js` |
 | 土台（シーン、霧、太陽、箱の作成）／内装の材質 | `world-core.js`／`world-materials.js` |

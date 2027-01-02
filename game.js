@@ -45,6 +45,7 @@ function loadSettings(){
   if(s.quality==='low'||s.quality==='med'||s.quality==='high')settings.quality=s.quality
   if(Number.isFinite(s.sens))settings.sens=Math.max(.4,Math.min(2.5,s.sens))
   if(typeof s.audio==='boolean')settings.audio=s.audio
+  loadKeyBinds(s.keys);settings.keys=keyBinds
  }
  AUDIO.setVolume(settings.vol)
  setQuality(settings.quality)
@@ -125,7 +126,7 @@ function journal(){
  const t=performance.now()/1000,ph=t%TIDE_PERIOD,toLow=(TIDE_PERIOD/2-ph+TIDE_PERIOD)%TIDE_PERIOD
  const nx=tideNext()
  const timetable='<p><small>潮の時刻表（推定）</small></p><p>次の干潮まで約 '+Math.max(1,Math.ceil(toLow/60))+' 分。堤道（エプロン）は潮位 -2.15 以下で開き、-1.80 以上で閉じる。開いている時間は約 '+Math.round(TIDE_OPEN_S/60)+' 分、干潮の前後に限られる。'+(nx?'<br>'+(crossingOpen?'いま開いている。閉じるまで約 ':'いま閉じている。開くまで約 ')+Math.ceil(nx.secs/60)+' 分。':'')+'</p>'
- show('潮の終着駅　 /　放棄から百年','探索手帳','<p>放棄されて百年。潮と緑に呑まれた駅で、九つの記憶を探す。２階の両端に手荷物受取所、３階の両端に搭乗待合室がある。矢印は次の目印の方向を示す。</p><p>車内へは１番線の先頭近くにある開いた扉から。ホーム南端の改札を出て右へ。左右の上り通路から３階へ進み、中央の階段を上ると海に出る。</p><p>記憶のほかにも歩ける場所がある。４階のスカイタウンと風の湯、そして南の空港島へ船で渡った先のフライトオブドリームズと第２ターミナルだ。</p>'+timetable+notes.map((n,i)=>'<details'+(found.has(i)?'':' open')+'><summary>'+(found.has(i)?'◆ '+n[2]:'◇ '+names[i])+'</summary>'+(found.has(i)?(i<7?'<img src="'+(i>>1)+'.png">':'')+'<p>'+n[3]+'</p>':'<p>未調査</p>')+'<p class="hint">ヒント：'+hints[i]+'</p></details>').join('')+'<p><span class="kb">WASD で移動、Shift で走る、Space で跳ぶ、E で調べる。H で画面表示の切り替え。クリックで視点を固定、Esc で解除。矢印キーでも周囲を見渡せます。</span><span class="tc">左の円で移動、画面をなぞって視点変更。船は桟橋の「乗る」で乗り、「出航」で対岸へ。はしごはスティックの上下で段を移る。</span></p>')
+ show('潮の終着駅　 /　放棄から百年','探索手帳','<p>放棄されて百年。潮と緑に呑まれた駅で、九つの記憶を探す。２階の両端に手荷物受取所、３階の両端に搭乗待合室がある。矢印は次の目印の方向を示す。</p><p>車内へは１番線の先頭近くにある開いた扉から。ホーム南端の改札を出て右へ。左右の上り通路から３階へ進み、中央の階段を上ると海に出る。</p><p>記憶のほかにも歩ける場所がある。４階のスカイタウンと風の湯、そして南の空港島へ船で渡った先のフライトオブドリームズと第２ターミナルだ。</p>'+timetable+notes.map((n,i)=>'<details'+(found.has(i)?'':' open')+'><summary>'+(found.has(i)?'◆ '+n[2]:'◇ '+names[i])+'</summary>'+(found.has(i)?(i<7?'<img src="'+(i>>1)+'.png">':'')+'<p>'+n[3]+'</p>':'<p>未調査</p>')+'<p class="hint">ヒント：'+hints[i]+'</p></details>').join('')+'<p><span class="kb">'+['forward','left','back','right'].map(keyName).join(' ')+' で移動、'+keyName('run')+' で走る、'+keyName('jump')+' で跳ぶ、'+keyName('interact')+' で調べる。'+keyName('hud')+' で画面表示の切り替え。クリックで視点を固定、Esc で解除。矢印キーでも周囲を見渡せます。</span><span class="tc">左の円で移動、画面をなぞって視点変更。船は桟橋の「乗る」で乗り、「出航」で対岸へ。はしごはスティックの上下で段を移る。</span></p>')
  const close=document.createElement('button')
  close.className='closeJournal'
  close.setAttribute('aria-label','手帳を閉じる')
@@ -156,6 +157,7 @@ function settingsDialog(){
   '<div class="settingRow"><label for="optVol">音量</label><input id="optVol" type="range" min="0" max="100" step="5" value="'+Math.round(settings.vol*100)+'"><output id="optVolOut">'+Math.round(settings.vol*100)+'%</output></div>'+
   '<div class="settingRow"><label for="optSens">視点感度</label><input id="optSens" type="range" min="40" max="250" step="10" value="'+Math.round(settings.sens*100)+'"><output id="optSensOut">'+settings.sens.toFixed(1)+'x</output></div>'+
   '<div class="settingRow"><label>描画品質</label><div class="seg">'+['low','med','high'].map(q=>'<button type="button" data-q="'+q+'" class="'+(settings.quality===q?'active':'')+'">'+qLabels[q]+'</button>').join('')+'</div></div>'+
+  '<div class="settingRow kb"><label>キー操作</label><button type="button" id="optKeys">キー設定を変える</button></div>'+
   '<div class="settingRow"><label>表示モード</label><button type="button" id="optFull">全画面切替（F11）</button></div>'+
   '<div class="settingRow"><label>情報</label><button type="button" id="optCredits">クレジットと免責</button></div>'+
   '<div class="settingRow"><label>保存データ</label><span class="val">'+found.size+' / '+TOTAL+(ended?'（終章済）':'')+'</span></div>'+
@@ -176,12 +178,42 @@ function settingsDialog(){
   modal.querySelectorAll('[data-q]').forEach(b=>b.classList.toggle('active',b===btn))
  })
  $('#optFull').onclick=()=>{toggleFullscreen()}
+ $('#optKeys').onclick=keysDialog
  $('#optCredits').onclick=()=>openCredits(settingsDialog)
  $('#optReset').onclick=()=>{
   show('確認','最初からやり直しますか？','<p>保存されている記憶（'+found.size+' / '+TOTAL+'）と現在地を消去し、駅のホームに戻ります。</p><div class="settingBtns"><button type="button" id="confirmReset" class="dangerBtn">消去してやり直す</button></div>','キャンセル',()=>{modal.close();settingsDialog()})
   $('#confirmReset').onclick=()=>{resetProgress();modal.close()}
  }
 }
+// Key settings: press a row, then the new key. Esc cancels the wait.
+function keysDialog(){
+ show('設定','キー設定',
+  KEY_ACTIONS.map(([a,label])=>'<div class="settingRow"><label>'+label+'</label><button type="button" data-key="'+a+'">'+keyName(a)+'</button></div>').join('')+
+  '<p class="hint">変えたい行を押してから、新しいキーを押してください。使用中のキーを選ぶと入れ替わります。矢印・Enter・Esc・Ctrl などは使えません。</p>'+
+  '<div class="settingBtns"><button type="button" id="keysReset">初期設定に戻す</button></div>',
+  '設定に戻る',()=>{modal.close();settingsDialog()})
+ const done=()=>{settings.keys=keyBinds;saveSettings();keyLabels();keysDialog()}
+ $('#keysReset').onclick=()=>{for(const a in keyBinds)delete keyBinds[a];done()}
+ modal.querySelectorAll('[data-key]').forEach(btn=>btn.onclick=()=>{
+  btn.textContent='キーを押してください'
+  const stop=()=>{window.removeEventListener('keydown',wait,true);modal.removeEventListener('close',stop)}
+  const wait=e=>{
+   if(!btn.isConnected)return stop()
+   e.preventDefault();e.stopPropagation()
+   if(e.code==='Escape'){stop();btn.textContent=keyName(btn.dataset.key);return}
+   if(e.repeat||KEY_RESERVED.test(e.code))return
+   stop();setKeyBind(btn.dataset.key,e.code);done()
+  }
+  window.addEventListener('keydown',wait,true);modal.addEventListener('close',stop)
+ })
+}
+// The key names shown on screen follow the bindings.
+function keyLabels(){
+ const move=['forward','left','back','right'].map(keyName),wasd=move.join(move.every(k=>k.length===1)?'':' ')
+ $('#help .kb').textContent=wasd+'　移動　 /　マウス　視点　 /　'+keyName('run')+'　走る　 /　'+keyName('jump')+'　跳ぶ　 /　'+keyName('interact')+'　調べる　 /　'+keyName('hud')+'　表示'
+ $('#book .kb').textContent='　'+keyName('book')
+}
+const kbd=a=>'<span class="kb">'+keyName(a)+'　</span>'
 $('#book').onclick=journal;$('#settings').onclick=settingsDialog;$('#action').onclick=()=>boatKey()||read();$('#sail').onclick=startSail
 // Touch jump button (shown only on coarse pointers, see index.html). Same one-shot flag as Space.
 $('#jump').onpointerdown=e=>{e.preventDefault();jumpQ=true}
@@ -193,23 +225,24 @@ function clear(){keys.clear();joyX=joyY=0;$('#stick').style.transform=''}
 window.onblur=clear
 window.onkeydown=e=>{
  if(e.repeat)return
- if(e.code==='F11'){e.preventDefault();toggleFullscreen();return}
- if(e.code==='KeyM')return journal()
+ const code=e.isTrusted?toDefaultCode(e.code):e.code
+ if(code==='F11'){e.preventDefault();toggleFullscreen();return}
+ if(code==='KeyM')return journal()
  if(modal.open)return
- if(e.code==='KeyH'){
+ if(code==='KeyH'){
   $('#hud').classList.toggle('quiet')
   return
  }
- if(e.code==='KeyQ'){startSail();return}
+ if(code==='KeyQ'){startSail();return}
  if(ladder){ // on the ladder: each press is one rung; E is ignored
-  if(e.code==='KeyW'||e.code==='KeyS')ladderStep(e.code==='KeyW'?1:-1)
+  if(code==='KeyW'||code==='KeyS')ladderStep(code==='KeyW'?1:-1)
   return
  }
- if(e.code==='KeyE')return boatKey()||read()
- if(e.code==='Space'){e.preventDefault();jumpQ=true}
- keys.add(e.code)
+ if(code==='KeyE')return boatKey()||read()
+ if(code==='Space'){e.preventDefault();jumpQ=true}
+ keys.add(code)
 }
-window.onkeyup=e=>keys.delete(e.code)
+window.onkeyup=e=>keys.delete(e.isTrusted?toDefaultCode(e.code):e.code)
 canvas.onclick=e=>{
  if(e.pointerType==='touch')return
  if(document.pointerLockElement)read()
@@ -324,7 +357,7 @@ function dockHint(){
   for(const d of DOCKS) if(Math.hypot(x-d.land[0],z-d.land[1])<2.4&&floor(x,z)===0)return '乗る'
   if(zaAtPier(x,z)&&zaBoatAtPier()&&zaDeckOK()||t2AtWaterStair(x,z)&&t2BoatInPool())return '乗る' }
  else{ if(boat.grounded&&waterY<ISLAND_GROUND_Y)return '陸へ降りる'
-  for(const d of DOCKS) if(Math.hypot(boat.x-d.water[0],boat.z-d.water[1])<2.6)return boat.auto?'渡航中':'降りる（<span class="kb">Qで</span><span class="gp">Bで</span>対岸へ）'
+  for(const d of DOCKS) if(Math.hypot(boat.x-d.water[0],boat.z-d.water[1])<2.6)return boat.auto?'渡航中':'降りる（<span class="kb">'+keyName('sail')+'で</span><span class="gp">Bで</span>対岸へ）'
   if(zaBoatAtPier()&&zaDeckOK()||t2BoatInPool())return '上陸' }
  return ''
 }
@@ -640,10 +673,10 @@ function loop(now){
  // Action button: the E key label is hidden on touch (.kb); on the ladder the hint names the stick instead.
  const dh=near<0?dockHint():''
  let label=''
- if(ladder)label='<span class="kb">W / S　段を移動</span><span class="tc">スティックで段を移動</span><span class="gp">左スティックで段を移動</span>'
- else if(near>=0)label='<span class="kb">E　</span><span class="gp">X　</span>'+(found.size===TOTAL?'録音機を再生':notes[near][2])
- else if(dh)label='<span class="kb">E　</span><span class="gp">X　</span>'+dh
- else if(!boat.on&&t2NearBoard(x,z))label='<span class="kb">E　</span><span class="gp">X　</span>破れた出発案内板'
+ if(ladder)label='<span class="kb">'+keyName('forward')+' / '+keyName('back')+'　段を移動</span><span class="tc">スティックで段を移動</span><span class="gp">左スティックで段を移動</span>'
+ else if(near>=0)label=kbd('interact')+'<span class="gp">X　</span>'+(found.size===TOTAL?'録音機を再生':notes[near][2])
+ else if(dh)label=kbd('interact')+'<span class="gp">X　</span>'+dh
+ else if(!boat.on&&t2NearBoard(x,z))label=kbd('interact')+'<span class="gp">X　</span>破れた出発案内板'
  if(label!==actLabel){actLabel=label;$('#action').innerHTML=label}
  $('#action').hidden=!label
  // Sail button (touch): shown when the moored boat can cross to the other dock.
@@ -651,7 +684,7 @@ function loop(now){
  $('#name').textContent=locationName();guide()
  renderer.render(scene,camera);requestAnimationFrame(loop)
 }
-loadSettings();loadProgress();update();requestAnimationFrame(loop)
+loadSettings();keyLabels();loadProgress();update();requestAnimationFrame(loop)
 window.addEventListener('pagehide',saveProgress)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)saveProgress()})
 
