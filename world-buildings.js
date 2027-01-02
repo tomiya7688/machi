@@ -470,4 +470,5 @@ function bldBuild(b,bi){
   const lm=new T.Mesh(lg,bdLeafMat);lm.castShadow=true;lm.receiveShadow=true;scene.add(lm);cullBy(lm)
  }
  console.info('buildings: built',built,'of',BLD_DATA.length,'triangles',bldP.length/9,'leaf cards',bdLeafCount,'leaf triangles',bdLeafCount*4)
+ for(const a of [bldP,bldC,...Object.values(bdLeafCards)])a.length=0 // already in the meshes; free the memory
 }

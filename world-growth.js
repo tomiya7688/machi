@@ -614,4 +614,5 @@ for(const [key,L] of cells){
 }
 window.__growth={plants:plants.length,...count,triangles,meshes:cells.size}
 console.info('growth:',JSON.stringify(window.__growth))
+for(const P of plants)P.segs.length=P.sprigs.length=0 // only needed while growing; free the memory
 }

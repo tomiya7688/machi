@@ -498,4 +498,5 @@ const T2_STATS={}
  }
  add([['position',t2Grass.pos,3],['color',t2Grass.col,3]],new T.MeshStandardMaterial({vertexColors:true,roughness:.95,side:T.DoubleSide}),'grass',false)
  console.info('t2: triangles',JSON.stringify(T2_STATS))
+ for(const a of [...Object.values(t2Leaf),...Object.values(t2Grass)])a.length=0 // already in the meshes; free the memory
 }
