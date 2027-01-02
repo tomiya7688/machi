@@ -277,6 +277,7 @@ function profile(u,y,offset=0){
  const [a,b,c]=sections[j-1],[d,e,f]=sections[j],q=(y-a)/(d-a)
  return new V(-5.6+u*(b+(e-b)*q),y,c+(f-c)*q-.075*u*u-.42*u**10+offset)
 }
+window.trainSkin=profile // world-growth.js lays the vines of the nose on this surface
 function skin(l,r,low,high,material,offset=0){
  const geo=new T.PlaneGeometry(1,1,48,36),p=geo.attributes.position,uv=geo.attributes.uv
  for(let i=0;i<p.count;i++){
