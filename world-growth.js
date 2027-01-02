@@ -113,6 +113,36 @@ function fanMap(){
   },[46,80])
  })
 }
+// One fern frond: a bowed midrib with narrow pinnae, longest near the foot.
+function fernMap(){
+ return texture(256,512,c=>{
+  const mid=t=>[128+sin(t*2.2)*20,508-t*490]
+  for(let i=1;i<22;i++){
+   const t=i/23,[x,y]=mid(t),l=104*(1-t)*(.55+Math.min(1,t*4)*.45)+9
+   for(const s of [-1,1]){
+    c.save();c.translate(x,y);c.rotate(s*(1.2-t*.45)+span(-.1,.1))
+    c.fillStyle=`hsl(${span(84,104)},${span(30,40)}%,${22+t*17+s*3}%)`;c.beginPath();c.moveTo(0,0);c.quadraticCurveTo(-l*.17,-l*.5,0,-l);c.quadraticCurveTo(l*.17,-l*.5,0,0);c.fill();c.restore()
+   }
+  }
+  c.strokeStyle='#5b5a34';c.lineWidth=5;c.beginPath();c.moveTo(128,512);for(let i=0;i<=16;i++)c.lineTo(...mid(i/17));c.stroke()
+ })
+}
+// A few thin stalks with small pale five-petal flowers (muted white-blue).
+function flowerMap(){
+ return texture(256,256,c=>{
+  for(let i=0;i<7;i++){
+   const x=span(46,210),y=span(30,120)
+   c.strokeStyle='#4d5530';c.lineWidth=4;c.beginPath();c.moveTo(128,256);c.quadraticCurveTo(128,y+60,x,y);c.stroke()
+   c.save();c.translate(x,(y+256)/2+20);c.rotate(x<128?-1:1);ivyLeaf(c,44,98,30,26);c.restore()
+   for(let f=0;f<3;f++){
+    const fx=x+span(-26,26),fy=y+span(-22,22),r=span(17,23)
+    c.fillStyle=P01()<.5?'#e4e8f0':'#b9c6ea'
+    for(let k=0;k<5;k++){c.beginPath();c.arc(fx+cos(k*1.256)*r*.7,fy+sin(k*1.256)*r*.7,r*.52,0,7);c.fill()}
+    c.fillStyle='#b59f55';c.beginPath();c.arc(fx,fy,r*.32,0,7);c.fill()
+   }
+  }
+ })
+}
 function leafMat(map){
  const m=new T.MeshLambertMaterial({map,alphaTest:.34,side:T.DoubleSide,color:0xcdd3c0,emissive:0x1d241a,emissiveMap:map})
  // Mostly sky light on both sides, so no sprig turns black from behind, plus part of the card's own facing so the mass has depth.
@@ -151,11 +181,12 @@ const kinds={
  sprigA:[sprigGeo,leafMat(sprigMap()),true],sprigB:[sprigGeo,leafMat(sprigMap()),true],
  sprigFanA:[sprigGeo,leafMat(fanMap()),true],sprigFanB:[sprigGeo,leafMat(fanMap()),true],
  tuft:[flatGeo,grass,false],
+ fern:[sprigGeo,leafMat(fernMap()),false],flower:[sprigGeo,leafMat(flowerMap()),false],
  stem:[stemGeo,new T.MeshLambertMaterial({color:0x383222,emissive:0x0e0d09}),false],
  soil:[soilGeo,new T.MeshLambertMaterial({color:0x4d4531,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-3}),false]
 }
 for(let i=0;i<2724;i++)R() // the draws of the earlier card textures, so plants keep their places
-const cells=new Map(),d=new T.Object3D(),count={sprigA:0,sprigB:0,sprigFanA:0,sprigFanB:0,tuft:0,stem:0,soil:0},tone=new T.Color()
+const cells=new Map(),d=new T.Object3D(),count={sprigA:0,sprigB:0,sprigFanA:0,sprigFanB:0,tuft:0,stem:0,soil:0,fern:0,flower:0},tone=new T.Color()
 // `lod`: 1 marks detail (thin stems, the extra leaf cards) that is dropped beyond FAR metres; the masses stay.
 const FAR=30,CELL=32
 // Each cell keeps its instances as flat numbers (16 matrix elements and 3 colour channels per instance), not one Matrix4 and Color object per plant.
@@ -360,6 +391,91 @@ function crown(x,y,z,r,limb){
  }
 }
 
+// ---- Ivy on the train (world-train.js: four 19.6 m cars, walls at TR_AX +- 1.354, roof edge y 2.22). The platform keepout covers the
+// cars, so these are laid here: a stem rooted in the ballast climbs at a car end, runs along the roof edge, and strands hang from
+// it flat against the outer wall. Nothing goes inside, and the doors stay clear. Lengths and spacing are estimates.
+function trainIvy(){
+ seed=20261
+ const pick=()=>R()<.5?'sprigFanA':'sprigFanB',BED=-.75,ROOF=2.22
+ const leaf=(P,n,at,face,dir,s,shade)=>{
+  const z=face.clone(),y=dir.clone().addScaledVector(face,-face.dot(dir)).normalize(),x=new V().crossVectors(y,z)
+  tone.setHSL(between(.2,.27),between(.06,.24),between(.56,.95)*shade)
+  add(pick(),at,new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z)),s,s,s,tone)
+  P.sprigs.push([at.x,at.y,at.z,n[1]])
+ }
+ const down=new V(0,-1,0)
+ // A strand from node n along the surface points pt(k), leaves hanging to both sides.
+ const strand=(P,n,steps,pt,face,size)=>{
+  for(let k=1;k<=steps;k++){
+   const t=k/steps,q=pt(k,t)
+   n=seg(P,n,q,.011*(1-t*.6),true)
+   for(const s of [-1,1]){
+    const dir=new V(face.z*s*between(.3,1),between(-1,-.15),-face.x*s*between(.3,1))
+    leaf(P,n,q.clone().addScaledVector(face,between(.004,.03)),face,dir,size*between(.75,1.2)*(1-t*.35),1.04-t*.22)
+   }
+  }
+  leaf(P,n,n[0].clone(),face,down,size*.6,1)
+ }
+ for(let car=0;car<4;car++){
+  const cz=-12-car*19.6
+  for(const s of [-1,1]){
+   const X=TR_AX+s*1.39,face=new V(s,0,0)
+   const blocked=j=>Math.abs(Math.abs(j)-5)<.85||car===1&&s===-1&&j<-7.2
+   const end=(car+(s>0?1:0))%2?1:-1,root=new V(X,BED,cz+end*9.55)
+   const P=plant('train',root);soil(root.x,BED,root.z,.28)
+   let n=[P.a,-1]
+   for(let y=BED+.28;y<ROOF+.01;y+=.27){
+    n=seg(P,n,new V(X,Math.min(y,ROOF),root.z+between(-.08,.08)),.032,true)
+    for(let i=0;i<3;i++)leaf(P,n,n[0].clone().addScaledVector(face,.02+i*.008),face,new V(0,between(-1,1),between(-1,1)),between(.28,.48),.9)
+   }
+   // Runner along the roof edge, away from the rooted end.
+   for(let d=.3;d<19;d+=.3){
+    const j=root.z-end*d-cz
+    n=seg(P,n,new V(X,ROOF+between(-.035,.035),cz+j),.022-.01*d/19,true)
+    const patch=sin(d*.71+car*2.1+s)+sin(d*1.9+s*3)
+    if(patch<-.9)continue
+    for(let i=0;i<2;i++)leaf(P,n,n[0].clone().addScaledVector(face,.012+i*.01),face,new V(0,between(-.6,1),between(-1,1)),between(.26,.46),1.06)
+    if(blocked(j)||R()>.5+patch*.2)continue
+    // Mostly short over the window band; now and then a long one down the skirt.
+    const len=R()<.18?between(1.7,2.65):between(.25,1.1),steps=Math.ceil(len/.2),ph=R()*6,z0=n[0].z
+    strand(P,n,steps,(k,t)=>new V(X,ROOF-len*t,z0+sin(t*4+ph)*.09*t),face,between(.2,.34))
+   }
+  }
+ }
+ // Over the nose of the first car: strands on the shell itself.
+ const skin=window.trainSkin
+ for(const s of [-1,1]){
+  const X=TR_AX+s*1.36,root=new V(X,BED,-1.45),P=plant('train',root);soil(X,BED,-1.45,.3)
+  let n=[P.a,-1]
+  for(const y of [-.3,.2,.7,1.2,1.7,2.15,2.5])n=seg(P,n,skin(s*.93,y,.07),.03,true)
+  for(let i=1;i<=9;i++){
+   const u=s*(.93-i*.095),y=2.5+sin(i/9*pi/2)*.34
+   n=seg(P,n,skin(u,y,.07),.018,true)
+   leaf(P,n,skin(u,y,.08),new V(0,.4,1).normalize(),new V(s,.3,0),between(.28,.44),1.05)
+   // short across the windscreen, long at the corners
+   const len=Math.abs(u)>.6?between(1,2.3):between(.2,.75),ph=R()*6,steps=Math.ceil(len/.18),top=n
+   if(R()<.85)strand(P,top,steps,(k,t)=>skin(u+sin(t*5+ph)*.035*t,y-len*t,.07),new V(u*.35,0,1).normalize(),between(.19,.3))
+  }
+ }
+}
+// ---- Ferns and small flowers, out of the same cracks as the weeds and thickets that are already there.
+function undergrowth(){
+ seed=40517
+ for(const P of plants.filter(p=>p.kind==='shrub'||p.kind==='tuft')){
+  const r=R(),a=P.a
+  if(a.y<-1||r>(P.kind==='shrub'?.5:.22))continue
+  const flower=R()<.22,n=flower?3:Math.round(between(5,8)),size=flower?between(.24,.4):between(.32,.62)
+  if(guided(a.x,a.y,a.z,size*.9))continue
+  for(let i=0,h=R()*6.283;i<n;i++,h+=2*pi/n+between(-.3,.3)){
+   const lean=flower?between(.05,.35):between(.65,1.15),k=size*between(.75,1.15)
+   const q=new T.Quaternion().setFromEuler(new T.Euler(lean,h,0,'YXZ'))
+   if(CARD.some(([u,w])=>!open(...new V(u*k,w*k,0).applyQuaternion(q).add(a).toArray())))continue
+   tone.setHSL(.24,between(0,.12),between(.72,.92))
+   add(flower?'flower':'fern',a,q,k,k,k,tone,1);if(flower)P.flower=true
+   P.sprigs.push([a.x,a.y,a.z,-1])
+  }
+ }
+}
 // ---- Requests queued by the world files.
 for(const q of plantReq){
  const {k,x,y,z}=q
@@ -481,6 +597,9 @@ for(const L of cells.values()){const m=L.m,c=L.c,n=m.length/16;let w=0
 for(const o of solids)if(o.bath)index(boxGrid,[o.x0,o.x1,o.y0,o.y1,o.z0,o.z1])
 for(const b of pvBoxes)if(bathBox(b))index(boxGrid,b)
 bathPlant({shrub,tuft,climber,curtain,seg,plant,footing,crown})
+// ---- The train, and ferns and flowers. Their own draws, after everything else, so no earlier plant moves.
+trainIvy()
+undergrowth()
 let triangles=0
 const tc=new T.Color()
 for(const [key,L] of cells){
