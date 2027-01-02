@@ -55,6 +55,20 @@ const ivy=new T.MeshStandardMaterial({side:T.DoubleSide,alphaTest:.4,roughness:.
 })})
 // A faint self-light of the leaf colour keeps cards seen from their shaded side from reading as black cut-outs (estimate).
 for(const m of [leaves,grass,ivy]){m.emissiveMap=m.map;m.emissive.set(0x1c2318)}
+// Light through leaves: a card seen against the sun lets a little yellow-green through. Only where the sun reaches it (shadow
+// map), so nothing glows indoors. The strength and tint are estimates, kept low for the muted look.
+function leafGlow(s){
+ s.fragmentShader=s.fragmentShader.replace('#include <lights_fragment_begin>',`#include <lights_fragment_begin>
+#if NUM_DIR_LIGHTS > 0 && defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+{
+ DirectionalLightShadow ls=directionalLightShadows[0];
+ float lit=receiveShadow?getShadow(directionalShadowMap[0],ls.shadowMapSize,ls.shadowIntensity,ls.shadowBias,ls.shadowRadius,vDirectionalShadowCoord[0]):1.0;
+ float against=max(dot(-geometryViewDir,directionalLights[0].direction),0.0);
+ reflectedLight.directDiffuse+=directionalLights[0].color*diffuseColor.rgb*vec3(.85,1.0,.4)*(lit*(.04+.3*against*against));
+}
+#endif`)
+}
+for(const m of [leaves,grass,ivy])m.onBeforeCompile=leafGlow
 // Hanging and climbing plants use ivy; low tufts use grass; everything higher is tree canopy.
 const plantMat=(y,h,hang)=>hang?ivy:((y<1.5||h<1.6)&&h<2.6?grass:leaves)
 // A plant may not overlap a solid that rises above its base: sphere (radius from its size) against each solid box.
