@@ -146,7 +146,7 @@ function flowerMap(){
 function leafMat(map){
  const m=new T.MeshLambertMaterial({map,alphaTest:.34,side:T.DoubleSide,color:0xcdd3c0,emissive:0x1d241a,emissiveMap:map})
  // Mostly sky light on both sides, so no sprig turns black from behind, plus part of the card's own facing so the mass has depth.
- m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','vec3 normal=normalize(normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz)*.62+normalize(vNormal)*(gl_FrontFacing?.6:-.6));vec3 nonPerturbedNormal=normal;')}
+ m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','vec3 normal=normalize(normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz)*.62+normalize(vNormal)*(gl_FrontFacing?.6:-.6));vec3 nonPerturbedNormal=normal;');leafGlow(s)}
  return m
 }
 // Sprig card: its base (the foot of the twig) is the origin, it grows along +y.
