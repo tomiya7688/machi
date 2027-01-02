@@ -244,13 +244,13 @@ function weather(c,w,h,n=1,foot=.45){
 }
 const hullMat=(w,h,draw)=>{const m=new T.MeshStandardMaterial({map:texture(w,h,draw),roughness:.82,metalness:.08});m.userData.finish=true;return m}
 const hullLow=[0,1,2].map(()=>hullMat(256,192,(c,w,h)=>{
- c.fillStyle='#96978a';c.fillRect(0,0,w,h)
+ c.fillStyle='#b4b6aa';c.fillRect(0,0,w,h)
  c.fillStyle='#4a585c';c.fillRect(0,h*.14,w,h*.2);c.fillStyle='#b5b4a4';c.fillRect(0,h*.37,w,h*.035)
  weather(c,w,h,1,.55)
  c.fillStyle='#38352a';c.fillRect(0,0,2,h);for(let y=8;y<h;y+=22)c.fillRect(6,y,3,3)
 }))
 const hullTop=[0,1,2].map(()=>hullMat(256,160,(c,w,h)=>{
- c.fillStyle='#8e8f83';c.fillRect(0,0,w,h)
+ c.fillStyle='#a9ab9f';c.fillRect(0,0,w,h)
  c.fillStyle='#4a585c';c.fillRect(0,h*.72,w,h*.09)
  weather(c,w,h,1,.25)
  const g=c.createLinearGradient(0,0,0,h*.4);g.addColorStop(0,'#35401fd8');g.addColorStop(1,'#35401f00');c.fillStyle=g;c.fillRect(0,0,w,h*.4) // moss creeping down from the roof
@@ -290,12 +290,18 @@ function skin(l,r,low,high,material,offset=0){
 }
 const chalk=texture(512,512,(c,w,h)=>{c.fillStyle='#d8d4c6';c.fillRect(0,0,w,h);weather(c,w,h,3,.3)})
 const paint=(color,roughness=.75,map=chalk)=>new T.MeshStandardMaterial({color,map,roughness,metalness:.1,side:T.DoubleSide})
-const ivory=paint(0x8f9184),black=paint(0x333c3e),trim=paint(0x55605f),skirt=paint(0x47534f)
+const ivory=paint(0xbfc1b6),black=paint(0x333c3e),trim=paint(0x55605f),skirt=paint(0x47534f)
 skin(-1,1,-.53,-.09,skirt)
 skin(-1,1,-.09,.065,ivory)
-skin(-1,1,.065,2.91,black)
+// White body with the black cab mask only around the windows, and a blue band under it (heights are estimates).
+// A little self-light keeps the white readable: the nose faces away from the sun.
+ivory.emissive.set(0x3a3e42)
+skin(-1,1,.065,.98,ivory)
+skin(-1,1,.98,2.55,black)
+skin(-1,1,2.55,2.91,ivory)
+skin(-1,1,.7,.86,paint(0x3f6f8c),.006)
 const hatch=texture(512,1536,(c,w,h)=>{
- c.fillStyle='#a3a597';c.fillRect(0,0,w,h)
+ c.fillStyle='#c4c6ba';c.fillRect(0,0,w,h)
  c.fillStyle='#36525e';c.font='italic bold 101px serif';c.textAlign='center';c.fillText('Centrair',256,526,466)
  c.fillRect(253,0,6,h);c.fillStyle='#fbfbf2';c.fillRect(260,0,4,h)
  for(let i=0;i<700;i++){
@@ -308,7 +314,7 @@ const hatch=texture(512,1536,(c,w,h)=>{
  for(let i=0;i<170;i++){c.fillStyle=i%3?'#4a2c1650':'#2a332250';c.fillRect((i*197)%w,(i*i*31)%h,2+i%9,20+(i*53)%190)}
 })
 skin(-.344,.344,.06,2.78,trim,.012)
-skin(-.326,.326,.08,2.75,paint(0xa9a99c,.82,hatch),.023)
+skin(-.326,.326,.08,2.75,Object.assign(paint(0xc0c0b4,.82,hatch),{emissive:new T.Color(0x303335)}),.023)
 const wind=texture(512,768,(c,w,h)=>{
  const g=c.createLinearGradient(0,0,100,h)
  for(let [v,t] of [[0,'#091a22'],[.45,'#304454'],[.52,'#536f76'],[1,'#101e27']])g.addColorStop(v,t)
@@ -344,7 +350,7 @@ for(let s of [-1,1]){
 // Dust film over the whole nose: rust runs from the seams, moss on the brow, cracked windscreens. u -1..1 across, y -.53..2.91 up.
 const veil=texture(1024,1024,(c,w,h)=>{
  const X=u=>(u+1)/2*w,Y=y=>(2.91-y)/3.44*h
- c.fillStyle='#8c877038';c.fillRect(0,0,w,h)
+ c.fillStyle='#b4b09a20';c.fillRect(0,0,w,h)
  for(let i=0;i<120;i++){const x=HR()*w,y=HR()*h,r=20+HR()*90,g=c.createRadialGradient(x,y,0,x,y,r),col=['#9a937a','#4c3c22','#6b7458'][i%3];g.addColorStop(0,col+'50');g.addColorStop(1,col+'00');c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r)}
  for(const [y,n] of [[2.53,70],[1.02,80],[.06,60],[2.91,60]])for(let i=0;i<n;i++){const x=HR()*w,L=30+HR()*(y>2?240:130),g=c.createLinearGradient(0,Y(y),0,Y(y)+L);g.addColorStop(0,i%3?'#6e3a18b0':'#b4ac9270');g.addColorStop(1,'#6e3a1800');c.fillStyle=g;c.fillRect(x,Y(y),2+HR()*7,L)}
  let g=c.createLinearGradient(0,h,0,Y(.55));g.addColorStop(0,'#4a2c16f0');g.addColorStop(1,'#4a2c1600');c.fillStyle=g;c.fillRect(0,Y(.55),w,h-Y(.55))
