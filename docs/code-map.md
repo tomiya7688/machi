@@ -21,3 +21,4 @@
 | 島の地形と滑走路／建物／施設／橋／岸壁／管制塔／水面 | `world-island.js`／`world-buildings.js`／`world-facilities.js`／`world-bridges.js`／`world-quay.js`／`world-tower.js`／`world-water.js` |
 | 駐機中の航空機／ガラス面の蔦 | `world-aircraft.js`／`world-ruins.js` |
 | 自動検査／撮影／配布物の作成／CI | `scripts/audit.mjs`、`audit-page.js`／`scripts/store-shots.js`／`scripts/build-web.mjs`／`scripts/ci.sh` |
+| 指示のたびのリモート同期 | `scripts/sync-remote.sh`（`.claude/settings.json`） |
