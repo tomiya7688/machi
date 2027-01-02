@@ -1,0 +1,17 @@
+{
+  "enabledPlugins": {
+    "product-management@synced": false,
+    "data@synced": false,
+    "design@synced": false,
+    "cowork-plugin-management@synced": false,
+    "claude-code-setup@synced": false,
+    "frontend-design@synced": false,
+    "skill-creator@synced": false,
+    "playwright@synced": false
+  },
+  "permissions": {
+    "deny": [
+      "mcp__Hugging_Face"
+    ]
+  }
+}
