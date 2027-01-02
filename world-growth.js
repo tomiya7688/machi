@@ -459,21 +459,31 @@ function trainIvy(){
  }
 }
 // ---- Ferns and small flowers, out of the same cracks as the weeds and thickets that are already there.
+function fern(P,flower,scale=1){
+ const a=P.a,n=flower?3:Math.round(between(5,8)),size=(flower?between(.24,.4):between(.32,.62))*scale
+ if(guided(a.x,a.y,a.z,size*.9))return
+ for(let i=0,h=R()*6.283;i<n;i++,h+=2*pi/n+between(-.3,.3)){
+  const lean=flower?between(.05,.35):between(.65,1.15),k=size*between(.75,1.15)
+  const q=new T.Quaternion().setFromEuler(new T.Euler(lean,h,0,'YXZ'))
+  if(CARD.some(([u,w])=>!open(...new V(u*k,w*k,0).applyQuaternion(q).add(a).toArray())))continue
+  tone.setHSL(.24,between(0,.12),between(.72,.92))
+  add(flower?'flower':'fern',a,q,k,k,k,tone,1);if(flower)P.flower=true
+  P.sprigs.push([a.x,a.y,a.z,-1])
+ }
+}
 function undergrowth(){
  seed=40517
  for(const P of plants.filter(p=>p.kind==='shrub'||p.kind==='tuft')){
-  const r=R(),a=P.a
-  if(a.y<-1||r>(P.kind==='shrub'?.5:.22))continue
-  const flower=R()<.22,n=flower?3:Math.round(between(5,8)),size=flower?between(.24,.4):between(.32,.62)
-  if(guided(a.x,a.y,a.z,size*.9))continue
-  for(let i=0,h=R()*6.283;i<n;i++,h+=2*pi/n+between(-.3,.3)){
-   const lean=flower?between(.05,.35):between(.65,1.15),k=size*between(.75,1.15)
-   const q=new T.Quaternion().setFromEuler(new T.Euler(lean,h,0,'YXZ'))
-   if(CARD.some(([u,w])=>!open(...new V(u*k,w*k,0).applyQuaternion(q).add(a).toArray())))continue
-   tone.setHSL(.24,between(0,.12),between(.72,.92))
-   add(flower?'flower':'fern',a,q,k,k,k,tone,1);if(flower)P.flower=true
-   P.sprigs.push([a.x,a.y,a.z,-1])
-  }
+  const r=R()
+  if(P.a.y<-1||r>(P.kind==='shrub'?.5:.22))continue
+  fern(P,R()<.22)
+ }
+ // Along the platform edge by the start, so the first view has ferns and flowers close by (spots are estimates).
+ for(const [z,flower] of [[1.7,0],[1,1],[-.4,0],[-2.3,1],[-2.9,0],[-5.6,0],[-8.4,1],[-9.4,0]]){
+  // The first free floor spot going in from the screen at the platform edge.
+  const x=[-3.75,-3.45,-3.15].find(x=>Math.abs(support(x,.1,z,.3))<.05&&open(x,.1,z)&&open(x,.4,z))
+  if(x===undefined)continue
+  const P=plant('tuft',new V(x,0,z));soil(x,0,z,.16);fern(P,flower,1.15);if(flower)fern(P,0,.8)
  }
 }
 // ---- Requests queued by the world files.

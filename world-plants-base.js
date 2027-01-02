@@ -69,6 +69,8 @@ function leafGlow(s){
 #endif`)
 }
 for(const m of [leaves,grass,ivy])m.onBeforeCompile=leafGlow
+// Grass blades also take mostly sky light on both sides (as leafMat in world-growth.js), so a tuft seen from behind is not black.
+grass.onBeforeCompile=s=>{leafGlow(s);s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','vec3 normal=normalize(normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz)*.62+normalize(vNormal)*(gl_FrontFacing?.6:-.6));vec3 nonPerturbedNormal=normal;')}
 // Hanging and climbing plants use ivy; low tufts use grass; everything higher is tree canopy.
 const plantMat=(y,h,hang)=>hang?ivy:((y<1.5||h<1.6)&&h<2.6?grass:leaves)
 // A plant may not overlap a solid that rises above its base: sphere (radius from its size) against each solid box.
